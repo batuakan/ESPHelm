@@ -4,6 +4,9 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 
 ## Unreleased
 
+### Fixed
+- **Editor on a phone:** the tile strip above the page scrolls sideways again. Before, a swipe on it did nothing, so only the first tiles could be picked.
+
 ### New
 - **Waveshare ESP32-S3-Touch-LCD-4.** A firmware for this 4" 480×480 touch display, built with every release (`esphelm-ws-lcd4-<version>.factory.bin`). Same tiles and fonts as the Guition 4848S040; its buzzer isn't used, so no alarm tones. Not yet tested on hardware.
 
