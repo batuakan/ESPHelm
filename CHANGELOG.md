@@ -2,6 +2,11 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### Fixed
+- **Editor on a phone:** the tile strip above the page scrolls sideways again. Before, a swipe on it did nothing, so only the first tiles could be picked.
+
 ## 0.6.0 (2026-11-25)
 Firmware 0.6.0 · signalk-esphelm 0.4.0 · @esphelm/schema 1.3.0
 
