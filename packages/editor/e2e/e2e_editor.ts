@@ -68,7 +68,20 @@ async function canvasInfo(
   const canvas = page.getByTestId('display-canvas');
   await canvas.waitFor({ timeout: 15000 });
   await page.locator('.display-frame.canvas-mode').waitFor({ timeout: 15000 });
-  await page.waitForTimeout(500); // a frame or two after the page is built
+  // Right after switching displays the canvas can still be in canvas mode from the one before,
+  // cleared for the new size while the new module loads: wait until it holds a drawing (a blank
+  // canvas is one colour).
+  let info = await readCanvas(canvas);
+  for (let i = 0; i < 30 && info.colours <= 1; i++) {
+    await page.waitForTimeout(500);
+    info = await readCanvas(canvas);
+  }
+  return info;
+}
+
+async function readCanvas(
+  canvas: ReturnType<Page['getByTestId']>,
+): Promise<{ width: number; height: number; colours: number; blackAndWhite: boolean }> {
   return canvas.evaluate((el) => {
     // The e2e build has no DOM lib: the canvas as far as this check uses it.
     const c = el as unknown as {
