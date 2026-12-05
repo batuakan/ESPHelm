@@ -997,20 +997,26 @@ async function main(): Promise<void> {
       'settings: night brightness is applied',
       fw.count(/Brightness 12 % \(no backlight configured\)/) >= 1,
     );
+    // The layout can already switch the screen off as it arrives (nothing was touched for 10 s;
+    // the alarm then wakes it), so wait for the next switch-off, not any.
+    const screenOff = /Screen off after 10 s without a touch/;
+    const offBefore = fw.count(screenOff);
     notify(DEPTH, 'normal', '', []);
     check(
       'settings: the screen switches off after 10 s without a touch',
-      await fw.waitLog(/Screen off after 10 s without a touch/, 20000),
+      await fw.waitLog(screenOff, 20000, offBefore + 1),
     );
     await sleep(500);
     await fw.screenshot('27-settings-screen-off', shots);
+    const alarmOn = /Screen on \(alarm\)/;
+    const onBefore = fw.count(alarmOn);
     notify(DEPTH, 'alarm', 'Shallow water: 2.0 m');
-    check('settings: an alarm switches the screen on', await fw.waitLog(/Screen on \(alarm\)/));
-    notify(DEPTH, 'normal', '', []);
     check(
-      'settings: off again without a touch',
-      await fw.waitLog(/Screen off after 10 s without a touch/, 20000, 2),
+      'settings: an alarm switches the screen on',
+      await fw.waitLog(alarmOn, 15000, onBefore + 1),
     );
+    notify(DEPTH, 'normal', '', []);
+    check('settings: off again without a touch', await fw.waitLog(screenOff, 20000, offBefore + 2));
     writeFileSync(join(fw.workDir, 'esphelm_tap_request'), '@screen');
     check('settings: a touch switches it on', await fw.waitLog(/Screen on \(touch\)/));
     // Day/night chosen on the display (the footer title held down): kept while the sun stays
