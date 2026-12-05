@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The SDL goldens (Git LFS) that the preview module test compares with (ADR-0048).
+      - run: git lfs pull --include 'firmware/test/golden/*'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -105,6 +107,37 @@ jobs:
           ESPHOME: ${{ runner.temp }}/venv/bin/esphome
           PYTHON: ${{ runner.temp }}/venv/bin/python
           TMPDIR: ${{ runner.temp }}/e2e
+      # The editor's preview modules (ADR-0048) are committed: built again here from the SDL builds
+      # above (the CYD one is compiled for its fonts), they must come out byte for byte the same.
+      - name: Cache Emscripten
+        id: emsdk
+        uses: actions/cache@v4
+        with:
+          path: ~/emsdk
+          key: emsdk-4.0.10-${{ runner.os }}
+      - name: Install Emscripten
+        if: steps.emsdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 https://github.com/emscripten-core/emsdk ~/emsdk
+          ~/emsdk/emsdk install 4.0.10
+          ~/emsdk/emsdk activate 4.0.10
+      - name: The committed preview modules are current
+        run: |
+          source ~/emsdk/emsdk_env.sh
+          npm run generate:preview
+          git diff --exit-code --stat packages/editor/src/preview/modules
+        env:
+          ESPHOME: ${{ runner.temp }}/venv/bin/esphome
+      - name: Keep the preview modules CI built
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-modules
+          path: |
+            packages/editor/src/preview/modules
+            firmware/preview/build/*/fonts.cpp
+            firmware/preview/build/*/lv_conf.h
+          if-no-files-found: ignore
       - name: Keep the screenshots and firmware logs
         if: failure()
         uses: actions/upload-artifact@v4

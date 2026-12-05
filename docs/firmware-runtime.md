@@ -277,8 +277,21 @@ Widget figures are logged at DEBUG by the renderer per page (`Page n/m "id": k w
 
 The heap left on a C3 at runtime (after Wi-Fi and the 10 % LVGL buffer) hasn't been measured, because there's no C3 hardware yet.
 
+## The editor's preview modules (ADR-0048)
+`firmware/preview/` compiles the parser, renderer, `widget_base`, `value_history`, `alarms`, `chart_store` and one tile set to WebAssembly with Emscripten 4.0.10, together with LVGL, ArduinoJson, `lv_conf.h` and the rasterised fonts of an SDL build (`extract_fonts.py` copies the glyph arrays from its `main.cpp`). `shim/` stands in for the few ESPHome core headers the runtime includes. `harness.cpp` fills the widgets' inputs as `EsphelmRuntime::build_page_()` does and draws into an RGB565 framebuffer (LVGL's direct mode, `LV_COLOR_16_SWAP 0`), copied out as RGBA; the mono module thresholds each pixel as `esphelm_mono.h` does. Server zones go through `esphelm_apply_zones.h`, and which values record (for the history mark) through `esphelm_history_series.h`, both shared with the runtime. Values under `notifications.` also go into the alarm table, as the runtime's `notifications.*` listener does, so alarms tiles list them; the banner is never ticked, so it isn't drawn.
+
+| Module | SDL build | Tile set |
+|---|---|---|
+| `color-480` | `esphelm_sdl.yaml` | colour |
+| `color-720` | `esphelm_sdl_720.yaml` | colour |
+| `color-cyd` | `esphelm_sdl_cyd.yaml` | colour |
+| `mono-400` | `esphelm_sdl_mono.yaml` | mono |
+
+`npm run generate:preview` builds all four into `packages/editor/src/preview/modules/` with a `manifest.json` read from the modules (kind and font line heights). Paths are mapped away (`-ffile-prefix-map`), so the bytes don't depend on the checkout. Change the parser, the renderer or a tile and the modules must be rebuilt: CI checks they're current.
+
 ## Tests
 - `npm test` includes `firmware/test/parser.cpp.test.ts`. It compiles the parser with g++ (`-Wall -Wextra -Werror`) against ArduinoJson 7.4.3 (MIT), fetched from GitHub on first run into the git-ignored `firmware/test/.cache/` (`firmware/test/arduinojson.ts`; `ESPHELM_ARDUINOJSON=<dir with ArduinoJson.h>` for offline runs) and compares it with `validateLayout` on every fixture and on mutations. It also covers the device-only guards.
+- `npm test` includes `firmware/test/preview.wasm.test.ts`: the committed preview modules render fixtures with the SDL e2e's values and are compared with its goldens (480, 720 and mono), with the tolerance of `compare_images.py`.
 - `npm run build && npm run e2e:sdl` compiles `esphelm_sdl.yaml` for a test port (3993) and runs it against a real security-enabled signalk-server with the plugin. It checks:
   1. the access request asks for read/write
   2. the approval and adoption screens

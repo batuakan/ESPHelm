@@ -67,6 +67,8 @@ import {
 import { screenShape, shownSize } from './rotation';
 import { SettingsDrawer } from './components/SettingsDrawer';
 import { GridCanvas, type NewTileDrag } from './components/GridCanvas';
+import { DisplayCanvas, type CanvasState } from './components/DisplayCanvas';
+import { pickModule } from './preview/displayPreview';
 import { LayoutBar } from './components/LayoutBar';
 import { PageTabs, pageWidgets } from './components/PageTabs';
 import { ImportConfirm, RemapDialog } from './components/ShareDialogs';
@@ -146,6 +148,8 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
   const [needsLogin, setNeedsLogin] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newTileDrag, setNewTileDrag] = useState<NewTileDrag | null>(null);
+  // The display's own drawing of the page (ADR-0048), when a module draws like this display.
+  const [canvasState, setCanvasState] = useState<CanvasState>({ kind: 'loading' });
   // Layout files (ADR-0027): a checked file waiting for "Replace", then what to remap.
   const [pendingImport, setPendingImport] = useState<{ layout: Layout; name: string; unsupported: string[] } | null>(
     null,
@@ -267,9 +271,10 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
   const index = layout ? Math.min(pageIndex, layout.pages.length - 1) : 0;
   const page = layout?.pages[index];
   const grid = page;
+  const shownPaths = useMemo(() => pagePaths(page), [page]);
   useEffect(() => {
-    live?.setPaths(pagePaths(page));
-  }, [live, page]);
+    live?.setPaths(shownPaths);
+  }, [live, shownPaths]);
   // Until live values arrive, show the server's latest ones.
   const shownValues = useMemo(() => {
     const m = new Map<string, unknown>(paths.map((p) => [p.path, p.value]));
@@ -554,6 +559,57 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     ? (device.hello.digitFontLineHeights ?? [])
     : DEFAULT_DIGIT_FONT_LINE_HEIGHTS;
   const canSave = !!layout && device?.state === 'adopted' && problems.length === 0 && !saving;
+  // The display's own drawing (ADR-0048): the module whose fonts are the display's; the HTML
+  // preview when there is none, while it loads, if it fails, or while the layout is refused.
+  const previewModule = pickModule({
+    kind: device?.hello.display.kind,
+    fontLineHeights: fontLines,
+    digitFontLineHeights: digitLines,
+  });
+  const overCanvas =
+    previewModule && canvasState.kind === 'ready' ? { page: canvasState.page, screen: display } : undefined;
+  const renderGrid = (overlay?: typeof overCanvas) =>
+    layout && grid ? (
+      <GridCanvas
+      overlay={overlay}
+      page={grid}
+      aspect={aspectFor(device ? display : undefined)}
+      values={shownValues}
+      serverZones={serverZones}
+      selectedId={tile?.id}
+      selectedSlot={selection?.slot}
+      roseTier={(t) => roseTier(tilePx(t))}
+      autopilotTier={(t) => autopilotTier(tileBox(t))}
+      graphAxis={(t) => tileBox(t).height >= GRAPH_FIT.axisHeight}
+      tileWidth={(t) => tileBox(t).width}
+      timeZone={layout.settings?.timeZone?.posix}
+      charts={charts}
+      route={routePoints}
+      tileSize={tileBox}
+      night={layout.theme === 'night'}
+      fontLines={fontLines}
+      textSize={(t) =>
+        t.type === 'value'
+          ? valueTextSize(
+              fontLines,
+              tileBox(t),
+              t,
+              t.path ? formatValue(shownValues.get(t.path), t.unit, t.decimals) : undefined,
+              digitLines,
+            )
+          : undefined
+      }
+      problemTileIds={problemTileIds}
+      supported={supported}
+      newTileDrag={newTileDrag}
+      onSelect={(id) => setSelection(id ? { id } : undefined)}
+      onSelectSlot={(id, slot) => setSelection({ id, slot })}
+      onMove={(id, x, y) => edit(moveTile(layout, index, id, x, y), 'That spot is taken.')}
+      onResize={(id, w, h) => edit(resizeTile(layout, index, id, w, h), 'Not enough room to grow there.')}
+      onDropNew={(type, cell) => add(type, cell)}
+      onDragNewEnd={() => setNewTileDrag(null)}
+    />
+    ) : null;
 
   return (
     <div className={`app ${drawerOpen ? 'has-drawer' : ''}`}>
@@ -819,55 +875,39 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
               />
             )}
             <div
-              className="display-frame"
+              className={overCanvas ? 'display-frame canvas-mode' : 'display-frame'}
               data-theme-preview={layout.theme}
               data-display-kind={mono ? 'mono' : undefined}
             >
-              {grid && (
-                <GridCanvas
-                  page={grid}
-                  aspect={aspectFor(device ? display : undefined)}
-                  values={shownValues}
-                  serverZones={serverZones}
-                  selectedId={tile?.id}
-                  selectedSlot={selection?.slot}
-                  roseTier={(t) => roseTier(tilePx(t))}
-                  autopilotTier={(t) => autopilotTier(tileBox(t))}
-                  graphAxis={(t) => tileBox(t).height >= GRAPH_FIT.axisHeight}
-                  tileWidth={(t) => tileBox(t).width}
-                  timeZone={layout.settings?.timeZone?.posix}
-                  charts={charts}
-                  route={routePoints}
-                  tileSize={tileBox}
-                  night={layout.theme === 'night'}
-                  fontLines={fontLines}
-                  textSize={(t) =>
-                    t.type === 'value'
-                      ? valueTextSize(
-                          fontLines,
-                          tileBox(t),
-                          t,
-                          t.path ? formatValue(shownValues.get(t.path), t.unit, t.decimals) : undefined,
-                          digitLines,
-                        )
-                      : undefined
-                  }
-                  problemTileIds={problemTileIds}
-                  supported={supported}
-                  newTileDrag={newTileDrag}
-                  onSelect={(id) => setSelection(id ? { id } : undefined)}
-                  onSelectSlot={(id, slot) => setSelection({ id, slot })}
-                  onMove={(id, x, y) => edit(moveTile(layout, index, id, x, y), 'That spot is taken.')}
-                  onResize={(id, w, h) => edit(resizeTile(layout, index, id, w, h), 'Not enough room to grow there.')}
-                  onDropNew={(type, cell) => add(type, cell)}
-                  onDragNewEnd={() => setNewTileDrag(null)}
+              {previewModule && grid && canvasState.kind !== 'failed' && (
+                <div
+                  className={overCanvas ? 'display-screen' : 'display-screen hidden'}
+                  style={{ aspectRatio: `${display.width} / ${display.height}` }}
+                >
+                  <DisplayCanvas
+                    module={previewModule}
+                    width={display.width}
+                    height={display.height}
+                    layout={layout}
+                    page={index}
+                    paths={shownPaths}
+                    values={shownValues}
+                    zones={serverZones}
+                    footer={device?.hello.capabilities.touch !== false}
+                    sound={device?.hello.capabilities.sound === true}
+                    onState={setCanvasState}
+                  />
+                  {overCanvas && renderGrid(overCanvas)}
+                </div>
+              )}
+              {!overCanvas && renderGrid()}
+              {!overCanvas && (
+                <FooterPreview
+                  layout={layout}
+                  index={index}
+                  muted={layout.settings?.sound?.mute === true && device?.hello.capabilities.sound === true}
                 />
               )}
-              <FooterPreview
-                layout={layout}
-                index={index}
-                muted={layout.settings?.sound?.mute === true && device?.hello.capabilities.sound === true}
-              />
             </div>
             <section className="problems" aria-label="Problems">
               {problems.length === 0 ? (

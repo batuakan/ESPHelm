@@ -12,6 +12,7 @@
   },
   "scripts": {
     "generate": "npm run generate --workspaces --if-present",
+    "generate:preview": "bash firmware/preview/build.sh",
     "test": "vitest run",
     "typecheck": "tsc -p tsconfig.json && tsc -p packages/editor",
     "lint": "eslint . && prettier --check .",

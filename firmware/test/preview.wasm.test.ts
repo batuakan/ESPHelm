@@ -1,0 +1,450 @@
+/**
+ * The editor's preview modules (ADR-0048, firmware/preview/build.sh) draw like the firmware: pages
+ * rendered by the committed WebAssembly modules match the SDL goldens of the same layouts and
+ * values, with the tolerance of compare_images.py. A module built from older firmware sources
+ * than the goldens fails here; rebuild with `npm run generate:preview`.
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { inflateSync } from 'node:zlib';
+import { describe, expect, it } from 'vitest';
+
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
+const MODULES = join(REPO, 'packages/editor/src/preview/modules');
+const GOLDEN = join(REPO, 'firmware/test/golden');
+const FIXTURES = join(REPO, 'packages/schema/fixtures/valid');
+// compare_images.py: a pixel changed when a channel differs by more than 16; at most 0.2 % changed.
+const TOLERANCE = 16;
+const MAX_CHANGED_FRACTION = 0.002;
+
+interface PreviewModule {
+  _ep_init(w: number, h: number): number;
+  _ep_info(): number;
+  _ep_set_layout(json: number, len: number, page: number, theme: number): number;
+  _ep_error(): number;
+  _ep_set_value(path: number, json: number): number;
+  _ep_frame(ms: number): number;
+  _ep_set_footer(on: number): number;
+  _ep_set_utc(seconds: number): void;
+  _free(ptr: number): void;
+  stringToNewUTF8(s: string): number;
+  UTF8ToString(ptr: number): string;
+  HEAPU8: Uint8Array;
+}
+
+const loaded = new Map<string, PreviewModule>();
+async function load(name: string): Promise<PreviewModule> {
+  let m = loaded.get(name);
+  if (!m) {
+    const mod = (await import(pathToFileURL(join(MODULES, `${name}.js`)).href)) as {
+      default: (opts: object) => Promise<PreviewModule>;
+    };
+    m = await mod.default({ print: () => {}, printErr: () => {} });
+    loaded.set(name, m);
+  }
+  return m;
+}
+
+interface Case {
+  golden: string;
+  module: string;
+  size: [number, number];
+  layout: string | object;
+  page?: number;
+  theme?: number;
+  values?: Record<string, unknown>;
+  footer?: boolean;
+  utc?: number;
+}
+
+/** The screen as RGBA after a second of ticks (throttled redraws land), as the e2e waits. */
+async function render(c: Case): Promise<Uint8Array> {
+  const m = await load(c.module);
+  const [w, h] = c.size;
+  expect(m._ep_init(w, h)).toBe(0);
+  m._ep_set_utc(c.utc ?? 0);
+  m._ep_set_footer(c.footer === false ? 0 : 1);
+  const json =
+    typeof c.layout === 'string' ? readFileSync(c.layout, 'utf8') : JSON.stringify(c.layout);
+  const p = m.stringToNewUTF8(json);
+  const rc = m._ep_set_layout(p, Buffer.byteLength(json), c.page ?? 0, c.theme ?? -1);
+  m._free(p);
+  expect(rc, m.UTF8ToString(m._ep_error())).toBe(0);
+  for (const [path, value] of Object.entries(c.values ?? {})) {
+    const a = m.stringToNewUTF8(path);
+    const b = m.stringToNewUTF8(JSON.stringify(value));
+    m._ep_set_value(a, b);
+    m._free(a);
+    m._free(b);
+  }
+  let ptr = 0;
+  for (let i = 0; i < 10; i++) ptr = m._ep_frame(100);
+  return m.HEAPU8.slice(ptr, ptr + w * h * 4);
+}
+
+/** A non-interlaced 8-bit RGB or RGBA PNG (the goldens, saved by Pillow) as RGBA. */
+function readPng(file: string): { width: number; height: number; rgba: Uint8Array } {
+  const buf = readFileSync(file);
+  let pos = 8;
+  let width = 0;
+  let height = 0;
+  let channels = 0;
+  const idat: Buffer[] = [];
+  while (pos < buf.length) {
+    const len = buf.readUInt32BE(pos);
+    const type = buf.toString('latin1', pos + 4, pos + 8);
+    const data = buf.subarray(pos + 8, pos + 8 + len);
+    if (type === 'IHDR') {
+      width = data.readUInt32BE(0);
+      height = data.readUInt32BE(4);
+      if (data[8] !== 8 || data[12] !== 0 || (data[9] !== 2 && data[9] !== 6))
+        throw new Error(`${file}: only 8-bit RGB/RGBA, non-interlaced`);
+      channels = data[9] === 6 ? 4 : 3;
+    } else if (type === 'IDAT') idat.push(data);
+    pos += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(idat));
+  const stride = width * channels;
+  const out = new Uint8Array(width * height * 4);
+  let prev = new Uint8Array(stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    const line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+    const cur = new Uint8Array(stride);
+    for (let x = 0; x < stride; x++) {
+      const a = x >= channels ? cur[x - channels]! : 0;
+      const b = prev[x]!;
+      const c = x >= channels ? prev[x - channels]! : 0;
+      let v = line[x]!;
+      if (filter === 1) v += a;
+      else if (filter === 2) v += b;
+      else if (filter === 3) v += (a + b) >> 1;
+      else if (filter === 4) {
+        const p = a + b - c;
+        const pa = Math.abs(p - a);
+        const pb = Math.abs(p - b);
+        const pc = Math.abs(p - c);
+        v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      }
+      cur[x] = v & 0xff;
+    }
+    for (let x = 0; x < width; x++) {
+      out.set(cur.subarray(x * channels, x * channels + 3), (y * width + x) * 4);
+      out[(y * width + x) * 4 + 3] = 255;
+    }
+    prev = cur;
+  }
+  return { width, height, rgba: out };
+}
+
+/** Share of pixels whose largest channel difference is over TOLERANCE. */
+function changedFraction(a: Uint8Array, b: Uint8Array): number {
+  let changed = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const d = Math.max(
+      Math.abs(a[i]! - b[i]!),
+      Math.abs(a[i + 1]! - b[i + 1]!),
+      Math.abs(a[i + 2]! - b[i + 2]!),
+    );
+    if (d > TOLERANCE) changed++;
+  }
+  return changed / (a.length / 4);
+}
+
+// The values each golden's e2e step published (firmware/test/e2e_sdl.ts).
+const LIVE = {
+  'navigation.speedOverGround': 5.0,
+  'environment.wind.speedApparent': 7.2,
+  'environment.wind.speedTrue': 6.0,
+  'navigation.speedThroughWater': 4.8,
+};
+const MULTI = {
+  'navigation.speedOverGround': 3.2,
+  'electrical.batteries.house.capacity.stateOfCharge': 0.82,
+  'electrical.batteries.house.voltage': 12.6,
+  'environment.wind.angleApparent': -0.6,
+  'environment.wind.speedApparent': 7.0,
+  'environment.wind.speedTrue': 5.0,
+  'environment.wind.directionTrue': 0.4,
+  'navigation.headingTrue': 1.2,
+  'propulsion.main.revolutions': 40,
+  'propulsion.main.oilPressure': 350000,
+  'electrical.switches.bilgePump.state': false,
+};
+const HELM = {
+  ...MULTI,
+  'steering.autopilot.state': 'standby',
+  'steering.autopilot.target': 3.0,
+  'navigation.headingMagnetic': 3.05,
+};
+const COLOURS = {
+  'navigation.speedOverGround': 3.1,
+  'environment.depth.belowTransducer': 2.6,
+  'electrical.batteries.house.voltage': 11.5,
+  'propulsion.p0.temperature': 353.15,
+};
+const MONO = {
+  'navigation.speedOverGround': 3.2,
+  'environment.depth.belowTransducer': 2.4,
+  'environment.water.temperature': 300.15,
+  'navigation.position': { latitude: 60.1508, longitude: 24.9497 },
+  'electrical.batteries.house.voltage': 11.5,
+  'electrical.batteries.house.current': -12.4,
+};
+const fixture = (name: string) => join(FIXTURES, name);
+const monoLayout = JSON.parse(readFileSync(fixture('mono-400.json'), 'utf8')) as {
+  pages: unknown[];
+};
+const monoBoat = { ...monoLayout, id: 'mono-boat', pages: monoLayout.pages.slice(0, 1) };
+
+const CASES: Case[] = [
+  // The marks on the tiles that record (ADR-0018), from the layout as on the display.
+  {
+    golden: '34-history-page',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('value-history.json'),
+    values: {
+      'navigation.speedOverGround': 3.1,
+      'environment.depth.belowTransducer': 12.4,
+      'navigation.headingTrue': 4.2,
+    },
+  },
+  {
+    golden: '03-live-values',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('grid-2x2-values-480.json'),
+    values: LIVE,
+  },
+  {
+    golden: '05-multi-mixed',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('multi-page-widgets-480.json'),
+    values: MULTI,
+  },
+  {
+    golden: '06-multi-wind',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('multi-page-widgets-480.json'),
+    page: 1,
+    values: MULTI,
+  },
+  {
+    golden: '07-multi-engine',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('multi-page-widgets-480.json'),
+    page: 2,
+    values: MULTI,
+  },
+  {
+    golden: '09-multi-helm',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('multi-page-widgets-480.json'),
+    page: 3,
+    values: HELM,
+  },
+  {
+    golden: '30-value-colors-day',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('value-colors.json'),
+    values: COLOURS,
+  },
+  {
+    golden: '31-value-colors-night',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('value-colors.json'),
+    theme: 1,
+    values: COLOURS,
+  },
+  // Offline 720 renders: every value "--". (Graph tiles are left out: the module has no value
+  // history, so the editor keeps their HTML preview.)
+  {
+    golden: '720-01-helm',
+    module: 'color-720',
+    size: [720, 720],
+    layout: fixture('rose-and-engine-720.json'),
+  },
+  {
+    golden: '720-02-small-roses',
+    module: 'color-720',
+    size: [720, 720],
+    layout: fixture('rose-and-engine-720.json'),
+    page: 1,
+  },
+  {
+    golden: '720-04-value-sizes',
+    module: 'color-720',
+    size: [720, 720],
+    layout: fixture('value-sizes.json'),
+  },
+  {
+    golden: '720-08-heading-tape',
+    module: 'color-720',
+    size: [720, 720],
+    layout: fixture('heading-tape.json'),
+  },
+  {
+    golden: '720-09-center-zero',
+    module: 'color-720',
+    size: [720, 720],
+    layout: fixture('center-zero.json'),
+  },
+  {
+    golden: '720-16-engine',
+    module: 'color-720',
+    size: [720, 720],
+    layout: fixture('engine.json'),
+  },
+  // Black and white: zones as inverted tiles and heavy frames, the clock at 09:05 UTC in July.
+  {
+    golden: 'mono-01-zones',
+    module: 'mono-400',
+    size: [400, 300],
+    layout: monoBoat,
+    values: MONO,
+    utc: Date.UTC(2026, 6, 14, 9, 5) / 1000,
+  },
+];
+
+describe('editor preview modules draw like the firmware (ADR-0048)', () => {
+  it.each(CASES.map((c) => [c.golden, c] as const))('%s', async (_name, c) => {
+    const golden = readPng(join(GOLDEN, `${c.golden}.png`));
+    expect([golden.width, golden.height]).toEqual(c.size);
+    const actual = await render(c);
+    expect(changedFraction(actual, golden.rgba)).toBeLessThanOrEqual(MAX_CHANGED_FRACTION);
+  });
+
+  it('the manifest lists each module with the line heights its display reports in hello', async () => {
+    const manifest = JSON.parse(readFileSync(join(MODULES, 'manifest.json'), 'utf8')) as {
+      modules: {
+        name: string;
+        kind: string;
+        fontLineHeights: number[];
+        digitFontLineHeights: number[];
+      }[];
+    };
+    expect(manifest.modules.map((m) => m.name)).toEqual([
+      'color-480',
+      'color-720',
+      'color-cyd',
+      'mono-400',
+    ]);
+    for (const entry of manifest.modules) {
+      const m = await load(entry.name);
+      m._ep_init(64, 64);
+      const info = JSON.parse(m.UTF8ToString(m._ep_info())) as Record<string, unknown>;
+      expect(info).toEqual({
+        kind: entry.kind,
+        fontLineHeights: entry.fontLineHeights,
+        digitFontLineHeights: entry.digitFontLineHeights,
+      });
+    }
+  });
+
+  it('marks a value tile that records, as the display does, and not one that does not', async () => {
+    const layout = {
+      version: 1,
+      id: 'marks',
+      name: 'Marks',
+      theme: 'day',
+      pages: [
+        {
+          kind: 'grid',
+          id: 'p',
+          title: 'P',
+          grid: { cols: 1, rows: 1 },
+          tiles: [
+            {
+              type: 'value',
+              id: 'sog',
+              x: 0,
+              y: 0,
+              w: 1,
+              h: 1,
+              path: 'navigation.speedOverGround',
+              unit: 'kn',
+            },
+          ],
+        },
+      ],
+    };
+    const recording = structuredClone(layout);
+    (recording.pages[0]!.tiles[0] as Record<string, unknown>).history = true;
+    const base = { golden: '', module: 'color-480', size: [480, 480] as [number, number] };
+    const values = { 'navigation.speedOverGround': 3.1 };
+    const plain = await render({ ...base, layout, values });
+    const marked = await render({ ...base, layout: recording, values });
+    // Only the mark differs: a few hundred pixels at the tile's bottom left.
+    let changed = 0;
+    let left = 480;
+    for (let i = 0; i < plain.length; i += 4) {
+      if (
+        plain[i] === marked[i] &&
+        plain[i + 1] === marked[i + 1] &&
+        plain[i + 2] === marked[i + 2]
+      )
+        continue;
+      changed++;
+      left = Math.min(left, (i / 4) % 480);
+    }
+    expect(changed).toBeGreaterThan(20);
+    expect(left).toBeLessThan(60);
+  });
+
+  it('lists the notifications it is given in alarms tiles, as the display does, and drops cleared ones', async () => {
+    const c = {
+      golden: '',
+      module: 'color-480',
+      size: [480, 480] as [number, number],
+      layout: fixture('alarms.json'),
+    };
+    const path = 'notifications.electrical.batteries.house.voltage';
+    const none = await render(c);
+    const warn = await render({
+      ...c,
+      values: { [path]: { state: 'warn', message: 'House battery low', method: ['visual'] } },
+    });
+    // The tile listing every alarm (the top row) and the electrical one (bottom left) change,
+    // the depth value (bottom right) doesn't.
+    const changedIn = (
+      a: Uint8Array,
+      b: Uint8Array,
+      x0: number,
+      y0: number,
+      x1: number,
+      y1: number,
+    ) => {
+      let n = 0;
+      for (let y = y0; y < y1; y++)
+        for (let x = x0; x < x1; x++) {
+          const i = (y * 480 + x) * 4;
+          if (a[i] !== b[i] || a[i + 1] !== b[i + 1] || a[i + 2] !== b[i + 2]) n++;
+        }
+      return n;
+    };
+    expect(changedIn(none, warn, 0, 0, 480, 200)).toBeGreaterThan(200);
+    expect(changedIn(none, warn, 0, 240, 230, 420)).toBeGreaterThan(200);
+    expect(changedIn(none, warn, 250, 240, 480, 420)).toBe(0);
+    // Cleared (the editor sends null for a notification that is gone): no alarms again.
+    const cleared = await render({ ...c, values: { [path]: null } });
+    expect(changedIn(none, cleared, 0, 0, 480, 480)).toBe(0);
+  });
+
+  it('a refused layout returns the parser error instead of drawing', async () => {
+    const m = await load('color-480');
+    m._ep_init(480, 480);
+    const json = '{"version":1,"pages":[]}';
+    const p = m.stringToNewUTF8(json);
+    expect(m._ep_set_layout(p, json.length, 0, -1)).toBeGreaterThan(0);
+    m._free(p);
+    expect(m.UTF8ToString(m._ep_error())).toMatch(/^[A-Z_]+ at /);
+  });
+});

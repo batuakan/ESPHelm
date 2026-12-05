@@ -1,0 +1,64 @@
+{
+  "modules": [
+    {
+      "name": "color-480",
+      "kind": "color",
+      "fontLineHeights": [
+        26,
+        38,
+        56,
+        75,
+        113
+      ],
+      "digitFontLineHeights": [
+        150,
+        225
+      ]
+    },
+    {
+      "name": "color-720",
+      "kind": "color",
+      "fontLineHeights": [
+        33,
+        49,
+        75,
+        113,
+        169
+      ],
+      "digitFontLineHeights": [
+        225,
+        338
+      ]
+    },
+    {
+      "name": "color-cyd",
+      "kind": "color",
+      "fontLineHeights": [
+        14,
+        19,
+        28,
+        38,
+        56
+      ],
+      "digitFontLineHeights": [
+        75,
+        113
+      ]
+    },
+    {
+      "name": "mono-400",
+      "kind": "mono",
+      "fontLineHeights": [
+        19,
+        23,
+        33,
+        47,
+        66
+      ],
+      "digitFontLineHeights": [
+        94,
+        131
+      ]
+    }
+  ]
+}
