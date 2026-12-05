@@ -71,7 +71,7 @@ ESP32 display (ESPHome + esphelm_runtime) ── renders the layout with LVGL, l
  <img width="800px" src="/docs/images/editor-desktop.png">
 </p>
 
-Pages side by side, live values in the preview, and a drawer with the settings of whatever you tap: here a wind rose's centre values.
+The page is drawn by the display's own code, compiled to WebAssembly, so the editor shows exactly what the display will. Pages side by side, live values in the preview, and a drawer with the settings of whatever you tap: here a wind rose's centre values.
 
 <p align="center">
  <img width="800px" src="/docs/images/editor-wind-rose-drawer.png">
@@ -122,6 +122,7 @@ It works on a phone too, and has day, dark and night (red) themes of its own, se
 - **Mute:** one switch, on the display or in the editor, turns all sound off: alarm tones, emergencies included, and touch clicks. The alarm banner still shows every alarm, the footer shows a crossed-out speaker, and switching the sound back on plays any alarm still waiting at once.
 - **Three display themes:** *Day* (light, for sunlight), *Dark* (a dark page with full colours, like the editor's dark theme) and *Night* (red on black, for night vision). Automatic day/night switches between Night and your Day or Dark.
 - **Black-and-white displays:** reflective LCDs, readable in full sun without a backlight, get tiles of their own: value, bar, gauge, graph, heading tape, position, clock and battery as outlined frames, plus the wind rose and the engine. A warning shows as a heavy frame and an alarm as an inverted tile, every pixel pure black or white. The editor previews such a display in black and white, with *Plain* and *Inverted* themes. Its firmware carries only these tiles, and colour firmware only the colour ones. A display without touch uses its buttons: the next page, Plain or Inverted, and acknowledge an alarm.
+- **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size, for colour displays of every size and for black-and-white ones.
 - **Display settings** in the editor: day and night brightness, start page, automatic day/night from the sun, and a screen timeout whose waking touch never presses a button. Instead of going dark, the screen can show a faint clock.
 - **Settings on the display itself:** the menu button in the footer opens a panel with three tabs. *Settings* has a brightness slider, Day / Dark / Night / Auto, the sound on/off, volume and touch sounds (on a display with a speaker) and *Screen off*, saved on the display. *Network* shows the Wi-Fi network and the SignalK server, and can forget either or pick another server. *Info* shows what the display knows: the SignalK server, how many deltas it has received, its layout and its clock (see [On the display](#-on-the-display)).
 - **No configuration in the firmware:** nothing about your boat is compiled in. A new display opens its own setup network, with a QR code on its screen; join it from your phone and pick the boat's Wi-Fi. It then finds the SignalK server by itself (mDNS) and stays with that server (see [Setting up a display](#-setting-up-a-display)).

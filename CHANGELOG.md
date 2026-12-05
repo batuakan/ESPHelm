@@ -2,6 +2,11 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### New
+- **The editor shows the page exactly as the display draws it.** The display's own drawing code runs in the browser (compiled to WebAssembly), with the display's fonts and at its size: what fits, the rounding and the colours are the display's. Colour displays of every size and black-and-white ones. Editing works as before, on top of it.
+
 ## 0.6.0 (2026-11-25)
 Firmware 0.6.0 · signalk-esphelm 0.4.0 · @esphelm/schema 1.3.0
 

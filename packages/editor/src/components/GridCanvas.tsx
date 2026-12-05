@@ -50,6 +50,9 @@ interface Props {
   textSize?(tile: Tile): ValueTextSize | undefined;
   problemTileIds: Set<string>;
   supported: Set<string>;
+  /** Over the display's own drawing (ADR-0048): the page area it reports and the screen's size,
+   * in display pixels. The grid then lies exactly over the tiles the canvas shows. */
+  overlay?: { page: { x: number; y: number; width: number; height: number }; screen: { width: number; height: number } };
   newTileDrag: NewTileDrag | null;
   onSelect(id: string | undefined): void;
   onSelectSlot(id: string, slot: SlotName): void;
@@ -156,14 +159,33 @@ export function GridCanvas(props: Props) {
 
   const previewOk = preview ? fits(page, preview, gesture?.id) : false;
 
+  // Over the canvas: the grid's box is the renderer's page area inside its 8 px padding, and its
+  // gaps the renderer's 8 px, as shares of the screen (container units of .display-screen).
+  const o = props.overlay;
+  const PAD = 8;
+  const pct = (v: number, of: number) => `${(v / of) * 100}%`;
+  const frameStyle: CSSProperties = o
+    ? {
+        position: 'absolute',
+        left: pct(o.page.x + PAD, o.screen.width),
+        top: pct(o.page.y + PAD, o.screen.height),
+        width: pct(o.page.width - 2 * PAD, o.screen.width),
+        height: pct(o.page.height - 2 * PAD, o.screen.height),
+      }
+    : { aspectRatio: String(props.aspect) };
+  const gapStyle: CSSProperties = o
+    ? { columnGap: `${(PAD / o.screen.width) * 100}cqw`, rowGap: `${(PAD / o.screen.height) * 100}cqh` }
+    : {};
+
   return (
-    <div className="canvas-frame" style={{ aspectRatio: String(props.aspect) }}>
+    <div className={o ? 'canvas-frame over-canvas' : 'canvas-frame'} style={frameStyle}>
       <div
         ref={gridRef}
         className="grid"
         style={{
           gridTemplateColumns: `repeat(${page.grid.cols}, minmax(0, 1fr))`,
           gridTemplateRows: `repeat(${page.grid.rows}, minmax(0, 1fr))`,
+          ...gapStyle,
         }}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

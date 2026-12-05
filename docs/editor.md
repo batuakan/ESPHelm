@@ -80,7 +80,7 @@ Web editor for display layouts (`packages/editor`, React 19 + Vite). It is built
 
 **Heading tape** (ADR-0022): a compass strip that scrolls with the heading, from the library's *Heading tape*, 2x1 by default. The drawer has the caption, the heading path (default `navigation.headingTrue`), the span (degrees across the tape, 30–180, default 90), and a checkbox per marker: course over ground, the bearing to the next waypoint and the autopilot target, each with its own path. A warning appears when the heading is magnetic and an enabled marker is true, or the other way round, since they'd be off by the magnetic variation. The preview draws the same ticks and labels as the display, for the tile's width on the selected display, with the live heading and markers.
 
-**Alarms** (ADR-0038): every active SignalK alarm at once, from the library's *Alarms*, 2x2 by default. The drawer has the title, *Only notifications under* (a branch such as `notifications.electrical`, with the server's branches suggested; empty lists all), *Show acknowledged* and a size hint saying how many rows fit and whether each gets an ACK (220 px wide or more). It has no path; the preview follows the server's notifications under the prefix and draws the active ones worst first as the display does, in its pixels and font (rows, ACK buttons, text cut with "..."). It shows every age as "now" and nothing as acknowledged: the display counts ages from when it saw each alarm, and dims the ones acknowledged. The banner above the page stays.
+**Alarms** (ADR-0038): every active SignalK alarm at once, from the library's *Alarms*, 2x2 by default. The drawer has the title, *Only notifications under* (a branch such as `notifications.electrical`, with the server's branches suggested; empty lists all), *Show acknowledged* and a size hint saying how many rows fit and whether each gets an ACK (220 px wide or more). It has no path; the preview follows the server's notifications under the prefix and draws the active ones worst first as the display does, in its pixels and font (rows, ACK buttons, text cut with "..."). The HTML preview shows every age as "now" and nothing as acknowledged; the canvas (ADR-0048) counts ages from when the editor passed each alarm on, as the display does from when it saw it. The banner above the page stays.
 
 **Battery** (ADR-0046): a battery filled to its state of charge, from the library's *Battery*, 2x1 by default. A new tile takes the first battery the server has under `electrical.batteries` (else `house`) and SignalK's paths for its state of charge (in %), voltage, current and time remaining, its name as the label, alarm below 20 % and warn to 40 %.
 - The drawer's *Battery* lists the server's batteries: picking one moves those paths to it, and the label too while it was the old battery's name.
@@ -114,6 +114,14 @@ A display that skipped a layout because it crashed while showing it (boot guard,
 - **Install** on a display that can take an image (same board and tile set), after *The display restarts.* The display shows its progress, restarts, and comes back with the new version, or on its old firmware if the new one doesn't start.
 - **In the display list:** each display's firmware version; *Update to X* when a newer image is there (asks once); the update's state while it runs (*Cancel* until the display starts downloading); *Updated to X*, or *Update to X failed* with the reason (× clears it).
 
+## The preview is the display's own drawing (ADR-0048)
+The page in the middle is drawn by the firmware itself: its layout parser, renderer and tile set, compiled to WebAssembly with LVGL and the fonts of an SDL build. What you see is what the display draws: the same fonts, rounding and what fits.
+- **Which module:** one per font set (`color-480`, `color-720`, `color-cyd`, `mono-400`). The editor picks the one whose panel kind and font line heights equal what the display reports in its hello, and sets it up at the display's size after rotation. Only that module is downloaded (about 300 KB compressed).
+- **What it gets:** the layout (through the display's parser), the values on the page, the server's zones, the clock, and whether the display shows a footer and has a speaker (the mute icon).
+- **Editing** lies over the canvas: the grid sits on the page area the renderer reports, its tiles transparent, so selecting, dragging, resizing and slot taps work as before. Chart and graph tiles keep their HTML preview over the canvas: the editor has the map tiles and recorded values, the module neither.
+- **The HTML preview** comes back when no module matches the display, without WebAssembly, while the display's parser would refuse the layout (the *Problems* list says why), and in the unit tests.
+- **Rebuilding the modules:** `npm run generate:preview` (`firmware/preview/build.sh`; ESPHome and Emscripten 4.0.10). The output is committed and reproducible; CI rebuilds it and fails when it differs.
+
 ## Developing
 - `npm run dev -w @esphelm/editor`: Vite dev server with hot reload. API and stream requests are proxied to `ESPHELM_SIGNALK` (default `http://localhost:3000`), which must run the plugin. Log in to that server in the same browser first (the cookie is per host, so open the admin UI through the dev server: `http://localhost:5173/admin/`).
 - `npm run build`: builds schema, plugin and editor; the editor goes into `packages/plugin/public/` (gitignored).
@@ -121,6 +129,7 @@ A display that skipped a layout because it crashed while showing it (boot guard,
   - `npm test` runs `packages/editor/test/` (layout operations, formatting, API errors, and component tests in jsdom).
   - `npm run build && npm run e2e:editor` runs the browser test. A real signalk-server (security on, sample NMEA data) with the built plugin, driven by the installed **Google Chrome** headless through playwright-core (`CHROME=/path/to/chrome` to pick another). It checks:
     - login hint, adopt, path picker, live value
+    - the canvas (ADR-0048): a value tile without a path falls back to the HTML preview, then the page is drawn by the 720 module at 720×720; muting changes the footer it draws; each demo display gets its module and size (480, 720, mono only black and white, CYD 320×240); the phone shows the canvas
     - drag from the library, corner resize
     - invalid label blocks sending
     - a value colour and an open-ended zone, coloured in the preview
@@ -142,5 +151,5 @@ A display that skipped a layout because it crashed while showing it (boot guard,
 ## Not covered yet
 - A list of the boat's active alarms (the display shows them; the editor doesn't yet).
 - Copying tiles between pages, undo.
-- Preview is an HTML approximation of the display (open question 7); SDL-rendered previews could come later.
+- The canvas (ADR-0048) has no alarm banner or history popup, and no value history for graph tiles or map tiles for chart tiles (those two keep their HTML preview over it).
 - Tested in Chrome (desktop and emulated phone with touch) only; Safari/Firefox and real phones are unverified.

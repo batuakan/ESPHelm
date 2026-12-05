@@ -26,6 +26,70 @@ async function shot(page: Page, name: string): Promise<void> {
   await page.screenshot({ path: join(SHOTS, `${name}.png`), fullPage: false });
 }
 
+/** The bottom `rows` pixel rows of the display canvas, as a string to compare (the footer). */
+async function canvasFooter(page: Page, rows: number): Promise<string> {
+  await page.waitForTimeout(500);
+  return page.getByTestId('display-canvas').evaluate((el, rows) => {
+    // The e2e build has no DOM lib: the canvas as far as this check uses it.
+    const c = el as unknown as {
+      width: number;
+      height: number;
+      getContext(kind: '2d'): {
+        getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+      };
+    };
+    return Array.from(c.getContext('2d').getImageData(0, c.height - rows, c.width, rows).data).join(
+      ',',
+    );
+  }, rows);
+}
+
+/** Pixel rows `y0` to `y1` of the display canvas, as a string to compare. */
+async function canvasRows(page: Page, y0: number, y1: number): Promise<string> {
+  return page.getByTestId('display-canvas').evaluate(
+    (el, [y0, y1]) => {
+      // The e2e build has no DOM lib: the canvas as far as this check uses it.
+      const c = el as unknown as {
+        width: number;
+        getContext(kind: '2d'): {
+          getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+        };
+      };
+      return Array.from(c.getContext('2d').getImageData(0, y0, c.width, y1 - y0).data).join(',');
+    },
+    [y0, y1] as const,
+  );
+}
+
+/** The display's own drawing (ADR-0048): its canvas size and the colours it holds. */
+async function canvasInfo(
+  page: Page,
+): Promise<{ width: number; height: number; colours: number; blackAndWhite: boolean }> {
+  const canvas = page.getByTestId('display-canvas');
+  await canvas.waitFor({ timeout: 15000 });
+  await page.locator('.display-frame.canvas-mode').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(500); // a frame or two after the page is built
+  return canvas.evaluate((el) => {
+    // The e2e build has no DOM lib: the canvas as far as this check uses it.
+    const c = el as unknown as {
+      width: number;
+      height: number;
+      getContext(kind: '2d'): {
+        getImageData(x: number, y: number, w: number, h: number): { data: Uint8ClampedArray };
+      };
+    };
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+    const colours = new Set<number>();
+    for (let i = 0; i < d.length; i += 4) colours.add((d[i]! << 16) | (d[i + 1]! << 8) | d[i + 2]!);
+    return {
+      width: c.width,
+      height: c.height,
+      colours: colours.size,
+      blackAndWhite: [...colours].every((v) => v === 0 || v === 0xffffff),
+    };
+  });
+}
+
 /** Center of grid cell (x, y) in page coordinates. */
 async function cellCenter(page: Page, x: number, y: number, cols: number, rows: number) {
   const box = await page.getByTestId('grid').boundingBox();
@@ -114,8 +178,22 @@ async function main(): Promise<void> {
       .getByRole('region', { name: 'Tiles' })
       .getByRole('button', { name: /Value/ })
       .click();
+    // A value tile without a path: the display's parser refuses the layout, so the HTML preview
+    // stands in until it's fixed (ADR-0048).
+    check(
+      'a layout the display would refuse falls back to the HTML preview',
+      (await page.locator('.display-frame.canvas-mode').count()) === 0 &&
+        (await page.getByTestId('tile-tile-1').locator('.tile-label').textContent()) ===
+          'Pick a path',
+    );
     await page.getByLabel('Search SignalK paths').fill('speedOverGround');
     await page.getByRole('option', { name: /^navigation\.speedOverGround/ }).click();
+    const drawn = await canvasInfo(page);
+    check(
+      "the page is drawn by the display's own code, at its size (720x720)",
+      drawn.width === 720 && drawn.height === 720 && drawn.colours > 8,
+      JSON.stringify(drawn),
+    );
     check(
       'picking a speed path selects knots',
       (await page.getByLabel('Display unit').inputValue()) === 'kn',
@@ -203,7 +281,8 @@ async function main(): Promise<void> {
     await popup.getByRole('button', { name: 'Close history' }).click();
     check(
       'a value tile has the history mark and previews its graph',
-      (await mark.isVisible()) && oneHour && (await popup.count()) === 0,
+      // Over the canvas the display draws its own mark; the editor's stays in place, hidden.
+      (await mark.count()) === 1 && oneHour && (await popup.count()) === 0,
     );
 
     // Add a second tile by dragging the library item onto cell (1,0); make tile-1 two rows tall.
@@ -461,6 +540,16 @@ async function main(): Promise<void> {
     );
     await page.getByText('No problems').waitFor();
     await shot(page, '05-desktop-night-gauge-and-rose');
+    // Over the canvas (ADR-0048) every tile is see-through, the rose too: the display's drawing
+    // shows through the editing grid.
+    const roseBackground = await page
+      .getByTestId('tile-rose-1')
+      .evaluate((el) => el.ownerDocument.defaultView!.getComputedStyle(el).backgroundColor);
+    check(
+      'over the canvas the rose tile lets the display drawing through',
+      roseBackground === 'rgba(0, 0, 0, 0)',
+      roseBackground,
+    );
 
     await page.getByRole('tab', { name: /Wind/ }).click();
     await page.getByRole('button', { name: 'Move page left' }).click();
@@ -790,9 +879,14 @@ async function main(): Promise<void> {
 
     // Mute (ADR-0047): the display reports it takes the mute; muted, the footer shows it and the
     // display gets sound.mute; unmuted, the field is gone again.
+    // In canvas mode the display's own footer is drawn (ADR-0048): its speaker shows as pixels.
     const mute = settingsDrawer.getByLabel('Mute all sound');
+    const footerBefore = await canvasFooter(page, 48);
     await mute.check();
-    await page.getByRole('img', { name: 'Sound off' }).waitFor();
+    check(
+      'muted: the footer the display draws shows it',
+      (await canvasFooter(page, 48)) !== footerBefore,
+    );
     await page.waitForTimeout(300);
     await shot(page, '09b-desktop-sound-muted');
     await save.click();
@@ -841,7 +935,7 @@ async function main(): Promise<void> {
     check(
       'unmuted, the layout has no sound settings again',
       (unmuted.body.settings as { sound?: unknown } | undefined)?.sound === undefined &&
-        (await page.getByRole('img', { name: 'Sound off' }).count()) === 0,
+        (await canvasFooter(page, 48)) === footerBefore,
       JSON.stringify(unmuted.body.settings),
     );
 
@@ -1009,6 +1103,36 @@ async function main(): Promise<void> {
         servedSettings.screenTimeout === 300,
       `${clockText} ${JSON.stringify(servedClock)} ${JSON.stringify(servedSettings)}`,
     );
+
+    // An alarms tile (ADR-0038) on the canvas lists the server's notifications, as the display's
+    // does: SOG in an alarm zone of its metadata makes the server raise one, and clearing the
+    // zone ends it. The page area above the footer is compared.
+    await page.getByRole('button', { name: 'Add page' }).click();
+    await page.getByRole('menuitem', { name: 'Grid page' }).click();
+    await page.getByRole('button', { name: /^Alarms/ }).click();
+    const alarmsCanvas = await canvasInfo(page);
+    const alarmRows = async () => canvasRows(page, 0, alarmsCanvas.height - 64);
+    const noAlarms = await alarmRows();
+    const sogMetaUrl = '/signalk/v1/api/vessels/self/navigation/speedOverGround/meta';
+    await sk.json('PUT', sogMetaUrl, sk.admin, {
+      value: { units: 'm/s', zones: [{ lower: 0, state: 'alarm' }] },
+    });
+    let listed = false;
+    for (let i = 0; i < 40 && !listed; i++) {
+      await page.waitForTimeout(500);
+      listed = (await alarmRows()) !== noAlarms;
+    }
+    await shot(page, '14b-desktop-alarms-canvas');
+    check("the alarms tile on the canvas lists the server's notification", listed);
+    await sk.json('PUT', sogMetaUrl, sk.admin, { value: { units: 'm/s', zones: [] } });
+    let gone = false;
+    for (let i = 0; i < 40 && !gone; i++) {
+      await page.waitForTimeout(500);
+      gone = (await alarmRows()) === noAlarms;
+    }
+    check('cleared on the server, the alarms tile on the canvas is empty again', gone);
+    await save.click();
+    await page.getByRole('status').filter({ hasText: 'Sent to' }).last().waitFor();
 
     // Sharing (ADR-0027): a second display, export, import with a remapped path, link, separate.
     const DEVICE_ID2 = '0b0b0b0b-1111-2222-0ba2-0000ed170002';
@@ -1364,6 +1488,8 @@ async function main(): Promise<void> {
     const mobile = await phone.newPage();
     await mobile.goto(editorUrl);
     await mobile.getByTestId('tile-sog').waitFor();
+    const phoneCanvas = await canvasInfo(mobile);
+    check('phone: the display canvas shows', phoneCanvas.colours > 8, JSON.stringify(phoneCanvas));
     await mobile.getByRole('button', { name: 'dark theme' }).click();
     await mobile.getByTestId('tile-sog').tap();
     await mobile.getByRole('complementary', { name: 'Tile settings' }).waitFor();
@@ -1420,6 +1546,42 @@ async function main(): Promise<void> {
     );
     await demoPage.waitForTimeout(500);
     await shot(demoPage, '20-demo-display');
+    const demo480 = await canvasInfo(demoPage);
+    check(
+      'demo 480x480: drawn by the 480 module',
+      demo480.width === 480 && demo480.height === 480,
+      JSON.stringify(demo480),
+    );
+    // Each demo display gets the module of its fonts (ADR-0048): one value tile on each.
+    for (const [name, size, mono] of [
+      [/Demo 720x720/, [720, 720], false],
+      [/Demo 400x300 black and white/, [400, 300], true],
+      [/Demo 320x240/, [320, 240], false],
+    ] as const) {
+      await demoList.getByRole('button', { name }).click();
+      await demoPage.getByText(/Demo display: try the editor here/).waitFor();
+      if (
+        (await demoPage.getByTestId('grid').count()) === 0 ||
+        (await demoPage.locator('.tile').count()) === 0
+      ) {
+        await demoPage
+          .getByRole('region', { name: 'Tiles' })
+          .getByRole('button', { name: /Value/ })
+          .click();
+        await demoPage.getByLabel('Search SignalK paths').fill('speedOverGround');
+        await demoPage.getByRole('option', { name: /^navigation\.speedOverGround/ }).click();
+      }
+      const info = await canvasInfo(demoPage);
+      check(
+        `${name.source.replace(/\\/g, '')}: drawn at ${size[0]}x${size[1]}${mono ? ' in black and white only' : ''}`,
+        info.width === size[0] &&
+          info.height === size[1] &&
+          info.colours > 1 &&
+          (!mono || info.blackAndWhite),
+        JSON.stringify(info),
+      );
+      await shot(demoPage, `21-demo-${size[0]}x${size[1]}`);
+    }
     await demoPage.close();
   } finally {
     await browser.close();

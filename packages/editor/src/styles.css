@@ -2304,3 +2304,50 @@ button.link {
 .display-frame[data-display-kind='mono'] :is(.battery-zone-alarm, .battery-zone-emergency) .battery-outline {
   stroke: var(--tile-bg);
 }
+
+/* The display's own drawing (ADR-0048): the canvas fills a box of the display's shape, and the
+   editing grid lies over it with transparent tiles (selection, problems, dragging and the resize
+   handle stay visible). Chart and graph tiles keep the HTML preview: the editor has the map tiles
+   and recorded values, the module doesn't. */
+.display-frame.canvas-mode {
+  padding: 0;
+  gap: 0;
+  overflow: hidden;
+}
+.display-screen {
+  position: relative;
+  width: 100%;
+  container-type: size;
+}
+.display-screen.hidden {
+  display: none;
+}
+.display-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.canvas-mode .over-canvas .tile {
+  /* important: the wind rose and engine previews set their page background with it */
+  background: transparent !important;
+  box-shadow: none;
+}
+/* Hidden, not transparent: a hidden area passes clicks to the tile (select, drag), and the slot
+   buttons inside opt back in, so slot taps and the hints for empty slots stay. */
+.canvas-mode .over-canvas .tile > :not(.resize-handle) {
+  visibility: hidden;
+}
+.canvas-mode .over-canvas .tile .rose-slot {
+  visibility: visible;
+}
+.canvas-mode .over-canvas .tile .rose-slot > :not(.slot-label) {
+  visibility: hidden;
+}
+.canvas-mode .over-canvas .tile:is(.tile-type-chart, .tile-type-graph) {
+  background: var(--tile-bg) !important;
+}
+.canvas-mode .over-canvas .tile:is(.tile-type-chart, .tile-type-graph) > * {
+  visibility: visible;
+}

@@ -8,6 +8,9 @@ export default tseslint.config(
       '**/.esphome/**',
       'packages/*/generated/**',
       'packages/plugin/public/**',
+      // The editor's preview modules, built by Emscripten (firmware/preview/build.sh, ADR-0048).
+      'packages/editor/src/preview/modules/**',
+      'firmware/preview/build/**',
     ],
   },
   ...tseslint.configs.recommended,
