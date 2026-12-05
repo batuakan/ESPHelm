@@ -95,11 +95,18 @@ export function GridCanvas(props: Props) {
       setPreview(null);
       props.onDragNewEnd();
     };
+    // The browser took the touch over (a swipe that scrolls the library strip): no drop.
+    const cancel = () => {
+      setPreview(null);
+      props.onDragNewEnd();
+    };
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', cancel);
     return () => {
       window.removeEventListener('pointermove', move);
       window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', cancel);
     };
   });
 

@@ -1505,6 +1505,30 @@ async function main(): Promise<void> {
     await mobile.waitForTimeout(500);
     await shot(mobile, '08-phone-dark-rose-slot');
     check('phone: tapping a rose slot opens it in the tile drawer', open);
+    // The library is a sideways strip on a phone: a touch swipe on its buttons scrolls it.
+    await mobile.getByRole('button', { name: 'Close settings' }).tap();
+    const strip = mobile.getByRole('region', { name: 'Tiles' }).locator('ul');
+    const box = await strip.boundingBox();
+    const cdp = await phone.newCDPSession(mobile);
+    if (box) {
+      // Raw touch events: Chrome's synthesizeScrollGesture doesn't scroll even a plain list headless.
+      const y = Math.round(box.y + box.height / 2);
+      const at = (x: number) => [{ x: Math.round(x), y }];
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: at(box.x + box.width * 0.8),
+      });
+      for (let f = 0.75; f >= 0.2; f -= 0.05) {
+        await cdp.send('Input.dispatchTouchEvent', {
+          type: 'touchMove',
+          touchPoints: at(box.x + box.width * f),
+        });
+      }
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await mobile.waitForTimeout(300);
+    }
+    const scrolled = await strip.evaluate((el) => el.scrollLeft);
+    check('phone: a swipe scrolls the tile library', scrolled > 0, `scrollLeft ${scrolled}`);
     await phone.close();
 
     // Demo displays (ADR-0041): listed after the real one; a layout is saved, never sent.

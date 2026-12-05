@@ -1404,6 +1404,10 @@ select.zone-emergency {
     grid-auto-columns: max-content;
     overflow-x: auto;
   }
+  /* A sideways swipe scrolls the strip (the buttons fill it); a tap adds, a drag down still drops. */
+  .library .tile-type {
+    touch-action: pan-x;
+  }
   .workspace {
     padding: 10px;
   }
