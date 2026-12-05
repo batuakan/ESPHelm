@@ -18,6 +18,8 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # The SDL goldens (Git LFS) that the preview module test compares with (ADR-0048).
+      - run: git lfs pull --include 'firmware/test/golden/*'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -126,6 +128,16 @@ jobs:
           git diff --exit-code --stat packages/editor/src/preview/modules
         env:
           ESPHOME: ${{ runner.temp }}/venv/bin/esphome
+      - name: Keep the preview modules CI built
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: preview-modules
+          path: |
+            packages/editor/src/preview/modules
+            firmware/preview/build/*/fonts.cpp
+            firmware/preview/build/*/lv_conf.h
+          if-no-files-found: ignore
       - name: Keep the screenshots and firmware logs
         if: failure()
         uses: actions/upload-artifact@v4
