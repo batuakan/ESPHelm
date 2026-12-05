@@ -177,14 +177,15 @@ Or build it yourself: the [EspHomeSignalK](https://github.com/batuakan/ESPHomeSi
 ```bash
 esphome run firmware/esphelm_p4.yaml                # Waveshare ESP32-P4-86
 esphome run firmware/esphelm_guition_4848s040.yaml  # Guition ESP32-S3-4848S040
-esphome run firmware/esphelm_waveshare_s3_lcd4.yaml # Waveshare ESP32-S3-Touch-LCD-4
+esphome run firmware/esphelm_waveshare_s3_lcd4.yaml # Waveshare ESP32-S3-Touch-LCD-4 (before V4)
+esphome run firmware/esphelm_waveshare_s3_lcd4v4.yaml # Waveshare ESP32-S3-Touch-LCD-4, revision V4
 esphome run firmware/esphelm_cyd.yaml               # ESP32-2432S028R (cheap yellow display)
 esphome run firmware/esphelm_rlcd.yaml              # Waveshare ESP32-S3-RLCD-4.2 (black and white)
 ```
 
 ### 📶 Setting up a display
 
-1. **Join its setup network.** A display without a saved network shows *Set up Wi-Fi* with a QR code, its network's name (`esphelm-p4-`, `esphelm-guition-`, `esphelm-ws-lcd4-`, `esphelm-cyd-` or `esphelm-rlcd-` and six characters) and a password made for that display. Scan the QR code with your phone's camera, or type the password.
+1. **Join its setup network.** A display without a saved network shows *Set up Wi-Fi* with a QR code, its network's name (`esphelm-p4-`, `esphelm-guition-`, `esphelm-ws-lcd4-`, `esphelm-ws-lcd4v4-`, `esphelm-cyd-` or `esphelm-rlcd-` and six characters) and a password made for that display. Scan the QR code with your phone's camera, or type the password.
 2. **Pick the boat's Wi-Fi** on the page that opens (or at http://192.168.4.1). The display joins it and closes its setup network.
 3. **Approve it in SignalK.** The display finds the server with mDNS and asks for access: grant read/write under *Security → Access Requests*. It stays with that server from then on, also after a restart.
 4. **Adopt it in the editor**, name it (*Rename*; the end of its id on the display's *Info* tab tells two of the same board apart) and assign a layout.
