@@ -12,6 +12,9 @@
 #
 # Needs Emscripten 4.0.10: source ~/emsdk/emsdk_env.sh (EMSDK set).
 set -euo pipefail
+# Globs and sort order files by the locale's collation; link order changes the bytes. One order
+# everywhere, so a build here and one in CI give the same modules.
+export LC_ALL=C
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
