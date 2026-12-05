@@ -1,0 +1,165 @@
+# Waveshare ESP32-S3-Touch-LCD-4, revision V4: as the earlier revision (4" 480x480, ESP32-S3
+# with 8 MB octal PSRAM and 16 MB flash, ST7701S RGB panel, GT911 touch), but a CH32V003
+# microcontroller at 0x24 (ESPHome's waveshare_io_ch32v003) replaces the TCA9554 expander: it
+# resets the panel (pin 3) and the touch controller (pin 1), carries the touch interrupt (pin 2),
+# drives the backlight PWM and switches the buzzer (pin 6).
+# From Waveshare's V4 example config; the driver is in ESPHome since 2026.x, so no external
+# component is fetched.
+substitutions:
+  screen_width: "480"
+  screen_height: "480"
+
+esphome:
+  min_version: 2026.1.1
+  platformio_options:
+    board_build.flash_mode: dio
+
+esp32:
+  board: esp32-s3-devkitc-1
+  variant: esp32s3
+  flash_size: 16MB
+  cpu_frequency: 240MHz
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      CONFIG_SPIRAM_FETCH_INSTRUCTIONS: y
+      CONFIG_SPIRAM_RODATA: y
+      CONFIG_ESP32S3_DATA_CACHE_64KB: y
+      CONFIG_ESP32S3_DATA_CACHE_LINE_64B: y
+      CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
+
+logger:
+
+json:
+
+psram:
+  mode: octal
+  speed: 80MHz
+
+preferences:
+  flash_write_interval: 5min
+
+i2c:
+  - id: i2c_bus
+    setup_priority: 1000        # must come up before everything else
+    sda: GPIO15
+    scl: GPIO7
+    frequency: 400kHz
+
+# V4: a CH32V003 microcontroller replaces the TCA9554 expander
+waveshare_io_ch32v003:
+  - id: wave_io_hub
+    setup_priority: 850
+    address: 0x24
+    i2c_id: i2c_bus
+
+spi:
+  - id: lcd_spi
+    clk_pin: GPIO2
+    mosi_pin: GPIO1
+
+display:
+  - platform: mipi_rgb
+    setup_priority: 750
+    model: WAVESHARE-4-480X480
+    id: lcd_display
+    spi_id: lcd_spi
+    reset_pin:
+      waveshare_io_ch32v003: wave_io_hub
+      number: 3
+    pixel_mode: 18bit
+    auto_clear_enabled: false
+    update_interval: never
+    init_sequence:
+      - [0x11, 0x00]
+      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x10]
+      - [0xC0, 0x3B, 0x00]
+      - [0xC1, 0x0D, 0x02]
+      - [0xC2, 0x21, 0x08]
+      - [0xCD, 0x08]
+      - [0xB0, 0x00, 0x11, 0x18, 0x0E, 0x11, 0x06, 0x07, 0x08, 0x07, 0x22, 0x04, 0x12, 0x0F, 0xAA, 0x31, 0x18]
+      - [0xB1, 0x00, 0x11, 0x19, 0x0E, 0x12, 0x07, 0x08, 0x08, 0x08, 0x22, 0x04, 0x11, 0x11, 0xA9, 0x32, 0x18]
+      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x11]
+      - [0xB0, 0x60]
+      - [0xB1, 0x30]
+      - [0xB2, 0x87]
+      - [0xB3, 0x80]
+      - [0xB5, 0x49]
+      - [0xB7, 0x85]
+      - [0xB8, 0x21]
+      - [0xC1, 0x78]
+      - [0xC2, 0x78]
+      - delay 20ms
+      - [0xE0, 0x00, 0x1B, 0x02]
+      - [0xE1, 0x08, 0xA0, 0x00, 0x00, 0x07, 0xA0, 0x00, 0x00, 0x00, 0x44, 0x44]
+      - [0xE2, 0x11, 0x11, 0x44, 0x44, 0xED, 0xA0, 0x00, 0x00, 0xEC, 0xA0, 0x00, 0x00]
+      - [0xE3, 0x00, 0x00, 0x11, 0x11]
+      - [0xE4, 0x44, 0x44]
+      - [0xE5, 0x0A, 0xE9, 0xD8, 0xA0, 0x0C, 0xEB, 0xD8, 0xA0, 0x0E, 0xED, 0xD8, 0xA0, 0x10, 0xEF, 0xD8, 0xA0]
+      - [0xE6, 0x00, 0x00, 0x11, 0x11]
+      - [0xE7, 0x44, 0x44]
+      - [0xE8, 0x09, 0xE8, 0xD8, 0xA0, 0x0B, 0xEA, 0xD8, 0xA0, 0x0D, 0xEC, 0xD8, 0xA0, 0x0F, 0xEE, 0xD8, 0xA0]
+      - [0xEB, 0x02, 0x00, 0xE4, 0xE4, 0x88, 0x00, 0x40]
+      - [0xEC, 0x3C, 0x00]
+      - [0xED, 0xAB, 0x89, 0x76, 0x54, 0x02, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x20, 0x45, 0x67, 0x98, 0xBA]
+      - [0xFF, 0x77, 0x01, 0x00, 0x00, 0x00]
+
+touchscreen:
+  - platform: gt911
+    setup_priority: 600
+    id: touchscreen_
+    i2c_id: i2c_bus
+    display: lcd_display
+    interrupt_pin:
+      waveshare_io_ch32v003: wave_io_hub
+      number: 2
+    reset_pin:
+      waveshare_io_ch32v003: wave_io_hub
+      number: 1
+    on_release:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+            - light.turn_on: display_backlight
+
+output:
+  - platform: waveshare_io_ch32v003
+    waveshare_io_ch32v003_id: wave_io_hub
+    id: backlight_
+    inverted: true
+    zero_means_zero: true
+    safe_pwm_levels:
+      min_value: 0
+      max_value: 247
+
+# Must be defined or the buzzer stays on after boot
+switch:
+  - platform: gpio
+    id: board_buzzer
+    name: "Onboard Buzzer"
+    setup_priority: 700
+    pin:
+      waveshare_io_ch32v003: wave_io_hub
+      number: 6
+
+light:
+  - platform: monochromatic
+    name: "Backlight"
+    output: backlight_
+    id: display_backlight
+    restore_mode: ALWAYS_ON
+    default_transition_length: 0ms
+    on_turn_on:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+    on_turn_off:
+      - lvgl.pause:
+
+lvgl:
+  id: lvgl_component
+  buffer_size: 25%

@@ -68,6 +68,7 @@ Ready-made configs:
 | `firmware/esphelm_p4.yaml` | Waveshare ESP32-P4-86, 720×720 | compiles, checked on hardware |
 | `firmware/esphelm_guition_4848s040.yaml` | Guition ESP32-S3-4848S040, 4" 480×480, S3 with PSRAM (`hardware/guition-esp32-s3-4848s040.yaml`: ESPHome's `mipi_rgb` model `GUITION-4848S040`, GT911 touch, backlight GPIO38). The 480 font sizes of the SDL build | compiles (flash 1,799,787 B of 8 MB, static RAM 121,647 B); **not yet run on hardware** |
 | `firmware/esphelm_waveshare_s3_lcd4.yaml` | Waveshare ESP32-S3-Touch-LCD-4, 4" 480×480, S3 with 8 MB PSRAM (`hardware/waveshare-esp32-s3-touch-lcd-4.yaml`: ESPHome's `mipi_rgb` model `WAVESHARE-4-480X480`, GT911 touch, a TCA9554 expander at 0x20 resetting the panel (pin 2) and touch (pin 0), inverted backlight PWM on GPIO44). Its buzzer (on/off only) isn't used, so no sound. The 480 font sizes of the SDL build | compiles (flash 1,866,431 B of 8 MB, static RAM 123,367 B); **not yet run on hardware** |
+| `firmware/esphelm_waveshare_s3_lcd4v4.yaml` | Waveshare ESP32-S3-Touch-LCD-4, revision V4 (`hardware/waveshare-esp32-s3-touch-lcd-4-v4.yaml`): as above, but a CH32V003 at 0x24 (ESPHome's `waveshare_io_ch32v003`) resets the panel (pin 3) and touch (pin 1), carries the touch interrupt (pin 2), drives the backlight PWM and holds the buzzer (pin 6) off. No sound. The 480 font sizes of the SDL build | compiles (flash 1,860,439 B of 8 MB, static RAM 122,827 B); **not yet run on hardware** |
 | `firmware/esphelm_cyd.yaml` | ESP32-2432S028R "cheap yellow display", 2.8" 320×240, ESP32 without PSRAM (`hardware/esp32-2432s028r.yaml`: ESPHome's `mipi_spi` model `ESP32-2432S028`, the micro-USB ILI9341 revision, turned to landscape by the panel; XPT2046 resistive touch, backlight GPIO21). No chart pages, 6 recorded values; dense layouts need bigger tiles at this size | compiles (flash 1,491,819 B, 81 % of its 1.75 MB app partition; static RAM 55,524 B); **not yet run on hardware**, touch calibration and orientation unchecked |
 | `firmware/esphelm_rlcd.yaml` | Waveshare ESP32-S3-RLCD-4.2, 4.2" 400×300 reflective LCD, black and white, no touch, no backlight, S3 with PSRAM (`hardware/waveshare-esp32-s3-rlcd-42.yaml`: kylehase's `st7305_rlcd` driver, pinned to a commit, an ESPHome binary display, so `esphelm_tiles_mono: ink_on: true`; LVGL's `on_draw_end` sends each frame (not `update_when_display_idle`: since ESPHome 2026.10 that pauses LVGL's refresh timer for 5 minutes while the display's `is_idle()` is false, and this driver never disables its loop); PCF85063 clock as `time_id`; ES8311 speaker like the P4). Buttons: KEY is the next page (`@next`, a long press `@theme`), BOOT acknowledges (`@alarm ack`) | compiles; **not yet run on hardware** |
 | `firmware/esphelm_c3_compile_check.yaml` | ESP32-C3 + 240×240 GC9A01A (placeholder pins) | compile-only check |
@@ -358,11 +359,16 @@ The heap left on a C3 at runtime (after Wi-Fi and the 10 % LVGL buffer) hasn't b
 
 ## Hardware check (Waveshare ESP32-S3-Touch-LCD-4)
 1. Flash over USB: `~/venv/bin/esphome run firmware/esphelm_waveshare_s3_lcd4.yaml`.
-2. The log's I2C scan shows 0x20 (the TCA9554) and 0x5D or 0x14 (the GT911). 0x24 or 0x38 instead means the older CH422G revision, which this file doesn't drive.
+2. The log's I2C scan shows 0x20 (the TCA9554) and 0x5D or 0x14 (the GT911). 0x24 instead means revision V4 (a CH32V003): flash `esphelm_waveshare_s3_lcd4v4.yaml`. 0x38 means the older CH422G revision, which neither file drives.
 3. *Set up Wi-Fi* shows upright, with correct colours (not inverted, red and blue not swapped).
 4. Touch lands where you tap, in all four corners.
 5. *Settings → Brightness* dims the backlight, not the reverse; *Screen off*, then a tap wakes it.
 6. After setup the server is found, a layout shows, and the picture doesn't jump when a layout is saved.
+
+## Hardware check (Waveshare ESP32-S3-Touch-LCD-4, revision V4)
+1. Flash over USB: `~/venv/bin/esphome run firmware/esphelm_waveshare_s3_lcd4v4.yaml`.
+2. The log's I2C scan shows 0x24 (the CH32V003) and 0x5D or 0x14 (the GT911); the buzzer stays silent after boot.
+3. Then steps 3 to 6 of the check above.
 
 ## Hardware check (P4-86)
 All steps below were checked on the P4-86 (2026-11-05). Keep them for new boards and for changes that touch them.
