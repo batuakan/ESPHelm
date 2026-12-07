@@ -531,7 +531,9 @@ async function main(): Promise<void> {
       // A tile added in the editor right after (the previous layout's answers still cached).
       const withStw = {
         ...graph,
-        pages: graph.pages.map((p: { tiles: Record<string, unknown>[] }) => ({
+        pages: (
+          (graph as Record<string, unknown>).pages as { tiles: Record<string, unknown>[] }[]
+        ).map((p) => ({
           ...p,
           tiles: p.tiles.map((t) =>
             t.id === 'hdg'
