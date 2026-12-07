@@ -98,6 +98,7 @@ void EsphelmRuntime::setup() {
     req.max_body = max_body;
     req.tag = tag;
     req.if_none_match = etag;
+    req.large = kind == RequestKind::TILE;  // 128 KB: straight into PSRAM
     this->tiles_.submit(std::move(req));
     return true;
   });

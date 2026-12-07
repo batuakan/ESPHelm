@@ -292,7 +292,7 @@ void ChartTileStore::on_http(const HttpResult &r, uint32_t now) {
   this->in_flight_ = false;
   const Key key = this->in_flight_key_;
   const std::string &chart = this->charts_[key.chart];
-  if (r.status == 200 && !r.truncated && r.body.size() == TILE_BYTES) {
+  if (r.status == 200 && !r.truncated && r.blob && r.blob_size == TILE_BYTES) {
     if (Slot *miss = this->find_(key))
       miss->state = Slot::FREE;  // it failed before; keep the slot for later misses
     Slot *s = this->room_for_tile_(now);
@@ -300,7 +300,7 @@ void ChartTileStore::on_http(const HttpResult &r, uint32_t now) {
       ESP_LOGD(TAG, "Chart tile %s/%d/%d/%d dropped: every tile is on screen", chart.c_str(), key.z, key.x, key.y);
       return;
     }
-    std::memcpy(s->data, r.body.data(), TILE_BYTES);
+    std::memcpy(s->data, r.blob.get(), TILE_BYTES);
     s->key = key;
     s->state = Slot::LOADED;
     s->wanted_ms = now;
@@ -329,7 +329,7 @@ void ChartTileStore::on_http(const HttpResult &r, uint32_t now) {
   }
   if (r.status != 404)
     ESP_LOGW(TAG, "Chart tile %s/%d/%d/%d failed (HTTP %d%s)", chart.c_str(), key.z, key.x, key.y, r.status,
-             r.truncated || (r.status == 200 && r.body.size() != TILE_BYTES) ? ", wrong size" : "");
+             r.truncated || (r.status == 200 && r.blob_size != TILE_BYTES) ? ", wrong size" : "");
 }
 
 void ChartTileStore::clear() {
