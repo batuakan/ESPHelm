@@ -94,6 +94,7 @@ The device configs have no secrets (ADR-0026): `firmware/wifi.yaml` compiles in 
 | Any layout | a footer with the page title and the settings menu button (ADR-0025); with more than one page also `<` and `>` (disabled at the ends) and "n/m" |
 | The footer's menu button (ADR-0025), or the status page's | the settings panel below the banner, in three tabs: *Settings* (brightness, Day / Dark / Night / Auto, *Screen off* with a screen timeout), *Network* (Wi-Fi and the SignalK server, ADR-0026) and *Info* (the display, SignalK, the layout and the clock); only its close button closes it |
 | Zones change in the server's metadata (ADR-0020) | within seconds (at most about a minute) the visible tiles use them, replacing their own; the page is rebuilt once, without a new layout |
+| A boot or a new layout, with a server that has history (ADR-0049) | graphs and history popups full at once: what the display hasn't recorded is filled from the server's History API (not angles); "History: N of M values filled from the server" in the log |
 | A tap on a value tile or wind rose that records (ADR-0018, ADR-0019) | its history popup below the banner: a button per value for a rose, live value, min/max, a line graph of the last 10 min / 1 h / 6 h (6 h with PSRAM only; angles drawn around their mean so north doesn't jump), "Collecting..." until there are two points; only its close button closes it |
 | An active SignalK notification (`alert` … `emergency`) | the alarm banner at the top, which pushes the page down (ADR-0014): the worst unacknowledged alarm, "+N", ACK; a thin strip once acknowledged; "(offline)" without a server. An `alarms` tile on the page lists all of them from the same table, each with its age and ACK (ADR-0038) |
 | Layout `settings` (ADR-0015) | the start page at boot and when the start page changes; the night theme while `environment.sun` is dusk or night, the day-side theme (day or dark, ADR-0034) otherwise (`autoTheme: sun`, the page is rebuilt); day/night brightness (dark uses the day one); after `screenTimeout` s without a touch (at least 10) the backlight goes off under a black cover that swallows the waking touch. An `alarm`/`emergency` switches it back on |
@@ -106,6 +107,7 @@ The device configs have no secrets (ADR-0026): `firmware/wifi.yaml` compiles in 
 3. Run a fallback poll every 5 minutes.
 4. If the plugin answers that the device is pending or has no layout, the screen clears.
 5. If the plugin is unreachable, the cached layout stays up.
+5a. When the hello response says `history: true`: after each applied layout, `GET …/devices/:id/history/<key>?windows=N` for every recorded value that wants it (not angles, not already filled), one at a time, never while a hello or layout fetch is due. A 404, 400 or a refused answer marks the value done; a 5xx or transport error is tried once more after a minute (ADR-0049).
 6. With `ota: - platform: esphelm_runtime` (`firmware/ota.yaml`): subscribe to `plugins.esphelm.<deviceId>.firmware`; on an offer, download `GET …/devices/:id/firmware?request=` with the token, write it through ESPHome's OTA backend (MD5 checked) and restart; on a failure post `…/firmware/result` (ADR-0036).
 
 **Subscriptions** are derived from the **visible page** (one listener per unique path of its tiles, including each wind rose's sources and slots), plus the layout version path and `notifications.*` for the alarm banner. ESPHomeSignalK batches changes: additions are an incremental subscribe; a removal is unsubscribe-all followed by a full resubscribe, and the server replays cached values, but only of the paths it newly subscribes. The runtime therefore keeps the last value of each subscribed path (as JSON, with the time it came) and hands it to the tiles of a page when it is built; values of paths no longer followed are dropped. So a page shows the latest values as soon as it is opened, including those sent only when they change (the course, a switch state, the anchor position), and a value that was stale stays stale.
@@ -226,6 +228,8 @@ The parser (`layout_parser.cpp`) validates the full v1 contract with the same co
 | JSON nesting | 12 |
 | Errors kept | first 16 |
 | Free heap while building tiles | stop below 32 KiB (ESP-IDF) |
+
+**History answers** (ADR-0049, `esphelm_history_backfill.h`): at most `HISTORY_BACKFILL_MAX_BODY` (16 KiB), read by a strict parser straight into a temporary point buffer (4.3 KB with PSRAM, 2.9 KB without; no JSON document). Exactly the asked key, N windows of 120 points, finite JSON numbers; anything else refuses the whole answer, logged, and the value records on its own.
 
 Any refusal keeps the current layout on screen and is logged with its code. A layout is written to `cur` only after it parsed **and** rendered, and is promoted to `lkg` after 30 s on screen.
 

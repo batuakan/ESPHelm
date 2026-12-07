@@ -219,6 +219,7 @@ A line graph of a value's recent history (ADR-0021): the caption and live value 
 - **Axis labels:** from `GRAPH_FIT.axisHeight` (120 px) of content height, the tile also shows its y range and the window's start ("-10 m") and "now". Smaller tiles draw the line only. The editor's size hint says which.
 - **Angles** (units with a wrap range) are drawn around their circular mean, so a line across north doesn't jump, unless the axis is fixed: then they stay in the unit's range. Zone bands aren't drawn for angles around their mean.
 - Older firmware doesn't list `graph` in its hello `widgets`, so the plugin refuses to assign such a layout to it (`UNSUPPORTED_WIDGET`).
+- **History from the server** (ADR-0049): when the server has a history provider, the display fills what it hasn't recorded yet from it after a boot or a new layout, so the graph is full at once. Angles are never filled. See §5.
 
 ```json
 { "type": "graph", "id": "depth", "x": 0, "y": 0, "w": 2, "h": 1,
@@ -490,6 +491,18 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 | `capabilities` | `touch`, `put` (the token allows PUT), `backlight?` (the firmware can dim the backlight), `rotation?` (the firmware can turn the picture for `settings.rotation`; `display.width`/`height` are then as turned, and `display.rotation` says by how much), `sound?` (the display has a speaker: touch clicks and alarm tones, `settings.sound`), `mute?` (the firmware takes `settings.sound.mute`, ADR-0047), `ota?` (the firmware takes firmware updates from the plugin, ADR-0036; the editor offers *Update* only then) |
 | `layoutEtag?` | ETag of the cached layout |
 | `recovery?` | `skippedLayoutEtag`: a layout that crashed the display; refused until a changed one is sent (ADR-0013) |
+
+### The plugin's answers
+- **The hello response** is `{ state, versionPath, layoutEtag, security, history }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); older plugins leave it out.
+- **`HistoryBackfill`** (`history-backfill.schema.json`, `validateHistoryBackfill()`): the answer to `GET …/devices/:id/history/:key?windows=N`.
+
+| Field | Notes |
+|---|---|
+| `key` | the series asked for (`historySeries()`): the tile id, or `<tile id>/<name>` for a wind rose value |
+| `windows` | N windows of `HISTORY.windows` (10 min, 1 h, 6 h), shortest first. Each is exactly `HISTORY.points` (120) points, oldest first, the last one ending now. A point is `[mean, min, max]` in **SI** units, or `null` for a gap |
+
+- Only values whose unit doesn't wrap are served (`historyBackfillEligible()`): providers average raw radians.
+- The display refuses the whole answer unless it's exactly this shape, with the asked key and N windows, finite JSON numbers, and at most `HISTORY.backfillMaxBody` (16 KiB). Cases shared with the firmware's parser are in `fixtures/history-backfill.cases.json`.
 
 ## 6. Examples
 See `packages/schema/fixtures/valid/`:

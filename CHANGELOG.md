@@ -10,6 +10,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 ### New
 - **Waveshare ESP32-S3-Touch-LCD-4.** A firmware for this 4" 480×480 touch display, built with every release (`esphelm-ws-lcd4-<version>.factory.bin`). Same tiles and fonts as the Guition 4848S040; its buzzer isn't used, so no alarm tones. Not yet tested on hardware.
 - **Waveshare ESP32-S3-Touch-LCD-4, revision V4.** Its own firmware (`esphelm-ws-lcd4v4-<version>.factory.bin`): the V4 board has a different chip for its reset lines, touch interrupt and backlight, so the earlier revision's firmware doesn't drive it. Not yet tested on hardware.
+- **Graphs are full right after a restart.** When the SignalK server keeps history (a history provider such as `signalk-to-influxdb2`), a display fills its graphs and history popups from it after a boot or a new layout, instead of "Collecting..." for up to 6 hours. Headings and other angles still start empty. The plugin setting *Fill displays' graphs from the server's history* turns it off. Needs this firmware and plugin.
 - **The editor shows the page exactly as the display draws it.** The display's own drawing code runs in the browser (compiled to WebAssembly), with the display's fonts and at its size: what fits, the rounding and the colours are the display's. Colour displays of every size and black-and-white ones. Editing works as before, on top of it.
 
 ## 0.6.0 (2026-11-25)
