@@ -6,6 +6,7 @@ import { httpPort, securityMode, type PluginHost, type SecurityMode } from './ho
 import { Store, type DeviceRecord, type StoredLayout } from './store.js';
 import { resourcesChartSource, TileService, type ChartSource } from './tiles.js';
 import { resourcesRouteSource, RouteService, type RouteSource } from './routes.js';
+import { HistoryService, serverHistorySource, type HistorySource } from './history.js';
 
 export const PLUGIN_ID = 'esphelm';
 
@@ -44,6 +45,8 @@ export interface ServiceOptions {
   now?: () => Date;
   charts?: ChartSource;
   routes?: RouteSource;
+  /** SignalK's History API (ADR-0049); tests provide a fake. */
+  history?: HistorySource;
   /** Where Check GitHub looks (tests point it elsewhere). */
   releasesUrl?: string;
   fetch?: typeof fetch;
@@ -53,6 +56,8 @@ export interface ServiceOptions {
 export interface PluginConfig {
   /** Demo displays in the editor (ADR-0041); on unless turned off. */
   demoDisplays?: boolean;
+  /** Displays fill their recorded history from the server's History API (ADR-0049); on unless turned off. */
+  historyBackfill?: boolean;
 }
 
 /**
@@ -71,6 +76,9 @@ export class Service {
   readonly routes: RouteService;
   /** Alarm acknowledgements from displays (ADR-0014). */
   readonly alarms: AlarmAcks;
+  /** Recorded values from SignalK's History API for displays (ADR-0049). */
+  readonly history: HistoryService;
+  private historyEnabled = false;
   private filtering = false;
 
   constructor(
@@ -86,6 +94,10 @@ export class Service {
     );
     this.routes = new RouteService(options.routes ?? resourcesRouteSource(host.resourcesApi));
     this.alarms = new AlarmAcks(host, PLUGIN_ID);
+    this.history = new HistoryService(
+      options.history ?? serverHistorySource(() => httpPort(host)),
+      () => this.now().getTime(),
+    );
   }
 
   start(config: PluginConfig = { demoDisplays: false }): void {
@@ -100,6 +112,7 @@ export class Service {
     store.load();
     store.syncDemos(config.demoDisplays === false ? [] : DEMO_DISPLAYS, this.now());
     this.store = store;
+    this.historyEnabled = config.historyBackfill !== false;
     const images = new FirmwareStore(this.host.getDataDirPath(), (msg) => {
       this.host.error(msg);
       this.host.setPluginError(msg);
@@ -142,6 +155,11 @@ export class Service {
   /** The firmware images, or undefined before start()/after stop(). */
   get firmware(): FirmwareStore | undefined {
     return this.images;
+  }
+
+  /** Whether displays may fill their history from the server (the setting, ADR-0049). */
+  get historyBackfill(): boolean {
+    return this.historyEnabled;
   }
 
   get security(): SecurityMode {

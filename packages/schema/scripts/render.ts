@@ -197,6 +197,7 @@ function renderSizesHeader(
     noPsramWindows: number;
     maxValuesPsram: number;
     maxValuesNoPsram: number;
+    backfillMaxBody: number;
   },
   serverZones: { maxPerPath: number },
   graph: { axisHeight: number },
@@ -237,6 +238,8 @@ function renderSizesHeader(
     `inline constexpr int HISTORY_NO_PSRAM_WINDOWS = ${history.noPsramWindows};`,
     `inline constexpr int HISTORY_MAX_VALUES_PSRAM = ${history.maxValuesPsram};`,
     `inline constexpr int HISTORY_MAX_VALUES_NO_PSRAM = ${history.maxValuesNoPsram};`,
+    '// History from the server (ADR-0049): the largest response the display reads.',
+    `inline constexpr int HISTORY_BACKFILL_MAX_BODY = ${history.backfillMaxBody};`,
     '',
     '// Graph tile (ADR-0021): content box height in pixels from which it shows its axis labels.',
     `inline constexpr int GRAPH_AXIS_HEIGHT = ${graph.axisHeight};`,
@@ -459,6 +462,7 @@ export async function renderAll(): Promise<Record<string, string>> {
   // Imported lazily: these modules depend on the generated units table.
   const { Layout } = await import('../src/layout.js');
   const { Hello } = await import('../src/hello.js');
+  const { HistoryBackfill } = await import('../src/historyBackfill.js');
   const {
     WIND_ROSE_FIT,
     AUTOPILOT_FIT,
@@ -520,5 +524,6 @@ export async function renderAll(): Promise<Record<string, string>> {
     '../../firmware/components/esphelm_runtime/esphelm_engine_shapes.h': engineShapes,
     'schema/layout.schema.json': renderJsonSchema(Layout),
     'schema/hello.schema.json': renderJsonSchema(Hello),
+    'schema/history-backfill.schema.json': renderJsonSchema(HistoryBackfill),
   };
 }

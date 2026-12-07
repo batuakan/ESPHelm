@@ -109,6 +109,22 @@ class ValueHistory {
   }
   uint32_t stale_ms(size_t i) const { return i < this->entries_.size() ? this->entries_[i].spec.stale_ms : 0; }
 
+  /// Whether entry `i` should be filled from the server (ADR-0049): not done yet, not an angle
+  /// (providers average raw radians), not a frozen test curve.
+  bool wants_backfill(size_t i) const {
+    return i < this->entries_.size() && !this->entries_[i].backfilled && !this->entries_[i].frozen &&
+           !circular_(this->entries_[i].spec);
+  }
+  /// Entry `i` was filled, or the server can't fill it: don't ask again for this entry.
+  void set_backfilled(size_t i) {
+    if (i < this->entries_.size())
+      this->entries_[i].backfilled = true;
+  }
+  /// Fills window `window` of entry `i` from the server's `pts` (HISTORY_POINTS, oldest first,
+  /// the last one the point still open now): only the slots older than the points recorded here,
+  /// which always win. Returns how many points with a value were placed.
+  size_t backfill(size_t i, int window, const Point *pts);
+
   /// Points of window `window` of entry `i`, oldest first, into `out` (HISTORY_POINTS long).
   /// Returns how many there are; fewer than HISTORY_POINTS until the window has filled.
   size_t series(size_t i, int window, Point *out) const;
@@ -145,6 +161,7 @@ class ValueHistory {
     Window win[sizes::HISTORY_WINDOWS];
     bool has_last{false};
     bool frozen{false};
+    bool backfilled{false};  // filled from the server, or not to be (ADR-0049)
     float last{0};
     uint32_t last_ms{0};
   };

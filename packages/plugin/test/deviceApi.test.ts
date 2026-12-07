@@ -78,6 +78,7 @@ describe('POST hello', () => {
       versionPath: `plugins.esphelm.${ID}.version`,
       layoutEtag: null,
       security: 'enabled',
+      history: false,
     });
     expect(lastVersion(h.deltas, ID)).toBeNull();
   });

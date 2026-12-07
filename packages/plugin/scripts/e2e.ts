@@ -9,6 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLUGIN_DIR, startSignalK, waitFor } from './sk-harness.js';
+import { validateHistoryBackfill } from '@esphelm/schema';
 
 const SCHEMA_FIXTURES = join(PLUGIN_DIR, '../schema/fixtures');
 const DEVICE_ID = '0b0b0b0b-1111-2222-0ba2-0000e2e00001';
@@ -24,7 +25,7 @@ const fixture = (rel: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(SCHEMA_FIXTURES, rel), 'utf8')) as Record<string, unknown>;
 
 async function main(): Promise<void> {
-  const sk = await startSignalK({ chartSim: true });
+  const sk = await startSignalK({ chartSim: true, historySim: true });
   try {
     console.log(`signalk-server ${sk.version} (${sk.bin}) on ${sk.base}\n`);
     const { json, admin } = sk;
@@ -479,6 +480,71 @@ async function main(): Promise<void> {
       'a hello with a demo id is refused (403 DEMO_DEVICE)',
       r.status === 403 && r.body.error === 'DEMO_DEVICE',
     );
+
+    // History from the server (ADR-0049): the stand-in provider's values through the plugin.
+    // signalk-server before 2.19 has no History API: then hello says false and that's all.
+    const [major, minor] = sk.version.split('.').map(Number) as [number, number];
+    const hasHistoryApi = major > 2 || (major === 2 && minor >= 19);
+    const graph = { ...fixture('valid/graph.json'), id: 'history-e2e' };
+    await json('PUT', '/plugins/esphelm/api/layouts/history-e2e', admin, graph);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, {
+      layoutId: 'history-e2e',
+    });
+    r = await json('POST', '/signalk/v1/api/esphelm/devices/hello', rw, hello);
+    check(
+      `hello says history ${hasHistoryApi} (signalk-server ${sk.version})`,
+      r.body.history === hasHistoryApi,
+      JSON.stringify(r.body),
+    );
+    const historyPath = (key: string, windows = 3) =>
+      `/signalk/v1/api/esphelm/devices/${DEVICE_ID}/history/${encodeURIComponent(key)}?windows=${windows}`;
+    if (hasHistoryApi) {
+      r = await json('GET', historyPath('sog'), rw);
+      const sog = r.body as unknown as {
+        key: string;
+        windows: ([number, number, number] | null)[][];
+      };
+      const filled = sog.windows?.[0]?.filter((p) => p !== null).length ?? 0;
+      check(
+        'a device gets a recorded value, three windows of 120 points',
+        r.status === 200 &&
+          validateHistoryBackfill(r.body).ok &&
+          sog.windows.length === 3 &&
+          filled >= 110,
+        `${r.status} ${filled} points filled`,
+      );
+      const first = sog.windows?.[0]?.find((p) => p !== null);
+      check(
+        'in SI units, as the provider has them (3 ± 1.2 m/s)',
+        first !== undefined && first !== null && first[0] > 1.7 && first[0] < 4.3,
+        JSON.stringify(first),
+      );
+      r = await json('GET', historyPath('sog', 2), rw);
+      check(
+        'a display without PSRAM asks for two windows',
+        r.status === 200 && (r.body.windows as unknown[]).length === 2,
+      );
+      r = await json('GET', historyPath('hdg'), rw);
+      check('an angle is not served', r.status === 404 && r.body.error === 'NO_HISTORY');
+      r = await json('GET', historyPath('sog'), ro);
+      check('another device cannot read it', r.status === 403, `${r.status}`);
+      // A failing provider: the next layout version asks it again.
+      sk.historySim.mode('fail');
+      await json('PUT', '/plugins/esphelm/api/layouts/history-e2e', admin, {
+        ...graph,
+        theme: 'night',
+      });
+      r = await json('GET', historyPath('depth'), rw);
+      check(
+        'a failing provider answers 502, nothing else',
+        r.status === 502 && r.body.error === 'HISTORY_FAILED',
+        `${r.status} ${JSON.stringify(r.body)}`,
+      );
+      sk.historySim.mode('ok');
+    } else {
+      r = await json('GET', historyPath('sog'), rw);
+      check('without a History API the route answers 502', r.status === 502, `${r.status}`);
+    }
   } finally {
     await sk.stop();
   }

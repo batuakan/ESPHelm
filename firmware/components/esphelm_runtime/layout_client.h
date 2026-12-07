@@ -12,7 +12,7 @@
 namespace esphome {
 namespace esphelm_runtime {
 
-enum class RequestKind : uint8_t { HELLO, LAYOUT, TILE, ACK, META, FW_RESULT, ROUTE };
+enum class RequestKind : uint8_t { HELLO, LAYOUT, TILE, ACK, META, FW_RESULT, ROUTE, HISTORY };
 
 struct HttpRequest {
   RequestKind kind;

@@ -1,0 +1,149 @@
+{
+  "description": "History responses from the plugin (ADR-0049), shared by the TS validator test (expected.valid) and the firmware parser test (expected.ok: what a display asking for `key` with `windows` windows in `unit` accepts). Bodies are built the same way by both tests: {\"key\": body.key, \"windows\": body.windowCount arrays of body.points points}; point i is [fill + i*ramp] (each of mean, min, max), null when i % gapEvery == 0, or the raw text of an override at {w, i}. A case with `raw` uses that text as the whole body.",
+  "cases": [
+    {
+      "note": "two windows in knots",
+      "key": "sog",
+      "windows": 2,
+      "unit": "kn",
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 0.5, 1.5] },
+      "expected": { "valid": true, "ok": true, "first": [1.9438444924406046, 0.9719222462203023, 2.915766738660907], "gaps": 0 }
+    },
+    {
+      "note": "three windows without a unit, a gap every tenth point, a ramp",
+      "key": "page1-depth",
+      "windows": 3,
+      "body": { "key": "page1-depth", "windowCount": 3, "points": 120, "fill": [4, 3.5, 4.5], "ramp": 0.01, "gapEvery": 10 },
+      "expected": { "valid": true, "ok": true, "first": null, "gaps": 36 }
+    },
+    {
+      "note": "kelvin to degrees Celsius",
+      "key": "temp",
+      "windows": 2,
+      "unit": "degC",
+      "body": { "key": "temp", "windowCount": 2, "points": 120, "fill": [293.15, 290.15, 296.15] },
+      "expected": { "valid": true, "ok": true, "first": [20, 17, 23], "gaps": 0 }
+    },
+    {
+      "note": "a wind rose speed (key with a slash)",
+      "key": "rose/center1",
+      "windows": 3,
+      "unit": "kn",
+      "body": { "key": "rose/center1", "windowCount": 3, "points": 120, "fill": [0, 0, 0] },
+      "expected": { "valid": true, "ok": true, "first": [0, 0, 0], "gaps": 0 }
+    },
+    {
+      "note": "fewer windows than the display keeps",
+      "key": "sog",
+      "windows": 3,
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 1, 1] },
+      "expected": { "valid": true, "ok": false }
+    },
+    {
+      "note": "more windows than the display keeps",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 3, "points": 120, "fill": [1, 1, 1] },
+      "expected": { "valid": true, "ok": false }
+    },
+    {
+      "note": "a window one point short",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 119, "fill": [1, 1, 1] },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "a window one point long",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 121, "fill": [1, 1, 1] },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "another key than asked for",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "stw", "windowCount": 2, "points": 120, "fill": [1, 1, 1] },
+      "expected": { "valid": true, "ok": false }
+    },
+    {
+      "note": "an angle: never filled from the server",
+      "key": "hdg",
+      "windows": 2,
+      "unit": "deg",
+      "body": { "key": "hdg", "windowCount": 2, "points": 120, "fill": [1, 1, 1] },
+      "expected": { "valid": true, "ok": false }
+    },
+    {
+      "note": "a value as a string",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 1, 1], "override": { "w": 1, "i": 50, "raw": "[\"1\",0,2]" } },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "a point of two numbers",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 1, 1], "override": { "w": 0, "i": 0, "raw": "[1,2]" } },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "a point of four numbers",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 1, 1], "override": { "w": 0, "i": 119, "raw": "[1,2,3,4]" } },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "a point as an object",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 1, 1], "override": { "w": 1, "i": 7, "raw": "{\"mean\":1}" } },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "NaN is not JSON",
+      "key": "sog",
+      "windows": 2,
+      "body": { "key": "sog", "windowCount": 2, "points": 120, "fill": [1, 1, 1], "override": { "w": 0, "i": 3, "raw": "[NaN,0,1]" } },
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "a window as null",
+      "key": "sog",
+      "windows": 1,
+      "raw": "{\"key\":\"sog\",\"windows\":[null]}",
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "no windows",
+      "key": "sog",
+      "windows": 1,
+      "raw": "{\"key\":\"sog\",\"windows\":[]}",
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "an unknown field",
+      "key": "sog",
+      "windows": 1,
+      "raw": "{\"key\":\"sog\",\"windows\":[],\"extra\":1}",
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "an array, not an object",
+      "key": "sog",
+      "windows": 1,
+      "raw": "[]",
+      "expected": { "valid": false, "ok": false }
+    },
+    {
+      "note": "cut off",
+      "key": "sog",
+      "windows": 1,
+      "raw": "{\"key\":\"sog\",\"windows\":[[[1,1,1],",
+      "expected": { "valid": false, "ok": false }
+    }
+  ]
+}

@@ -174,6 +174,68 @@ int main() {
     CHECK(near(r.mn, -11) && near(r.mx, 11));
   }
 
+  // Filled from the server (ADR-0049): only the slots before the points recorded here.
+  {
+    const int N = sizes::HISTORY_POINTS;
+    const float nan = std::nanf("");
+    std::vector<ValueHistory::Point> srv(N);
+    for (int k = 0; k < N; k++)
+      srv[k] = {100.0f + k, 99.0f + k, 101.0f + k};
+    ValueHistory b;
+    std::vector<std::string> sk;
+    std::vector<ValueHistory::Spec> two = {
+        {"baro", "environment.outside.pressure", nullptr, 10000},
+        {"hdg", "navigation.headingTrue", esphelm::units::find_unit("deg"), 10000},
+    };
+    b.configure(two, 0, 2, 4, false, sk);
+    CHECK(b.wants_backfill(0));
+    CHECK(!b.wants_backfill(1));  // an angle
+    CHECK(!b.wants_backfill(7));
+
+    // An empty window: all but the server's open point.
+    CHECK(b.backfill(0, 0, srv.data()) == static_cast<size_t>(N - 1));
+    CHECK(b.series(0, 0, out.data()) == static_cast<size_t>(N - 1));
+    CHECK(near(out[0].mean, 100) && near(out[N - 2].mean, 100 + N - 2));
+    CHECK(b.appended(0, 0) == static_cast<uint32_t>(N - 1));
+    // Full now: nothing more.
+    CHECK(b.backfill(0, 0, srv.data()) == 0);
+
+    // Three points recorded here, then the server: 116 before them, ours kept and last.
+    b.record(0, 5.0, 1000);
+    b.tick(5000);
+    b.tick(10000);
+    b.tick(15000);
+    CHECK(b.series(0, 1, out.data()) == 0);
+    for (int k = 0; k < 3; k++)
+      b.push(0, 1, {static_cast<float>(k), static_cast<float>(k), static_cast<float>(k)});
+    CHECK(b.backfill(0, 1, srv.data()) == static_cast<size_t>(N - 4));
+    CHECK(b.series(0, 1, out.data()) == static_cast<size_t>(N - 1));
+    CHECK(near(out[0].mean, 100) && near(out[N - 5].mean, 100 + N - 5));
+    CHECK(near(out[N - 4].mean, 0) && near(out[N - 2].mean, 2));
+
+    // Gaps come along; all gaps place nothing.
+    ValueHistory g;
+    g.configure(two, 0, 1, 4, false, sk);
+    std::vector<ValueHistory::Point> gaps(N, ValueHistory::Point{nan, nan, nan});
+    CHECK(g.backfill(0, 0, gaps.data()) == 0);
+    CHECK(g.series(0, 0, out.data()) == 0);
+    gaps[10] = {1, 1, 1};
+    CHECK(g.backfill(0, 0, gaps.data()) == 1);
+    CHECK(g.series(0, 0, out.data()) == static_cast<size_t>(N - 1));
+    CHECK(out[0].gap() && !out[10].gap());
+    CHECK(g.backfill(0, 5, gaps.data()) == 0);  // no such window
+
+    // Done once: kept across a reconfigure with the same tile, fresh for a new one.
+    g.set_backfilled(0);
+    CHECK(!g.wants_backfill(0));
+    std::vector<ValueHistory::Spec> again = {two[0], {"stw", "navigation.speedThroughWater", nullptr, 10000}};
+    g.configure(again, 0, 1, 4, false, sk);
+    CHECK(!g.wants_backfill(0) && g.wants_backfill(1));
+    // A frozen test curve is never filled.
+    g.freeze(1);
+    CHECK(!g.wants_backfill(1));
+  }
+
   std::printf("%d failures\n", failures);
   return failures == 0 ? 0 : 1;
 }

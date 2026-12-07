@@ -35,7 +35,7 @@ Body: a `Hello` (`packages/schema`, `docs/layout-schema.md` §5). First contact 
 
 | Status | Body |
 |---|---|
-| 200 | `{ state, versionPath, layoutEtag, security }`. `layoutEtag` is the ETag of the layout the device should show, or `null`. |
+| 200 | `{ state, versionPath, layoutEtag, security, history }`. `layoutEtag` is the ETag of the layout the device should show, or `null`. `history` is true when the device may ask for its recorded values (the setting `historyBackfill` is on and the server lists a history provider; ADR-0049). |
 | 400 | `{ error: "INVALID_HELLO", errors: [{ pointer, code, message }] }` |
 | 401/403 | see Authentication |
 | 503 | `{ error: "NOT_STARTED" }`: plugin installed but not running |
@@ -50,6 +50,22 @@ Body: a `Hello` (`packages/schema`, `docs/layout-schema.md` §5). First contact 
 | 401/403/503 | as above |
 
 The ETag is the first 16 hex characters of the SHA-256 of the exact bytes served, so it changes exactly when the layout bytes do.
+
+### `GET /signalk/v1/api/esphelm/devices/:id/history/:key?windows=N`
+The recent values of a value the device records (ADR-0049), from SignalK's History API, so its graphs and history popups are full after a boot. Needs the device's own token, like `/layout`.
+- **`:key`:** a series of the served layout (`historySeries()`): a tile id, or `<tile id>/<name>` for a wind rose value (URL-encoded).
+- **`N`:** 1 to 3, the windows the device keeps (3 with PSRAM, 2 without).
+- **How it's made:** the plugin asks the server's History API (`/signalk/v2/api/history/values`, over HTTP on localhost with the device's token), one query per window for `average`, `min` and `max` of every fillable path of the layout. Answers are kept 15 s, at most 2 run at once, each with a 5 s timeout. The rows are resampled to 120 points per window.
+
+| Status | Body |
+|---|---|
+| 200 | `HistoryBackfill`: `{ key, windows: [[[mean, min, max] \| null] × 120] × N }` in SI units (`docs/layout-schema.md` §5), `Cache-Control: no-store` |
+| 400 | `INVALID_WINDOWS` |
+| 404 | `NO_LAYOUT` (nothing served to the device), `NO_HISTORY` (no such value, an angle, or the setting is off) |
+| 502 / 504 | `HISTORY_FAILED` (no History API, or the provider failed) / `HISTORY_TIMEOUT` |
+| 401/403/503 | as above |
+
+Plugin setting **`historyBackfill`** (default on) turns it off.
 
 ### `GET /signalk/v1/api/esphelm/tiles/:chart/:z/:x/:y`
 A chart tile for chart pages (ADR-0012). Needs a device token like the other device routes.

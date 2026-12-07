@@ -556,6 +556,8 @@ export const HISTORY = {
   noPsramWindows: 2,
   maxValuesPsram: 48,
   maxValuesNoPsram: 6,
+  /** Largest history response from the server the display reads (ADR-0049), in bytes. */
+  backfillMaxBody: 16384,
 } as const;
 
 /**

@@ -241,3 +241,50 @@ export interface BatteryCases {
 export const BATTERY_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'battery.cases.json'), 'utf8'),
 ) as BatteryCases;
+
+/** History response cases (ADR-0049), shared by the TS validator and C++ parser tests. */
+export interface HistoryBackfillCase {
+  note: string;
+  key: string;
+  windows: number;
+  unit?: string;
+  body?: {
+    key: string;
+    windowCount: number;
+    points: number;
+    fill: [number, number, number];
+    ramp?: number;
+    gapEvery?: number;
+    override?: { w: number; i: number; raw: string };
+  };
+  raw?: string;
+  expected: {
+    valid: boolean;
+    ok: boolean;
+    first?: [number, number, number] | null;
+    gaps?: number;
+  };
+}
+
+export const HISTORY_BACKFILL_CASES = (
+  JSON.parse(readFileSync(join(FIXTURES, 'history-backfill.cases.json'), 'utf8')) as {
+    cases: HistoryBackfillCase[];
+  }
+).cases;
+
+/** The body text of a history case, built as history_backfill.cpp.test builds it. */
+export function historyBackfillBody(c: HistoryBackfillCase): string {
+  if (c.raw !== undefined) return c.raw;
+  const b = c.body!;
+  const windows: string[] = [];
+  for (let w = 0; w < b.windowCount; w++) {
+    const points: string[] = [];
+    for (let i = 0; i < b.points; i++) {
+      if (b.override && b.override.w === w && b.override.i === i) points.push(b.override.raw);
+      else if (b.gapEvery && i % b.gapEvery === 0) points.push('null');
+      else points.push(`[${b.fill.map((v) => v + i * (b.ramp ?? 0)).join(',')}]`);
+    }
+    windows.push(`[${points.join(',')}]`);
+  }
+  return `{"key":${JSON.stringify(b.key)},"windows":[${windows.join(',')}]}`;
+}
