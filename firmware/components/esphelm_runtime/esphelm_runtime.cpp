@@ -40,6 +40,9 @@ static const unsigned MAX_BOOT_ATTEMPTS = 2;         // crashes while a cached l
 static const uint32_t META_READ_INTERVAL_MS = 60 * 1000;
 static const uint32_t META_DEBOUNCE_MS = 1000;
 static const size_t META_MAX_BODY = 4 * 1024;
+// History from the server (ADR-0049): an answer with nothing to fill is asked again this much
+// later (ValueHistory::BACKFILL_TRIES in all), as providers write recent values late.
+static const uint32_t HISTORY_EMPTY_RETRY_MS = 2 * 60 * 1000;
 
 /// Did the previous boot end in a crash (rather than a power cut, OTA or a requested restart)?
 static bool crash_reset() {
@@ -489,8 +492,16 @@ void EsphelmRuntime::handle_hello_(const HttpResult &result) {
   ArduinoJson::JsonVariantConst etag = doc["layoutEtag"];
   // ADR-0049: the plugin fills recorded values from the server's history (older plugins: absent).
   const bool history = doc["history"] | false;
-  if (history != this->server_history_)
+  if (history != this->server_history_) {
     ESP_LOGI(TAG, "History from the server: %s", history ? "available" : "not available");
+    if (history) {
+      // It had none (a server or provider still starting, a restart): ask again for what the
+      // display hasn't been given, at once.
+      this->history_.retry_unfilled();
+      this->history_retried_ = false;
+      this->history_not_before_ms_ = 0;
+    }
+  }
   this->server_history_ = history;
   if (std::strcmp(state, "adopted") != 0) {
     ESP_LOGI(TAG, "Device is pending adoption in the ESPHelm editor");
@@ -1882,14 +1893,17 @@ void EsphelmRuntime::pump_history_(uint32_t now, bool ready) {
       now < this->history_not_before_ms_ || this->client_.busy())
     return;
   int next = -1;
+  bool waiting = false;
   for (size_t i = 0; i < this->history_.size(); i++) {
-    if (this->history_.wants_backfill(i)) {
+    if (this->history_.backfill_due(i, now)) {
       next = static_cast<int>(i);
       break;
     }
+    waiting = waiting || this->history_.wants_backfill(i);
   }
   if (next < 0) {
-    if (this->history_asked_ > 0) {
+    // The summary once nothing is left to ask, not while a value waits to be asked again.
+    if (!waiting && this->history_asked_ > 0) {
       ESP_LOGI(TAG, "History: %u of %u values filled from the server", (unsigned) this->history_filled_,
                (unsigned) this->history_asked_);
       this->history_asked_ = 0;
@@ -1934,7 +1948,6 @@ void EsphelmRuntime::handle_history_(const HttpResult &result) {
   const char *key = this->history_key_.c_str();
   if (result.status == 200 && !result.truncated) {
     this->history_.set_backfilled(i);
-    this->history_asked_++;
     const int windows = this->history_.windows();
     std::unique_ptr<esphelm::ValueHistory::Point[]> pts(
         new (std::nothrow) esphelm::ValueHistory::Point[static_cast<size_t>(windows) * esphelm::sizes::HISTORY_POINTS]);
@@ -1945,12 +1958,20 @@ void EsphelmRuntime::handle_history_(const HttpResult &result) {
     const char *why = "";
     if (!esphelm::parse_history_backfill(result.body.data(), result.body.size(), this->history_key_, windows,
                                          this->history_.unit(i), pts.get(), why)) {
+      this->history_asked_++;
       ESP_LOGW(TAG, "History of %s refused: %s", key, why);
       return;
     }
     size_t placed = 0;
     for (int w = 0; w < windows; w++)
       placed += this->history_.backfill(i, w, pts.get() + static_cast<size_t>(w) * esphelm::sizes::HISTORY_POINTS);
+    if (placed == 0 && this->history_.backfill_later(i, millis(), HISTORY_EMPTY_RETRY_MS)) {
+      // Nothing the display hasn't recorded: a provider that writes late, or a value new to it.
+      ESP_LOGD(TAG, "History of %s: nothing from the server yet; asking again in %u min", key,
+               (unsigned) (HISTORY_EMPTY_RETRY_MS / 60000));
+      return;
+    }
+    this->history_asked_++;
     if (placed > 0)
       this->history_filled_++;
     ESP_LOGD(TAG, "History of %s: %u points from the server", key, (unsigned) placed);

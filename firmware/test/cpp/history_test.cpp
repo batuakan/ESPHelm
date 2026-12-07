@@ -234,6 +234,40 @@ int main() {
     // A frozen test curve is never filled.
     g.freeze(1);
     CHECK(!g.wants_backfill(1));
+
+    // An empty answer: asked again after the delay, given up after BACKFILL_TRIES.
+    ValueHistory e;
+    e.configure(two, 0, 1, 4, false, sk);
+    CHECK(e.backfill_due(0, 0));
+    CHECK(e.backfill_later(0, 1000, 120000));
+    CHECK(e.wants_backfill(0) && !e.backfill_due(0, 1000) && !e.backfill_due(0, 120999));
+    CHECK(e.backfill_due(0, 121000));
+    CHECK(e.backfill_later(0, 121000, 120000));
+    CHECK(!e.backfill_later(0, 241000, 120000));  // the third: given up
+    CHECK(!e.wants_backfill(0) && !e.backfill_filled(0));
+    // The server has history again: what wasn't filled asks again at once; angles never.
+    CHECK(e.retry_unfilled() == 1);
+    CHECK(e.backfill_due(0, 241001) && !e.wants_backfill(1));
+    // Filled: kept done through retry_unfilled().
+    CHECK(e.backfill(0, 0, srv.data()) > 0 && e.backfill_filled(0));
+    e.set_backfilled(0);
+    CHECK(e.retry_unfilled() == 0 && !e.wants_backfill(0));
+    // A layout applied later in the same loop() than its `now` was read: the new windows start
+    // a few ms after the tick's `now`. Nothing is due; before, the unsigned difference wrapped
+    // and closed a whole ring of gaps, leaving the server no room (a new graph never filled).
+    ValueHistory late;
+    late.configure(two, 50005, 3, 4, false, sk);
+    late.tick(50000);
+    CHECK(late.appended(0, 0) == 0 && late.appended(0, 2) == 0);
+    CHECK(late.backfill(0, 0, srv.data()) == static_cast<size_t>(N - 1));
+    late.tick(50005 + 5000);  // a point later: one closed, as usual
+    CHECK(late.appended(0, 0) == static_cast<uint32_t>(N - 1) + 1);
+
+    // The timer wraps like millis().
+    ValueHistory w;
+    w.configure(two, 0, 1, 4, false, sk);
+    CHECK(w.backfill_later(0, 0xFFFFFF00u, 0x200));
+    CHECK(!w.backfill_due(0, 0xFFFFFFF0u) && w.backfill_due(0, 0x100u));
   }
 
   std::printf("%d failures\n", failures);

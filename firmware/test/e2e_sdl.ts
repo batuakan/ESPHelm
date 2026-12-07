@@ -1716,6 +1716,54 @@ async function main(): Promise<void> {
     publish(graphPage);
     await sleep(1500);
     await fw.screenshot('99-history-backfilled', shots);
+    // A graph tile added in the editor while the display runs (the same layout, saved again):
+    // the new value is asked for at once, without a restart; the others keep their history.
+    {
+      const added = fixture('valid/graph.json') as {
+        pages: { tiles: Record<string, unknown>[] }[];
+      };
+      added.pages[0]!.tiles = added.pages[0]!.tiles.map((t) =>
+        t.id === 'hdg'
+          ? {
+              ...t,
+              id: 'stw',
+              path: 'navigation.speedThroughWater',
+              unit: 'kn',
+              label: 'STW',
+              decimals: 1,
+            }
+          : t,
+      );
+      const filledBefore = fw.count(/History: \d+ of \d+ values filled from the server/);
+      await json('PUT', '/plugins/esphelm/api/layouts/graph', admin, added);
+      await fw.waitLog(
+        /Showing fetched layout "graph"/,
+        15000,
+        fw.count(/Showing fetched layout "graph"/) + 1,
+      );
+      check(
+        'history: a graph added while the display runs is filled at once',
+        (await fw.waitLog(/History: 1 of 1 values filled from the server/, 20000, 1)) &&
+          fw.count(/History: \d+ of \d+ values filled from the server/) > filledBefore,
+      );
+      // Another, while the provider has nothing yet (it writes late): asked again later, not
+      // given up (ValueHistory::backfill_later; the timing is in the g++ test).
+      sk.historySim.mode('empty');
+      added.pages[0]!.tiles = added.pages[0]!.tiles.map((t) =>
+        t.id === 'stw'
+          ? { ...t, id: 'aws', path: 'environment.wind.speedApparent', label: 'AWS' }
+          : t,
+      );
+      await json('PUT', '/plugins/esphelm/api/layouts/graph', admin, added);
+      check(
+        'history: an empty answer is asked again later',
+        await fw.waitLog(
+          /History of aws: nothing from the server yet; asking again in 2 min/,
+          20000,
+        ),
+      );
+      sk.historySim.mode('ok');
+    }
     sk.historySim.mode('fail');
     // Another layout version, so the plugin asks the provider again rather than reuse its answer.
     const failing = { ...fixture('valid/graph.json'), id: 'graph-failing' };
