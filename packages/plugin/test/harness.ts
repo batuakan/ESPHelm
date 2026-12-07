@@ -10,6 +10,7 @@ import { registerEditorApi } from '../src/editorApi.js';
 import type { PluginHost } from '../src/host.js';
 import { Service } from '../src/service.js';
 import type { RouteSource } from '../src/routes.js';
+import type { HistorySource } from '../src/history.js';
 import type { ChartSource } from '../src/tiles.js';
 
 const SCHEMA_FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../schema/fixtures');
@@ -53,6 +54,12 @@ export interface Harness {
   close(): Promise<void>;
 }
 
+/** A server without a history provider. */
+export const NO_HISTORY: HistorySource = {
+  available: () => Promise.resolve(false),
+  values: () => Promise.reject(new Error('no history provider')),
+};
+
 /**
  * The real routers in an Express app shaped like signalk-server's: JSON body parsing,
  * device API under /signalk/v1/api, editor API under /plugins/esphelm, plus a fake host.
@@ -62,6 +69,8 @@ export async function startHarness(
     dataDir?: string;
     charts?: ChartSource;
     routes?: RouteSource;
+    /** The History API (ADR-0049); absent: a server without a history provider. */
+    history?: HistorySource;
     releasesUrl?: string;
     fetch?: typeof fetch;
     /** Demo displays (ADR-0041); off unless asked for, as Service.start() has them. */
@@ -129,6 +138,8 @@ export async function startHarness(
     now: () => new Date((now += 1000)),
     ...(opts.charts ? { charts: opts.charts } : {}),
     ...(opts.routes ? { routes: opts.routes } : {}),
+    // Never the real server's History API on localhost.
+    history: opts.history ?? NO_HISTORY,
     ...(opts.releasesUrl ? { releasesUrl: opts.releasesUrl } : {}),
     ...(opts.fetch ? { fetch: opts.fetch } : {}),
   });

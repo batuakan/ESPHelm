@@ -1,9 +1,10 @@
 import { createReadStream } from 'node:fs';
-import { validateHello } from '@esphelm/schema';
+import { HISTORY, validateHello } from '@esphelm/schema';
 import type { IRouter, Request, Response } from 'express';
 import { authorizeDevice } from './auth.js';
 import { isDemoId } from './demo.js';
 import { ifNoneMatchHits } from './etag.js';
+import { HistoryError } from './history.js';
 import { versionPath, type Service } from './service.js';
 import { updateActive, type DeviceUpdate, type Store } from './store.js';
 
@@ -20,6 +21,7 @@ function requireStore(service: Service, res: Response): Store | undefined {
  * Device-facing API (read/write device token required, ADR-0003):
  *   POST /signalk/v1/api/esphelm/devices/hello
  *   GET  /signalk/v1/api/esphelm/devices/:id/layout   (ETag / If-None-Match -> 304)
+ *   GET  /signalk/v1/api/esphelm/devices/:id/history/:key?windows=N  (recorded values, ADR-0049)
  *   GET  /signalk/v1/api/esphelm/tiles/:chart/:z/:x/:y  (raw RGB565 chart tile, ADR-0012)
  *   GET  /signalk/v1/api/esphelm/routes/:id           (the route's points, ETag; ADR-0037)
  *   POST /signalk/v1/api/esphelm/notifications/ack     { path } (silence an alarm, ADR-0014)
@@ -27,7 +29,7 @@ function requireStore(service: Service, res: Response): Store | undefined {
  *   POST /signalk/v1/api/esphelm/devices/:id/firmware/result    { request, error }
  */
 export function registerDeviceApi(router: IRouter, service: Service): IRouter {
-  router.post(`${DEVICE_API_PREFIX}/devices/hello`, (req: Request, res: Response) => {
+  router.post(`${DEVICE_API_PREFIX}/devices/hello`, async (req: Request, res: Response) => {
     const store = requireStore(service, res);
     if (!store) return;
     const anyDevice = authorizeDevice(req, service.security);
@@ -60,6 +62,11 @@ export function registerDeviceApi(router: IRouter, service: Service): IRouter {
       versionPath: versionPath(device.id),
       layoutEtag: served?.etag ?? null,
       security: service.security,
+      // Whether the display should ask for its recorded values (ADR-0049).
+      history: await service.history.available(
+        service.historyBackfill,
+        req.header('Authorization'),
+      ),
     });
   });
 
@@ -94,6 +101,52 @@ export function registerDeviceApi(router: IRouter, service: Service): IRouter {
     }
     res.status(200).type('application/json').send(served.bytes);
   });
+
+  router.get(
+    `${DEVICE_API_PREFIX}/devices/:id/history/:key`,
+    async (req: Request, res: Response) => {
+      const store = requireStore(service, res);
+      if (!store) return;
+      const id = String(req.params.id);
+      const auth = authorizeDevice(req, service.security, id);
+      if (!auth.ok) {
+        res.status(auth.status).json({ error: auth.error, message: auth.message });
+        return;
+      }
+      const device = store.getDevice(id);
+      const served = device && !device.demo ? service.servedLayout(device) : undefined;
+      if (!served) {
+        res.status(404).json({ error: 'NO_LAYOUT', message: 'no layout is served to this device' });
+        return;
+      }
+      const windows = Number(req.query.windows ?? HISTORY.windows.length);
+      if (!Number.isInteger(windows) || windows < 1 || windows > HISTORY.windows.length) {
+        res.status(400).json({ error: 'INVALID_WINDOWS', message: 'windows must be 1 to 3' });
+        return;
+      }
+      if (!service.historyBackfill) {
+        res.status(404).json({ error: 'NO_HISTORY', message: 'history is turned off' });
+        return;
+      }
+      try {
+        const body = await service.history.series(
+          served.layout,
+          served.etag,
+          String(req.params.key),
+          windows,
+          req.header('Authorization'),
+        );
+        res.setHeader('Cache-Control', 'no-store');
+        res.json(body);
+      } catch (err) {
+        if (err instanceof HistoryError) {
+          res.status(err.status).json({ error: err.code, message: err.message });
+          return;
+        }
+        res.status(502).json({ error: 'HISTORY_FAILED', message: String(err) });
+      }
+    },
+  );
 
   router.get(`${DEVICE_API_PREFIX}/tiles/:chart/:z/:x/:y`, async (req: Request, res: Response) => {
     const auth = authorizeDevice(req, service.security);

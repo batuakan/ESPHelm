@@ -49,6 +49,8 @@ export interface SignalKHarness {
   bin: string;
   admin: string;
   log(): string;
+  /** The history stand-in's mode ("ok", "empty" or "fail"), and how many queries it has had. */
+  historySim: { mode(m: 'ok' | 'empty' | 'fail'): void; count(): number };
   json(
     method: string,
     path: string,
@@ -215,11 +217,73 @@ module.exports = (app) => ({
 `;
 
 /**
+ * A stand-in for a history provider plugin (SignalK's History API, ADR-0049): every path in
+ * CURVES has a row per `resolution` seconds, its value a function of the row's age (so the same
+ * curve comes back whenever it is asked); other paths have no rows. The file `history-sim-mode`
+ * in the config dir switches it: "ok" (default), "empty" (no rows at all) or "fail" (every query
+ * throws). Requests are counted in `history-sim-count`.
+ */
+const HISTORY_SIM_PLUGIN = (modeFile: string, countFile: string) => `
+const fs = require('fs');
+// SI values: speeds in m/s, depth in m, pressure in Pa, temperature in K.
+const CURVES = {
+  'navigation.speedOverGround': (age) => 3 + 1.2 * Math.sin(age / 900 * 2 * Math.PI),
+  'navigation.speedThroughWater': (age) => 2.8 + 0.6 * Math.cos(age / 400 * 2 * Math.PI),
+  'environment.depth.belowTransducer': (age) => 12 - 6 * Math.exp(-age / 1800),
+  'environment.outside.pressure': (age) => 101325 + age * 0.08,
+  'environment.wind.speedApparent': (age) => 6 + 2 * Math.sin(age / 120 * 2 * Math.PI),
+};
+const mode = () => { try { return fs.readFileSync(${JSON.stringify(modeFile)}, 'utf8').trim(); } catch { return 'ok'; } };
+const count = () => { let n = 0; try { n = Number(fs.readFileSync(${JSON.stringify(countFile)}, 'utf8')) || 0; } catch {} fs.writeFileSync(${JSON.stringify(countFile)}, String(n + 1)); };
+const ms = (instant) => instant ? Number(instant.epochMilliseconds) : undefined;
+module.exports = (app) => ({
+  id: 'esphelm-history-sim',
+  name: 'ESPHelm e2e history stand-in',
+  schema: {},
+  start() {
+    app.registerHistoryApiProvider({
+      async getValues(query) {
+        count();
+        const m = mode();
+        if (m === 'fail') throw new Error('history stand-in: failing on purpose');
+        const durMs = query.duration ? query.duration.total({ unit: 'milliseconds' }) : undefined;
+        const to = ms(query.to) ?? (ms(query.from) !== undefined && durMs ? ms(query.from) + durMs : Date.now());
+        const from = ms(query.from) ?? to - durMs;
+        const step = Math.max(1, query.resolution || 60) * 1000;
+        const data = [];
+        for (let t = from + step / 2; m !== 'empty' && t < to; t += step) {
+          const age = (to - t) / 1000;
+          const row = [new Date(t).toISOString()];
+          for (const spec of query.pathSpecs) {
+            const f = CURVES[spec.path];
+            if (!f) { row.push(null); continue; }
+            const v = f(age);
+            row.push(spec.aggregate === 'min' ? v - 0.1 * Math.abs(v) * 0.01 : spec.aggregate === 'max' ? v + 0.1 * Math.abs(v) * 0.01 : v);
+          }
+          data.push(row);
+        }
+        return {
+          context: query.context || 'vessels.self',
+          range: { from: new Date(from).toISOString(), to: new Date(to).toISOString() },
+          values: query.pathSpecs.map((s) => ({ path: s.path, method: s.aggregate })),
+          data,
+        };
+      },
+      async getContexts() { return ['vessels.self']; },
+      async getPaths() { return Object.keys(CURVES); },
+    });
+  },
+  stop() {},
+});
+`;
+
+/**
  * Start the server. SIGNALK_SERVER=/path/to/bin/signalk-server picks an install; default: the
  * first `signalk-server` on PATH. `port` fixes the HTTP port (default: a free one);
  * `sampleData` feeds the server's bundled NMEA 0183 sample (live wind, speed, depth, ...);
  * `putEcho` lists paths whose PUTs are accepted and echoed back as deltas; `autopilotSim`
- * installs the autopilot stand-in above; `chartSim` the charts stand-in (a test chart and a route).
+ * installs the autopilot stand-in above; `chartSim` the charts stand-in (a test chart and a route);
+ * `historySim` the history provider stand-in.
  */
 export async function startSignalK(
   opts: {
@@ -228,6 +292,8 @@ export async function startSignalK(
     putEcho?: string[];
     autopilotSim?: boolean;
     chartSim?: boolean;
+    /** The history provider stand-in above (servers with the History API: 2.19 and later). */
+    historySim?: boolean;
     /**
      * HTTPS and WSS on `port` with the server's own self-signed certificate (generated into the
      * config dir as ssl-cert.pem / ssl-key.pem); the plain port then only redirects. The harness's
@@ -311,6 +377,28 @@ export async function startSignalK(
       JSON.stringify({ enabled: true, configuration: {} }),
     );
     dependencies['esphelm-chart-sim'] = '*';
+  }
+  if (opts.historySim) {
+    const sim = join(config, 'node_modules', 'esphelm-history-sim');
+    mkdirSync(sim);
+    writeFileSync(
+      join(sim, 'package.json'),
+      JSON.stringify({
+        name: 'esphelm-history-sim',
+        version: '1.0.0',
+        main: 'index.js',
+        keywords: ['signalk-node-server-plugin'],
+      }),
+    );
+    writeFileSync(
+      join(sim, 'index.js'),
+      HISTORY_SIM_PLUGIN(join(config, 'history-sim-mode'), join(config, 'history-sim-count')),
+    );
+    writeFileSync(
+      join(config, 'plugin-config-data', 'esphelm-history-sim.json'),
+      JSON.stringify({ enabled: true, configuration: {} }),
+    );
+    dependencies['esphelm-history-sim'] = '*';
   }
   writeFileSync(
     join(config, 'package.json'),
@@ -414,6 +502,13 @@ export async function startSignalK(
     password: ADMIN_PASSWORD,
   });
   const admin = String(login.body.token);
+  // Servers bundle KIP, which registers a history provider of its own and is the default.
+  if (opts.historySim)
+    await json(
+      'POST',
+      '/signalk/v2/api/history/_providers/_default/esphelm-history-sim',
+      admin,
+    ).catch(() => undefined);
 
   const approve: SignalKHarness['approve'] = (clientId, permissions, expiration = 'NEVER') =>
     json('PUT', `/skServer/security/access/requests/${clientId}/approved`, admin, {
@@ -429,6 +524,16 @@ export async function startSignalK(
     admin,
     config,
     log: () => log,
+    historySim: {
+      mode: (m) => writeFileSync(join(config, 'history-sim-mode'), m),
+      count: () => {
+        try {
+          return Number(readFileSync(join(config, 'history-sim-count'), 'utf8')) || 0;
+        } catch {
+          return 0;
+        }
+      },
+    },
     restart: async () => {
       await kill();
       await launch();

@@ -30,11 +30,23 @@ export default function esphelmPlugin(app: ServerAPI): Plugin {
             'Displays that exist only in the editor, to try it without an ESPHelm display. Nothing receives their layouts.',
           default: true,
         },
+        historyBackfill: {
+          type: 'boolean',
+          title: "Fill displays' graphs from the server's history",
+          description:
+            "After a restart a display asks for the recent values of its graphs and history popups from SignalK's History API, so they don't start empty. Needs a history provider plugin.",
+          default: true,
+        },
       },
     }),
-    // A plugin never configured starts with no settings: demo displays are on by default.
-    start: (config: object) =>
-      service.start({ demoDisplays: (config as PluginConfig | undefined)?.demoDisplays !== false }),
+    // A plugin never configured starts with no settings: both settings are on by default.
+    start: (config: object) => {
+      const c = config as PluginConfig | undefined;
+      service.start({
+        demoDisplays: c?.demoDisplays !== false,
+        historyBackfill: c?.historyBackfill !== false,
+      });
+    },
     stop: () => service.stop(),
     registerWithRouter: (router) => registerEditorApi(router, service),
     signalKApiRoutes: (router: IRouter) => registerDeviceApi(router, service),
