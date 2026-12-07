@@ -62,17 +62,20 @@ async function canvasRows(page: Page, y0: number, y1: number): Promise<string> {
 }
 
 /** The display's own drawing (ADR-0048): its canvas size and the colours it holds. */
+type CanvasInfo = { width: number; height: number; colours: number; blackAndWhite: boolean };
+
 async function canvasInfo(
   page: Page,
-): Promise<{ width: number; height: number; colours: number; blackAndWhite: boolean }> {
+  done: (info: CanvasInfo) => boolean = () => true,
+): Promise<CanvasInfo> {
   const canvas = page.getByTestId('display-canvas');
   await canvas.waitFor({ timeout: 15000 });
   await page.locator('.display-frame.canvas-mode').waitFor({ timeout: 15000 });
-  // Right after switching displays the canvas can still be in canvas mode from the one before,
-  // cleared for the new size while the new module loads: wait until it holds a drawing (a blank
-  // canvas is one colour).
+  // Right after switching displays the canvas can still be in canvas mode from the one before:
+  // cleared for the new size while the new module loads (a blank canvas is one colour), or still
+  // holding the previous module's drawing. Wait until it holds a drawing that `done` accepts.
   let info = await readCanvas(canvas);
-  for (let i = 0; i < 30 && info.colours <= 1; i++) {
+  for (let i = 0; i < 30 && (info.colours <= 1 || !done(info)); i++) {
     await page.waitForTimeout(500);
     info = await readCanvas(canvas);
   }
@@ -1608,7 +1611,10 @@ async function main(): Promise<void> {
         await demoPage.getByLabel('Search SignalK paths').fill('speedOverGround');
         await demoPage.getByRole('option', { name: /^navigation\.speedOverGround/ }).click();
       }
-      const info = await canvasInfo(demoPage);
+      const info = await canvasInfo(
+        demoPage,
+        (i) => i.width === size[0] && i.height === size[1] && (!mono || i.blackAndWhite),
+      );
       check(
         `${name.source.replace(/\\/g, '')}: drawn at ${size[0]}x${size[1]}${mono ? ' in black and white only' : ''}`,
         info.width === size[0] &&
