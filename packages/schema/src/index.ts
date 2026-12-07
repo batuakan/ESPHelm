@@ -15,6 +15,7 @@ export * from './sound.js';
 export * from './serverZones.js';
 export * from './textFit.js';
 export * from './history.js';
+export * from './historyBackfill.js';
 export * from './pages.js';
 export * from './layout.js';
 export * from './settings.js';

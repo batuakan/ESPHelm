@@ -1,0 +1,51 @@
+{
+  "type": "object",
+  "required": [
+    "key",
+    "windows"
+  ],
+  "properties": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "description": "The series key (historySeries): the tile id, or \"<tile id>/<name>\"."
+    },
+    "windows": {
+      "type": "array",
+      "items": {
+        "type": "array",
+        "items": {
+          "anyOf": [
+            {
+              "type": "array",
+              "additionalItems": false,
+              "items": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "minItems": 3
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "minItems": 120,
+        "maxItems": 120,
+        "description": "The window, oldest point first, the last one ending now."
+      },
+      "minItems": 1,
+      "maxItems": 3,
+      "description": "The windows of HISTORY.windows the display keeps, shortest first."
+    }
+  },
+  "additionalProperties": false
+}

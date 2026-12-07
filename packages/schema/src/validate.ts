@@ -1,5 +1,6 @@
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
 import { Hello } from './hello.js';
+import { HistoryBackfill } from './historyBackfill.js';
 import { Layout } from './layout.js';
 import { GridPage } from './pages.js';
 import { ENGINE_GAUGE_SLOTS, TILE_TYPES } from './tiles.js';
@@ -89,6 +90,7 @@ const validators = {
     Object.entries(TILE_TYPES).map(([name, t]) => [name, ajv.compile(t)]),
   ) as Record<string, ValidateFunction>,
   hello: ajv.compile(Hello),
+  historyBackfill: ajv.compile(HistoryBackfill),
 };
 
 function mapAjvErrors(errors: ErrorObject[] | null | undefined, base: string): ValidationError[] {
@@ -318,6 +320,14 @@ export function validateHello(input: unknown): ValidationResult<Hello> {
     return { ok: false, errors: mapAjvErrors(validators.hello.errors, '') };
   }
   return { ok: true, value: input as Hello, errors: [] };
+}
+
+/** Validate a history response from the plugin (ADR-0049). */
+export function validateHistoryBackfill(input: unknown): ValidationResult<HistoryBackfill> {
+  if (!validators.historyBackfill(input)) {
+    return { ok: false, errors: mapAjvErrors(validators.historyBackfill.errors, '') };
+  }
+  return { ok: true, value: input as HistoryBackfill, errors: [] };
 }
 
 /** A scale's range and its zones: min below max, each zone from below to and inside the range. */

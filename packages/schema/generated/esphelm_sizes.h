@@ -27,6 +27,8 @@ inline constexpr const char *HISTORY_WINDOW_LABELS[HISTORY_WINDOWS] = {"10 min",
 inline constexpr int HISTORY_NO_PSRAM_WINDOWS = 2;
 inline constexpr int HISTORY_MAX_VALUES_PSRAM = 48;
 inline constexpr int HISTORY_MAX_VALUES_NO_PSRAM = 6;
+// History from the server (ADR-0049): the largest response the display reads.
+inline constexpr int HISTORY_BACKFILL_MAX_BODY = 16384;
 
 // Graph tile (ADR-0021): content box height in pixels from which it shows its axis labels.
 inline constexpr int GRAPH_AXIS_HEIGHT = 120;
