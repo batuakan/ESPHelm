@@ -142,6 +142,9 @@ class EsphelmRuntime : public Component {
   void pump_meta_(uint32_t now, bool ready);
   void handle_meta_(const HttpResult &result);
   bool apply_server_zones_();
+  // History from the server (ADR-0049)
+  void pump_history_(uint32_t now, bool ready);
+  void handle_history_(const HttpResult &result);
   void update_status_();
   void show_status_(const std::string &headline, const std::string &detail, const std::string &qr = "");
   void send_hello_();
@@ -229,6 +232,15 @@ class EsphelmRuntime : public Component {
   uint32_t meta_not_before_ms_{0};
   uint32_t next_meta_read_ms_{0};
   bool zones_dirty_{false};  // the visible page's zones changed: rebuild it in loop()
+  // History from the server (ADR-0049): the plugin said it has it (hello); values that want it
+  // are asked for one at a time on the HTTP worker after a layout is applied.
+  bool server_history_{false};
+  bool history_in_flight_{false};
+  std::string history_key_;           // being asked for
+  uint32_t history_generation_{0};    // a new layout: answers to older questions no longer count
+  uint32_t history_not_before_ms_{0};  // after a failure: once more after a pause
+  bool history_retried_{false};
+  uint16_t history_asked_{0}, history_filled_{0};
   Fonts fonts_;
   LayoutStore store_;
   LayoutClient client_;

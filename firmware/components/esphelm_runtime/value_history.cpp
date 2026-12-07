@@ -188,6 +188,32 @@ void ValueHistory::push(size_t i, int window, const Point &p) {
     append_(this->entries_[i].win[window], p);
 }
 
+size_t ValueHistory::backfill(size_t i, int window, const Point *pts) {
+  if (i >= this->entries_.size() || window < 0 || window >= this->windows_ || pts == nullptr)
+    return 0;
+  Window &w = this->entries_[i].win[window];
+  const int n = sizes::HISTORY_POINTS;
+  // The server's last point is the one still open here, so its own `count` closed points are
+  // the server's [n - 1 - count, n - 1): the server fills [0, n - 1 - count) before them.
+  const int fill = n - 1 - static_cast<int>(w.count);
+  if (fill <= 0)
+    return 0;
+  size_t valued = 0;
+  for (int k = 0; k < fill; k++) {
+    if (!pts[k].gap())
+      valued++;
+  }
+  if (valued == 0)
+    return 0;  // nothing to show: leave the window as it is
+  // The free slots just before the oldest point recorded here (count + fill <= n).
+  const int oldest = (static_cast<int>(w.head) - static_cast<int>(w.count) - fill + 2 * n) % n;
+  for (int k = 0; k < fill; k++)
+    w.ring[(oldest + k) % n] = pts[k];
+  w.count = static_cast<uint16_t>(w.count + fill);
+  w.appended += static_cast<uint32_t>(fill);  // graphs redraw
+  return valued;
+}
+
 size_t ValueHistory::series(size_t i, int window, Point *out) const {
   if (i >= this->entries_.size() || window < 0 || window >= this->windows_)
     return 0;

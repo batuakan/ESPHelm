@@ -286,7 +286,11 @@ async function main(): Promise<void> {
       putEcho: ['electrical.switches.bilgePump.state'],
       autopilotSim: true,
       chartSim: true,
+      historySim: true,
     });
+    // History from the server (ADR-0049) only where it is tested (9h2): elsewhere the provider
+    // has nothing, so recorded values start empty as in every golden.
+    sk.historySim.mode('empty');
     console.log(`signalk-server ${sk.version} on ${sk.base}; firmware working dir ${work}\n`);
     const { json, admin } = sk;
 
@@ -1692,6 +1696,44 @@ async function main(): Promise<void> {
     await fw.screenshot('52-graph-night', shots);
     tapTile('@theme');
     await sleep(800);
+
+    // 9h2. History from the server (ADR-0049): restarted without the seeded curves, the graphs
+    //      come up full from the history stand-in (depth 10 min, SOG 1 h, pressure 6 h) except
+    //      the heading, an angle, which is never filled. Then a failing provider: asked once more
+    //      after a minute, the display records on its own meanwhile.
+    sk.historySim.mode('ok');
+    await fw.stop();
+    fw.start();
+    check(
+      'history: the plugin says it has history',
+      await fw.waitLog(/History from the server: available/, 20000),
+    );
+    check(
+      'history: three graphs filled from the server, not the heading',
+      (await fw.waitLog(/History: 3 of 3 values filled from the server/, 20000)) &&
+        fw.count(/History of hdg/) === 0,
+    );
+    publish(graphPage);
+    await sleep(1500);
+    await fw.screenshot('99-history-backfilled', shots);
+    sk.historySim.mode('fail');
+    // Another layout version, so the plugin asks the provider again rather than reuse its answer.
+    const failing = { ...fixture('valid/graph.json'), id: 'graph-failing' };
+    await json('PUT', '/plugins/esphelm/api/layouts/graph-failing', admin, failing);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, {
+      layoutId: 'graph-failing',
+    });
+    await fw.waitLog(/Showing fetched layout "graph-failing"/);
+    await fw.stop();
+    fw.start();
+    check(
+      'history: a failing provider is asked again in a minute, nothing breaks',
+      (await fw.waitLog(
+        /History of depth not read \(HTTP 502\); trying again in a minute/,
+        20000,
+      )) && (await fw.waitLog(/Page 1\/1 "Graphs"/)),
+    );
+    sk.historySim.mode('empty');
 
     // 9i. Heading tapes (ADR-0022): a tape across north with COG right of centre, the autopilot
     //     target left of it and the waypoint bearing beyond the left edge; a magnetic tape with a

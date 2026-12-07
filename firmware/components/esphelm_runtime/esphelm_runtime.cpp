@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <new>
 
 #include "esphome/core/application.h"
 #include "esphome/core/hal.h"
@@ -12,6 +13,7 @@
 #include "esphome/core/log.h"
 #include "esphome/core/preferences.h"
 #include "esphelm_wifi_setup.h"
+#include "esphelm_history_backfill.h"
 
 #ifdef USE_ESP32_FRAMEWORK_ESP_IDF
 #include <bootloader_random.h>
@@ -259,6 +261,7 @@ void EsphelmRuntime::loop() {
     this->next_poll_ms_ = now + POLL_INTERVAL_MS;
   }
   this->pump_meta_(now, authorized && connected);
+  this->pump_history_(now, authorized && !this->hello_due_ && !this->fetch_wanted_);
 
   this->tick_network_();
   // The menu is in the footer, and on the status page before there is a layout.
@@ -439,6 +442,10 @@ void EsphelmRuntime::handle_result_(HttpResult &result) {
     this->handle_meta_(result);
     return;
   }
+  if (result.kind == RequestKind::HISTORY) {  // best effort: live recording goes on either way
+    this->handle_history_(result);
+    return;
+  }
   if (result.kind == RequestKind::FW_RESULT) {  // best effort: the plugin also learns it from the next hello
     if (result.status != 200)
       ESP_LOGW(TAG, "Firmware result not delivered (HTTP %d)", result.status);
@@ -480,6 +487,11 @@ void EsphelmRuntime::handle_hello_(const HttpResult &result) {
   }
   const char *state = doc["state"] | "";
   ArduinoJson::JsonVariantConst etag = doc["layoutEtag"];
+  // ADR-0049: the plugin fills recorded values from the server's history (older plugins: absent).
+  const bool history = doc["history"] | false;
+  if (history != this->server_history_)
+    ESP_LOGI(TAG, "History from the server: %s", history ? "available" : "not available");
+  this->server_history_ = history;
   if (std::strcmp(state, "adopted") != 0) {
     ESP_LOGI(TAG, "Device is pending adoption in the ESPHelm editor");
     this->server_state_ = ServerState::PENDING;
@@ -1846,6 +1858,118 @@ bool EsphelmRuntime::apply_server_zones_() {
                                      });
 }
 
+// ---- History from the server (ADR-0049) ----
+
+/// A series key in a URL path: tile ids are [a-z0-9_-], a wind rose value adds "/<name>".
+static std::string url_path_segment(const std::string &s) {
+  static const char *hex = "0123456789ABCDEF";
+  std::string out;
+  for (char c : s) {
+    if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || c == '_' ||
+        c == '.') {
+      out.push_back(c);
+    } else {
+      out.push_back('%');
+      out.push_back(hex[(static_cast<unsigned char>(c) >> 4) & 0xF]);
+      out.push_back(hex[static_cast<unsigned char>(c) & 0xF]);
+    }
+  }
+  return out;
+}
+
+void EsphelmRuntime::pump_history_(uint32_t now, bool ready) {
+  if (!this->server_history_ || !this->has_layout_ || this->history_in_flight_ || !ready ||
+      now < this->history_not_before_ms_ || this->client_.busy())
+    return;
+  int next = -1;
+  for (size_t i = 0; i < this->history_.size(); i++) {
+    if (this->history_.wants_backfill(i)) {
+      next = static_cast<int>(i);
+      break;
+    }
+  }
+  if (next < 0) {
+    if (this->history_asked_ > 0) {
+      ESP_LOGI(TAG, "History: %u of %u values filled from the server", (unsigned) this->history_filled_,
+               (unsigned) this->history_asked_);
+      this->history_asked_ = 0;
+    }
+    return;
+  }
+  // The key of entry `next`: find() is by key, so walk the layout's series for it.
+  std::vector<HistorySeries> series;
+  for (const auto &page : this->layout_.pages)
+    for (const auto &tile : page.tiles)
+      tile_series(tile, series);
+  this->history_key_.clear();
+  for (const auto &s : series) {
+    if (this->history_.find(s.key) == next) {
+      this->history_key_ = s.key;
+      break;
+    }
+  }
+  if (this->history_key_.empty()) {
+    this->history_.set_backfilled(static_cast<size_t>(next));
+    return;
+  }
+  HttpRequest req;
+  req.kind = RequestKind::HISTORY;
+  req.url = this->base_url_() + "/devices/" + this->device_id_ + "/history/" + url_path_segment(this->history_key_) +
+            "?windows=" + std::to_string(this->history_.windows());
+  req.token = this->signalk_->get_token();
+  req.max_body = esphelm::sizes::HISTORY_BACKFILL_MAX_BODY;
+  req.tag = this->history_generation_;
+  this->client_.submit(std::move(req));
+  this->history_in_flight_ = true;
+}
+
+void EsphelmRuntime::handle_history_(const HttpResult &result) {
+  this->history_in_flight_ = false;
+  if (result.tag != this->history_generation_)
+    return;  // asked for an older layout
+  const int idx = this->history_.find(this->history_key_);
+  if (idx < 0)
+    return;
+  const size_t i = static_cast<size_t>(idx);
+  const char *key = this->history_key_.c_str();
+  if (result.status == 200 && !result.truncated) {
+    this->history_.set_backfilled(i);
+    this->history_asked_++;
+    const int windows = this->history_.windows();
+    std::unique_ptr<esphelm::ValueHistory::Point[]> pts(
+        new (std::nothrow) esphelm::ValueHistory::Point[static_cast<size_t>(windows) * esphelm::sizes::HISTORY_POINTS]);
+    if (!pts) {
+      ESP_LOGW(TAG, "History of %s: out of memory", key);
+      return;
+    }
+    const char *why = "";
+    if (!esphelm::parse_history_backfill(result.body.data(), result.body.size(), this->history_key_, windows,
+                                         this->history_.unit(i), pts.get(), why)) {
+      ESP_LOGW(TAG, "History of %s refused: %s", key, why);
+      return;
+    }
+    size_t placed = 0;
+    for (int w = 0; w < windows; w++)
+      placed += this->history_.backfill(i, w, pts.get() + static_cast<size_t>(w) * esphelm::sizes::HISTORY_POINTS);
+    if (placed > 0)
+      this->history_filled_++;
+    ESP_LOGD(TAG, "History of %s: %u points from the server", key, (unsigned) placed);
+  } else if (result.status == 200 || result.status == 404 || result.status == 400) {
+    // Too large, not served (an angle, no such value, turned off) or not understood: not again.
+    this->history_.set_backfilled(i);
+    ESP_LOGD(TAG, "History of %s not available (HTTP %d%s)", key, result.status, result.truncated ? ", too large" : "");
+  } else if (!this->history_retried_) {
+    // Transport error, 401, 5xx (the provider failed or was slow): once more after a pause.
+    this->history_retried_ = true;
+    this->history_not_before_ms_ = millis() + 60000;
+    ESP_LOGW(TAG, "History of %s not read (HTTP %d); trying again in a minute", key, result.status);
+  } else {
+    ESP_LOGW(TAG, "History of %s not read again (HTTP %d); recording here only", key, result.status);
+    for (size_t k = 0; k < this->history_.size(); k++)
+      this->history_.set_backfilled(k);
+  }
+}
+
 // ---- Value history (ADR-0018, ADR-0019) ----
 
 // tile_series(): esphelm_history_series.h, shared with the editor's preview (ADR-0048).
@@ -1873,6 +1997,12 @@ void EsphelmRuntime::configure_history_() {
     specs.push_back({s.key, s.data.path, s.data.unit, stale});
   }
   std::vector<std::string> skipped;
+  // Values new to this layout are asked for from the server again (ADR-0049).
+  this->history_generation_++;
+  this->history_in_flight_ = false;
+  this->history_retried_ = false;
+  this->history_not_before_ms_ = 0;
+  this->history_asked_ = this->history_filled_ = 0;
   const int windows = this->psram_ ? esphelm::sizes::HISTORY_WINDOWS : esphelm::sizes::HISTORY_NO_PSRAM_WINDOWS;
   const size_t max_values =
       this->psram_ ? esphelm::sizes::HISTORY_MAX_VALUES_PSRAM : esphelm::sizes::HISTORY_MAX_VALUES_NO_PSRAM;
