@@ -5,6 +5,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 ## Unreleased
 
 ### Fixed
+- **Chart page no longer restarts the display.** Sometimes paging to a chart showed a cyan screen and the display restarted: a map tile was downloaded into memory that can run out on the P4 (256 KB in one piece). Map tiles now go straight into PSRAM, and a display short of memory skips an answer and asks again later instead of restarting.
 - **Editor on a phone:** the tile strip above the page scrolls sideways again. Before, a swipe on it did nothing, so only the first tiles could be picked.
 
 ### New

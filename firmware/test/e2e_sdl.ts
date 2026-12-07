@@ -1121,10 +1121,14 @@ async function main(): Promise<void> {
       'panel: Auto hands the theme back to the layout',
       await waitNext(/Theme on the display: automatic \(day\)/),
     );
+    // Both lines are waited for: "Settings closed" follows the screen off, sometimes in a later
+    // chunk of the firmware's output.
+    const closedBefore = fw.count(/Settings closed/);
     settingsTap('sleep');
     check(
       'panel: Screen off switches the screen off at once',
-      (await waitNext(/Screen off from the settings/)) && fw.count(/Settings closed/) >= 1,
+      (await waitNext(/Screen off from the settings/)) &&
+        (await fw.waitLog(/Settings closed/, 5000, closedBefore + 1)),
     );
     writeFileSync(join(fw.workDir, 'esphelm_tap_request'), '@screen');
     check('panel: a touch switches it on again', await waitNext(/Screen on \(touch\)/));

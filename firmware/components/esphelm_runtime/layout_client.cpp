@@ -3,6 +3,9 @@
 
 #include "esphome/core/log.h"
 
+#include <algorithm>
+#include <cstring>
+
 #ifdef USE_ESP32_FRAMEWORK_ESP_IDF
 #include <esp_http_client.h>
 #include <freertos/FreeRTOS.h>
@@ -104,6 +107,74 @@ esp_err_t on_http_event(esp_http_client_event_t *evt) {
 }
 }  // namespace
 
+/// Internal RAM, where std::string grows (CONFIG_SPIRAM_USE_CAPS_ALLOC: new/malloc never use
+/// PSRAM), has a block of `bytes` with room to spare. Exceptions are off, so a failed allocation
+/// in a std::string aborts and restarts the display: ask first.
+static bool internal_room(size_t bytes) {
+  return heap_caps_get_largest_free_block(MALLOC_CAP_DEFAULT) >= bytes + 16 * 1024;
+}
+
+static void out_of_memory(HttpResult &result, size_t bytes) {
+  ESP_LOGW(TAG, "No memory for a %u byte answer", (unsigned) bytes);
+  result.status = 0;  // a transport error to the caller: tried again later
+  result.error = "out of memory";
+  result.body.clear();
+  result.body.shrink_to_fit();
+  result.blob.reset();
+  result.blob_size = 0;
+}
+
+static void read_string(esp_http_client_handle_t client, int64_t content_length, size_t max_body,
+                        HttpResult &result) {
+  if (content_length > 0) {
+    // Exactly the body: a string doubling its way up would ask for twice the memory.
+    if (!internal_room(static_cast<size_t>(content_length) + 1)) {
+      out_of_memory(result, static_cast<size_t>(content_length));
+      return;
+    }
+    result.body.reserve(static_cast<size_t>(content_length));
+  }
+  char buf[1024];
+  int n;
+  while ((n = esp_http_client_read(client, buf, sizeof(buf))) > 0) {
+    if (result.body.size() + n > max_body) {
+      result.truncated = true;
+      break;
+    }
+    const size_t need = result.body.size() + n;
+    if (need > result.body.capacity() && !internal_room(std::max(need, 2 * result.body.capacity()) + 1)) {
+      out_of_memory(result, need);
+      return;
+    }
+    result.body.append(buf, n);
+  }
+}
+
+static void read_blob(esp_http_client_handle_t client, int64_t content_length, size_t max_body,
+                      HttpResult &result) {
+  // No length (chunked: -1) reads up to the most the caller takes; an empty answer reads nothing.
+  if (content_length == 0)
+    return;
+  const size_t cap = content_length > 0 ? static_cast<size_t>(content_length) : max_body;
+  result.blob.reset(static_cast<uint8_t *>(heap_caps_malloc(cap, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT)));
+  if (!result.blob) {
+    out_of_memory(result, cap);
+    return;
+  }
+  size_t len = 0;
+  int n;
+  while (len < cap && (n = esp_http_client_read(client, reinterpret_cast<char *>(result.blob.get()) + len,
+                                                static_cast<int>(cap - len))) > 0)
+    len += static_cast<size_t>(n);
+  if (len == cap && content_length < 0) {
+    // No length given and the buffer is full: anything more is too much.
+    char extra;
+    if (esp_http_client_read(client, &extra, 1) > 0)
+      result.truncated = true;
+  }
+  result.blob_size = len;
+}
+
 HttpResult LayoutClient::perform_(const HttpRequest &request) {
   HttpResult result;
   result.kind = request.kind;
@@ -146,16 +217,10 @@ HttpResult LayoutClient::perform_(const HttpRequest &request) {
   result.status = esp_http_client_get_status_code(client);
   if (content_length > 0 && static_cast<size_t>(content_length) > request.max_body) {
     result.truncated = true;  // refuse before reading a body the device cannot hold
+  } else if (request.large) {
+    read_blob(client, content_length, request.max_body, result);
   } else {
-    char buf[1024];
-    int n;
-    while ((n = esp_http_client_read(client, buf, sizeof(buf))) > 0) {
-      if (result.body.size() + n > request.max_body) {
-        result.truncated = true;
-        break;
-      }
-      result.body.append(buf, n);
-    }
+    read_string(client, content_length, request.max_body, result);
   }
   result.etag = capture.etag;
   esp_http_client_close(client);
@@ -194,6 +259,10 @@ HttpResult LayoutClient::perform_(const HttpRequest &request) {
     result.etag = it->second;
   if (response->body.size() > request.max_body) {
     result.truncated = true;
+  } else if (request.large) {
+    result.blob.reset(new uint8_t[response->body.size() + 1]);
+    std::memcpy(result.blob.get(), response->body.data(), response->body.size());
+    result.blob_size = response->body.size();
   } else {
     result.body = response->body;
   }
