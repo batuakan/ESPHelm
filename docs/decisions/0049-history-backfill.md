@@ -22,8 +22,10 @@ Status: **Accepted** (2026-12-07)
 - **The display** (`esphelm_runtime`):
   - **When it asks:** after a layout is applied and the hello said `history: true`, it asks for each value that wants it, one at a time, on the HTTP worker. It waits while a hello or layout fetch is due, and doesn't block them.
   - **What it fills:** `ValueHistory::backfill()` writes the server's points only into the slots before the points recorded here (own points always win). The server's last point is the one still open here. The seam can be off by about a point (5 s in the 10 min window), which is accepted.
-  - **Asked once per value:** values kept across a layout change keep their history and aren't asked again. Seeded test curves are never filled.
-  - **Failures:** a 404, 400, an over-size body or an answer it refuses marks the value done. A transport error, 401 or 5xx is tried once more after a minute, and then the display records on its own until the next layout or boot.
+  - **Asked until filled, within limits:** values kept across a layout change keep their history and aren't asked again. Seeded test curves are never filled.
+  - **An empty answer** (nothing older than what the display recorded: a provider that writes late, as `signalk-to-influxdb2` holds back about a minute, or a value new to it) is asked again 2 minutes later, 3 tries in all (`ValueHistory::backfill_later()`).
+  - **History comes back:** when a hello turns `history` from false to true (a server or provider still starting when the display said hello), every value not yet filled is asked again at once (`ValueHistory::retry_unfilled()`).
+  - **Failures:** a 404, 400, an over-size body or an answer it refuses marks the value done. A transport error, 401 or 5xx is tried once more after a minute, and then the display records on its own until the next layout, boot or the return of history.
   - **Logs:** one info line per layout: "History: N of M values filled from the server".
 - **Untrusted input:** the answer is read by a small strict parser (`esphelm_history_backfill.h`), not into a JSON document: 360 points would take about 20 KB of ArduinoJson slots on a board without PSRAM. It reads straight into a temporary point buffer of 2 or 3 × 120 × 12 B, freed afterwards. The whole answer is refused if any of these fails:
   - the exact shape;
@@ -47,4 +49,4 @@ Status: **Accepted** (2026-12-07)
   - plugin vitest (resampling, the cache, the route);
   - the plugin e2e against a real server with a history provider stand-in (`historySim` in `scripts/sk-harness.ts`), which servers before 2.19 answer with `history: false`;
   - g++ tests of `backfill()` and the parser;
-  - the SDL e2e: golden `99-history-backfilled`, and a failing provider retried.
+  - the SDL e2e: golden `99-history-backfilled`, a graph added while the display runs, an empty answer asked again, and a failing provider retried.
