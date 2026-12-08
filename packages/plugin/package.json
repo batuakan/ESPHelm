@@ -32,11 +32,14 @@
   "files": [
     "dist",
     "public",
+    "screenshots",
+    "icon-192.png",
     "CHANGELOG.md",
     "!dist/.tsbuildinfo"
   ],
   "scripts": {
     "build": "tsc -b",
+    "test": "vitest run",
     "e2e": "tsx scripts/e2e.ts",
     "prepublishOnly": "npm run build --prefix ../.."
   },
@@ -48,11 +51,22 @@
   "devDependencies": {
     "@signalk/server-api": "2.33.0",
     "@types/express": "4.17.25",
+    "@types/node": "22.20.5",
     "@types/pngjs": "^6.0.5",
-    "express": "4.22.3"
+    "express": "4.22.3",
+    "typescript": "6.0.3",
+    "vitest": "5.0.3"
   },
   "signalk": {
     "displayName": "ESPHelm",
-    "appIcon": "./icon-192.png"
+    "appIcon": "./icon-192.png",
+    "screenshots": [
+      "./screenshots/editor-desktop.png",
+      "./screenshots/editor-wind-rose-drawer.png",
+      "./screenshots/display-sailing-720-night.png",
+      "./screenshots/editor-night-settings.png",
+      "./screenshots/display-wind-day.png",
+      "./screenshots/editor-firmware.png"
+    ]
   }
 }
