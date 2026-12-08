@@ -2,7 +2,8 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
-## Unreleased
+## 0.7.0 (2026-12-08)
+Firmware 0.7.0 · signalk-esphelm 0.5.0 · @esphelm/schema 1.4.0
 
 ### Fixed
 - **Chart page no longer restarts the display.** Sometimes paging to a chart showed a cyan screen and the display restarted: a map tile was downloaded into memory that can run out on the P4 (256 KB in one piece). Map tiles now go straight into PSRAM, and a display short of memory skips an answer and asks again later instead of restarting.
@@ -12,7 +13,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **Wireless-Tag WT32-SC01.** A firmware for this 3.5" 480×320 touch display (the original ESP32 one, not the Plus), built with every release (`esphelm-wt32sc01-<version>.factory.bin`). It has PSRAM, so chart tiles and HTTPS work; the fonts are the cheap yellow display's. Not yet tested on hardware.
 - **Waveshare ESP32-S3-Touch-LCD-4.** A firmware for this 4" 480×480 touch display, built with every release (`esphelm-ws-lcd4-<version>.factory.bin`). Same tiles and fonts as the Guition 4848S040; its buzzer isn't used, so no alarm tones. Not yet tested on hardware.
 - **Waveshare ESP32-S3-Touch-LCD-4, revision V4.** Its own firmware (`esphelm-ws-lcd4v4-<version>.factory.bin`): the V4 board has a different chip for its reset lines, touch interrupt and backlight, so the earlier revision's firmware doesn't drive it. Not yet tested on hardware.
-- **Graphs are full right after a restart.** When the SignalK server keeps history (a history provider such as `signalk-to-influxdb2`), a display fills its graphs and history popups from it after a boot or a new layout, instead of "Collecting..." for up to 6 hours. Headings and other angles still start empty. The plugin setting *Fill displays' graphs from the server's history* turns it off. Needs this firmware and plugin.
+- **Graphs are full right after a restart.** When the SignalK server keeps history (a history provider such as `signalk-to-influxdb2`), a display fills its graphs and history popups from it after a boot or a new layout, instead of "Collecting..." for up to 6 hours. A graph added in the editor is filled as soon as the layout arrives, and a display asks again later when the server has nothing yet. Headings and other angles still start empty. The plugin setting *Fill displays' graphs from the server's history* turns it off. Needs this firmware and plugin.
 - **The editor shows the page exactly as the display draws it.** The display's own drawing code runs in the browser (compiled to WebAssembly), with the display's fonts and at its size: what fits, the rounding and the colours are the display's. Colour displays of every size and black-and-white ones. Editing works as before, on top of it.
 
 ## 0.6.0 (2026-11-25)
