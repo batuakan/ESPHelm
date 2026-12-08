@@ -1598,8 +1598,19 @@ async function main(): Promise<void> {
       [/Demo 400x300 black and white/, [400, 300], true],
       [/Demo 320x240/, [320, 240], false],
     ] as const) {
+      // The editor keeps the previous display's layout on screen until this one's has loaded:
+      // count its tiles only after that (a display without a saved layout has none to load).
+      const loaded = demoPage
+        .waitForResponse((r) => /\/layouts\//.test(r.url()) && r.request().method() === 'GET', {
+          timeout: 5000,
+        })
+        .catch(() => null);
       await demoList.getByRole('button', { name }).click();
       await demoPage.getByText(/Demo display: try the editor here/).waitFor();
+      await demoPage
+        .locator('.device-size', { hasText: `${size[0]}×${size[1]}` })
+        .waitFor({ timeout: 15000 });
+      await loaded;
       if (
         (await demoPage.getByTestId('grid').count()) === 0 ||
         (await demoPage.locator('.tile').count()) === 0
