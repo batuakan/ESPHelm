@@ -1,0 +1,119 @@
+# Wireless-Tag WT32-SC01: 3.5" 480x320, ESP32-WROVER-B (ESP32 with 4 MB flash and PSRAM),
+# ST7796S SPI panel (ESPHome's generic mipi_spi model ST7796), FT6336U capacitive touch on I2C.
+# Used turned to landscape. Not the WT32-SC01 Plus (an ESP32-S3 with a parallel panel).
+# Pins as in the board's schematic and Home Assistant community configs.
+substitutions:
+  screen_width: "480"
+  screen_height: "320"
+
+esphome:
+  min_version: 2026.1.1
+
+esp32:
+  board: esp-wrover-kit
+  flash_size: 4MB
+  framework:
+    type: esp-idf
+    sdkconfig_options:
+      # mbedTLS's buffers in PSRAM, not internal RAM: TLS to the SignalK server (ADR-0043) costs
+      # about 22 KB of internal RAM with them inside, which the original ESP32 can't spare.
+      CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
+
+logger:
+
+json:
+
+# The WROVER-B's PSRAM (GPIO16/17 are taken by it).
+psram:
+  mode: quad
+  speed: 40MHz
+
+preferences:
+  flash_write_interval: 5min
+
+spi:
+  - id: lcd_spi
+    clk_pin: GPIO14
+    mosi_pin: GPIO13
+    miso_pin:
+      number: GPIO12
+      ignore_strapping_warning: true
+
+display:
+  - platform: mipi_spi
+    id: lcd_display
+    model: ST7796
+    spi_id: lcd_spi
+    cs_pin:
+      number: GPIO15
+      ignore_strapping_warning: true
+    dc_pin: GPIO21
+    reset_pin: GPIO22
+    # Landscape by the panel itself (no second LVGL buffer, which LVGL's rotation would need):
+    # the model's portrait MADCTL (MX) turned 90 degrees is MV alone.
+    dimensions:
+      width: 480
+      height: 320
+    transform:
+      swap_xy: true
+      mirror_x: false
+      mirror_y: false
+    auto_clear_enabled: false
+    update_interval: never
+
+i2c:
+  - id: i2c_bus
+    sda: GPIO18
+    scl: GPIO19
+    scan: false
+
+touchscreen:
+  - platform: ft63x6
+    id: touchscreen_
+    i2c_id: i2c_bus
+    display: lcd_display
+    # The touch panel reports portrait coordinates (x 0-319, y 0-479); turned with the picture.
+    # The range is given (after the swap), not taken from the display, which is turned itself.
+    calibration:
+      x_min: 0
+      x_max: 479
+      y_min: 0
+      y_max: 319
+    transform:
+      swap_xy: true
+      mirror_y: true
+    # A touch while the screen is off wakes it (the runtime sees the light come on).
+    on_release:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+            - light.turn_on: display_backlight
+
+output:
+  - platform: ledc
+    id: backlight_
+    pin: GPIO23
+    frequency: 1000Hz
+
+light:
+  - platform: monochromatic
+    name: "Backlight"
+    output: backlight_
+    id: display_backlight
+    restore_mode: ALWAYS_ON
+    on_turn_on:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+    on_turn_off:
+      - lvgl.pause:
+
+lvgl:
+  id: lvgl_component
+  # A partial buffer in internal RAM, where the SPI transfer can reach it by DMA (the original
+  # ESP32 can't DMA from PSRAM): 10 % of 480x320 at 16 bits, about 30 KB.
+  buffer_size: 10%

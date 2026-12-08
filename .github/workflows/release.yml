@@ -103,6 +103,9 @@ jobs:
           - board: rlcd
             yaml: esphelm_rlcd.yaml
             node: esphelm-rlcd
+          - board: wt32sc01
+            yaml: esphelm_wt32sc01.yaml
+            node: esphelm-wt32sc01
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -199,6 +202,7 @@ jobs:
           | Waveshare ESP32-S3-Touch-LCD-4, revisions before V4 | 480×480, PSRAM | \`esphelm-ws-lcd4-$VERSION.factory.bin\` | \`esphelm-ws-lcd4-$VERSION.ota.bin\` | not yet tested |
           | Waveshare ESP32-S3-Touch-LCD-4, revision V4 | 480×480, PSRAM | \`esphelm-ws-lcd4v4-$VERSION.factory.bin\` | \`esphelm-ws-lcd4v4-$VERSION.ota.bin\` | not yet tested |
           | ESP32-2432S028R (cheap yellow display) | 320×240, no PSRAM, no charts | \`esphelm-cyd-$VERSION.factory.bin\` | \`esphelm-cyd-$VERSION.ota.bin\` | not yet tested |
+          | Wireless-Tag WT32-SC01 (not the Plus) | 480×320, PSRAM | \`esphelm-wt32sc01-$VERSION.factory.bin\` | \`esphelm-wt32sc01-$VERSION.ota.bin\` | not yet tested |
           | Waveshare ESP32-S3-RLCD-4.2 | 400×300 black and white, buttons, no touch | \`esphelm-rlcd-$VERSION.factory.bin\` | \`esphelm-rlcd-$VERSION.ota.bin\` | not yet tested |
 
           **First install:** connect the display over USB and write the factory image at 0x0:

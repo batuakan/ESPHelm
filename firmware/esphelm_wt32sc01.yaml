@@ -1,0 +1,66 @@
+# Runtime firmware for the Wireless-Tag WT32-SC01 (3.5", 480x320, ESP32 with PSRAM).
+#   ~/venv/bin/esphome run firmware/esphelm_wt32sc01.yaml
+# Wi-Fi is set up through the captive portal (wifi.yaml), the SignalK server is found with mDNS.
+# The font sizes of the cheap yellow display (esphelm_cyd.yaml): 320 px high is closer to its
+# 240 than to 480, and the editor previews it with the same module (color-cyd).
+substitutions:
+  # ESPHomeSignalK git ref; release builds pin a commit with `-s signalk_ref <sha>` (ADR-0031).
+  signalk_ref: main
+  font_digits_huge_size: "96"
+  font_digits_large_size: "64"
+  font_huge_size: "48"
+  font_value_size: "32"
+  font_medium_size: "24"
+  font_label_size: "16"
+  font_small_size: "12"
+
+packages:
+  hardware: !include hardware/wt32-sc01.yaml
+  wifi: !include wifi.yaml
+  ota: !include ota.yaml
+  fonts: !include fonts.yaml
+
+esphome:
+  name: esphelm-wt32sc01
+  name_add_mac_suffix: true
+  friendly_name: "ESPHelm display"
+
+external_components:
+  # ESPHomeSignalK from GitHub (see CLAUDE.md §3).
+  - source:
+      type: git
+      url: https://github.com/batuakan/ESPHomeSignalK
+      ref: ${signalk_ref}
+      path: components
+    components: [signalk]
+  - source:
+      type: local
+      path: components
+    components: [esphelm_runtime, esphelm_tiles_color]
+
+signalk:
+
+lvgl:
+  # The runtime switches the screen off itself (layout settings.screenTimeout, ADR-0015).
+  pages:
+    - id: esphelm_page
+      widgets:
+        - obj:
+            id: esphelm_container
+            width: 100%
+            height: 100%
+
+# The tiles this display renders (ADR-0035): the colour tile set.
+esphelm_tiles_color:
+
+esphelm_runtime:
+  container: esphelm_container
+  fonts:
+    value: esphelm_font_value
+    label: esphelm_font_label
+    small: esphelm_font_small
+    extra: [esphelm_font_medium, esphelm_font_huge]
+    digits: [esphelm_font_digits_large, esphelm_font_digits_huge]
+  board: wt32-sc01
+  backlight: display_backlight
+  touch: true
