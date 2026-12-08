@@ -37,6 +37,8 @@ jobs:
             echo "::error::release ($(git rev-parse --short HEAD)) is not on main; merge to main first"
             exit 1
           }
+      # The SDL goldens (Git LFS) that the preview module test in `npm test` compares with (ADR-0048).
+      - run: git lfs pull --include 'firmware/test/golden/*'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
