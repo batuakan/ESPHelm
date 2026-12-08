@@ -169,7 +169,9 @@ bool ValueHistory::tick(uint32_t now) {
       Window &w = e.win[wi];
       const uint32_t period = point_ms(wi);
       int guard = 0;
-      while (now - w.start_ms >= period) {
+      // Signed: a window started after `now` (a layout applied later in the same loop() as
+      // `now` was read) is not due; unsigned it wrapped and closed a whole ring of gaps at once.
+      while (static_cast<int32_t>(now - w.start_ms) >= static_cast<int32_t>(period)) {
         if (guard++ == sizes::HISTORY_POINTS) {
           w.start_ms = now;  // far behind (the loop stalled): the whole ring is fresh already
           break;
@@ -211,6 +213,7 @@ size_t ValueHistory::backfill(size_t i, int window, const Point *pts) {
     w.ring[(oldest + k) % n] = pts[k];
   w.count = static_cast<uint16_t>(w.count + fill);
   w.appended += static_cast<uint32_t>(fill);  // graphs redraw
+  this->entries_[i].filled = true;
   return valued;
 }
 

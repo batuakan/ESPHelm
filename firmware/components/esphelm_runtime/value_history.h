@@ -115,11 +115,43 @@ class ValueHistory {
     return i < this->entries_.size() && !this->entries_[i].backfilled && !this->entries_[i].frozen &&
            !circular_(this->entries_[i].spec);
   }
+  /// wants_backfill(), and not waiting after an empty answer (backfill_later()).
+  bool backfill_due(size_t i, uint32_t now) const {
+    return this->wants_backfill(i) && static_cast<int32_t>(now - this->entries_[i].backfill_after_ms) >= 0;
+  }
   /// Entry `i` was filled, or the server can't fill it: don't ask again for this entry.
   void set_backfilled(size_t i) {
     if (i < this->entries_.size())
       this->entries_[i].backfilled = true;
   }
+  /// The server had nothing for entry `i` yet (a provider that writes late, a value new to it):
+  /// ask again after `delay_ms`, at most BACKFILL_TRIES times in all. False when given up.
+  bool backfill_later(size_t i, uint32_t now, uint32_t delay_ms) {
+    if (i >= this->entries_.size())
+      return false;
+    Entry &e = this->entries_[i];
+    e.backfill_tries++;
+    e.backfilled = e.backfill_tries >= BACKFILL_TRIES;
+    e.backfill_after_ms = now + delay_ms;
+    return !e.backfilled;
+  }
+  /// The server has history again (it had none, or was down): every entry not filled yet asks
+  /// again, at once. Returns how many will.
+  size_t retry_unfilled() {
+    size_t n = 0;
+    for (auto &e : this->entries_) {
+      if (e.filled)
+        continue;
+      e.backfilled = false;
+      e.backfill_tries = 0;
+      e.backfill_after_ms = 0;
+      n += e.frozen || circular_(e.spec) ? 0 : 1;
+    }
+    return n;
+  }
+  /// Whether server points went into entry `i`.
+  bool backfill_filled(size_t i) const { return i < this->entries_.size() && this->entries_[i].filled; }
+  static constexpr uint8_t BACKFILL_TRIES = 3;
   /// Fills window `window` of entry `i` from the server's `pts` (HISTORY_POINTS, oldest first,
   /// the last one the point still open now): only the slots older than the points recorded here,
   /// which always win. Returns how many points with a value were placed.
@@ -162,6 +194,9 @@ class ValueHistory {
     bool has_last{false};
     bool frozen{false};
     bool backfilled{false};  // filled from the server, or not to be (ADR-0049)
+    bool filled{false};      // server points went in
+    uint8_t backfill_tries{0};
+    uint32_t backfill_after_ms{0};  // asked again from then (after an empty answer)
     float last{0};
     uint32_t last_ms{0};
   };

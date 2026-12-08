@@ -528,6 +528,30 @@ async function main(): Promise<void> {
       check('an angle is not served', r.status === 404 && r.body.error === 'NO_HISTORY');
       r = await json('GET', historyPath('sog'), ro);
       check('another device cannot read it', r.status === 403, `${r.status}`);
+      // A tile added in the editor right after (the previous layout's answers still cached).
+      const withStw = {
+        ...graph,
+        pages: (
+          (graph as Record<string, unknown>).pages as { tiles: Record<string, unknown>[] }[]
+        ).map((p) => ({
+          ...p,
+          tiles: p.tiles.map((t) =>
+            t.id === 'hdg'
+              ? { ...t, id: 'stw', path: 'navigation.speedThroughWater', unit: 'kn' }
+              : t,
+          ),
+        })),
+      };
+      await json('PUT', '/plugins/esphelm/api/layouts/history-e2e', admin, withStw);
+      r = await json('GET', historyPath('stw'), rw);
+      const stwFilled =
+        (r.body.windows as (unknown[] | undefined)[] | undefined)?.[0]?.filter((p) => p !== null)
+          .length ?? 0;
+      check(
+        'a tile added to the layout gets its history at once',
+        r.status === 200 && stwFilled >= 110,
+        `${r.status} ${stwFilled} points filled`,
+      );
       // A failing provider: the next layout version asks it again.
       sk.historySim.mode('fail');
       await json('PUT', '/plugins/esphelm/api/layouts/history-e2e', admin, {
