@@ -33,6 +33,7 @@
     "dist",
     "public",
     "screenshots",
+    "icon-192.png",
     "CHANGELOG.md",
     "!dist/.tsbuildinfo"
   ],
