@@ -1,0 +1,21 @@
+# SignalK's reusable plugin CI on the plugin (packages/plugin): installs it the way the App Store
+# does (--ignore-scripts), checks its entry point, schema, start/stop and npm package, and runs its
+# tests on Linux x64 and arm64 with Node 22, 24 and 26. The SignalK plugin registry looks for this
+# run on the commit npm published from and shows its results on the App Store's Indicators tab;
+# without one it takes 10 points off the plugin's score.
+name: plugin-ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  plugin-ci:
+    uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@master
+    with:
+      working-directory: packages/plugin
