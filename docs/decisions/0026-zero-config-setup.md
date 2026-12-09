@@ -39,6 +39,7 @@ Your choices:
   - **Joining Wi-Fi.**
   - **Looking for a SignalK server.**
   - **Menu:** the status page has the menu button, so the Network tab is reachable before any layout exists.
+  - **Day theme:** the status pages are always drawn in the day theme, and so is the panel until a layout picks its theme: they are read and scanned (the QR code) up close, often in daylight.
 - **The token belongs to one server** (ESPHomeSignalK):
   - **Binding:** the first server found, or the one chosen, is saved next to the token: host name, address, port and vessel id (pref 10001, bounded and checked on load).
   - **After a restart:** only that server is accepted, recognised as before by vessel id, or by host name and port. Its saved address is the fallback after 10 seconds, which also covers networks that block multicast.

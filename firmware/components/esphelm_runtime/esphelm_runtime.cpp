@@ -2104,8 +2104,9 @@ void EsphelmRuntime::show_status_(const std::string &headline, const std::string
     return;
   this->status_key_ = key;
   ESP_LOGI(TAG, "Status: %s", headline.c_str());
+  // Always the day theme: these pages (the Wi-Fi QR code above all) are read and scanned up close.
   this->renderer_.show_status(headline, detail, "ESPHelm " + std::string(FIRMWARE_VERSION) + "\n" + this->device_id_,
-                              this->theme_, this->touch_, qr);
+                              esphelm::Theme::DAY, this->touch_, qr);
 }
 
 void EsphelmRuntime::update_status_() {
@@ -2252,7 +2253,8 @@ bool EsphelmRuntime::tick_firmware_(uint32_t now) {
 
 void EsphelmRuntime::show_update_screen_(const std::string &title, const std::string &detail, float progress) {
 #ifdef USE_ESPHELM_OTA
-  const Colors c = colors_for(this->theme_);
+  // Always the day theme, whatever the layout's: a short screen to be read, not a page to live with.
+  const Colors c = colors_for(esphelm::Theme::DAY);
   if (this->update_screen_ == nullptr) {
     // Over everything (page, banner, panel), on LVGL's top layer; plain objects only.
     lv_obj_t *s = lv_obj_create(lv_layer_top());

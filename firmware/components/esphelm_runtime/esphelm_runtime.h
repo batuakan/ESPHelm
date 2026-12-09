@@ -305,7 +305,8 @@ class EsphelmRuntime : public Component {
   std::string test_setup_;
   bool test_sound_{false};  // test hook ESPHELM_TEST_SOUND=1: the settings and footer of a display with a speaker
   std::vector<std::unique_ptr<Widget>> widgets_;
-  esphelm::Theme theme_{esphelm::Theme::NIGHT};
+  // Day until a layout picks its theme: the setup and status pages are read up close, often in daylight.
+  esphelm::Theme theme_{esphelm::Theme::DAY};
   std::string etag_;
   std::string body_;
   uint32_t shown_at_{0};
