@@ -100,7 +100,7 @@ The device configs have no secrets (ADR-0026): `firmware/wifi.yaml` compiles in 
 | An active SignalK notification (`alert` … `emergency`) | the alarm banner at the top, which pushes the page down (ADR-0014): the worst unacknowledged alarm, "+N", ACK; a thin strip once acknowledged; "(offline)" without a server. An `alarms` tile on the page lists all of them from the same table, each with its age and ACK (ADR-0038) |
 | Layout `settings` (ADR-0015) | the start page at boot and when the start page changes; the night theme while `environment.sun` is dusk or night, the day-side theme (day or dark, ADR-0034) otherwise (`autoTheme: sun`, the page is rebuilt); day/night brightness (dark uses the day one); after `screenTimeout` s without a touch (at least 10) the backlight goes off under a black cover that swallows the waking touch. An `alarm`/`emergency` switches it back on |
 | A layout crashed the display (boot guard, ADR-0013) | the last known good layout (else the status page); the crashing layout is refused until a changed one is sent |
-| A firmware update (ADR-0036) | the panel and popup close; full screen *Updating firmware* / *to X.Y.Z* with a progress bar; *Restarting*, then the new firmware. On a failure *Update failed* and why, for 10 s, then the page again on the old firmware |
+| A firmware update (ADR-0036) | the panel and popup close; full screen *Updating firmware* / *to X.Y.Z* with a progress bar, always in the day theme; *Restarting*, then the new firmware. On a failure *Update failed* and why, for 10 s, then the page again on the old firmware |
 
 **Protocol** (`docs/plugin-api.md`):
 1. After the token is approved and on every stream (re)connect, send `POST …/devices/hello`.

@@ -2,6 +2,11 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### Changed
+- **Setup and update screens in day colours.** The *Set up Wi-Fi* screen with its QR code, the other status pages (such as *Approve this display in SignalK*) and the firmware update screen were shown in the red night colours, which are hard to read and to scan. They are now always dark text on a light background, whatever the layout's theme.
+
 ## 0.7.0 (2026-12-08)
 Firmware 0.7.0 · signalk-esphelm 0.5.0 · @esphelm/schema 1.4.0
 
