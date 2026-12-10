@@ -27,6 +27,7 @@ Extend ESPHomeSignalK (not a second WebSocket client in `esphelm_runtime`):
   - Parsing, matching and callbacks happen in `loop()`.
   - Matching uses a `path → listeners` map plus a short wildcard list.
   - Process all `updates[]`, not just `[0]`.
+  - HTTP requests to the server (the access request and its polling, the token check, login, metadata) run in an HTTP worker task, one at a time; the main loop starts them and handles their replies in `loop()`. On the main loop, looking up a server name that isn't on the network blocked longer than the task watchdog allows, and a display without a token restarted over and over while its server was away (fixed December 2026, `tools/e2e_silent.sh` in ESPHomeSignalK).
 - Also in this change: stop logging tokens and passwords, and bound the HTTP response buffers.
 
 ## Consequences
