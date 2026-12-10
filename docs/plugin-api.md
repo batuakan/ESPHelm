@@ -191,7 +191,7 @@ The package is also a `signalk-webapp`: signalk-server serves `public/` (the edi
 ## Publishing to npm
 Two packages go to npm: `@esphelm/schema` (the contract, which the plugin depends on) and `signalk-esphelm` (plugin and editor). The `@esphelm` scope belongs to the `esphelm` npm organisation; scoped packages are private by default, so the schema's `publishConfig` sets `access: public`.
 
-1. Bump the versions on a branch and merge it to main. A changed schema gets a new version first, and the plugin's `@esphelm/schema` dependency names it exactly. npm never takes the same version twice. In the same branch, turn `## Unreleased` in `CHANGELOG.md` into the release's section, headed by the versions (`Firmware 0.6.0 · signalk-esphelm 0.4.0 · @esphelm/schema 1.3.0`; ADR-0045).
+1. Bump the versions on a branch and merge it to main. `signalk-esphelm` and `@esphelm/editor` take the firmware's version (ADR-0050; `firmware/test/versions.test.ts` checks it); a changed schema gets a new version of its own first, and the plugin's `@esphelm/schema` dependency names it exactly. npm never takes the same version twice. In the same branch, turn `## Unreleased` in `CHANGELOG.md` into the release's section, headed by the versions (`Firmware and signalk-esphelm 0.7.1 · @esphelm/schema 1.4.0`; ADR-0045).
 2. Move the `release` branch to that commit: `git push origin main:release`. The workflow `.github/workflows/npm.yml` then:
    - refuses a commit that isn't on main;
    - refuses a package version that no released section of `CHANGELOG.md` names, and copies the file into both packages;
