@@ -41,8 +41,17 @@ namespace esphome
 
             SDL_RenderReadPixels(renderer, NULL, format, surface->pixels, surface->pitch);
 
-            SDL_SaveBMP(surface, filename.c_str());
+            // Written next to it and renamed into place, so the file appears only once complete:
+            // the e2e reads it as soon as it exists.
+            const std::string partial = filename + ".part";
+            const bool saved = SDL_SaveBMP(surface, partial.c_str()) == 0;
             SDL_FreeSurface(surface);
+            if (!saved || std::rename(partial.c_str(), filename.c_str()) != 0)
+            {
+                std::remove(partial.c_str());
+                ESP_LOGW("sdl", "Screenshot not saved: %s", filename.c_str());
+                return;
+            }
 
             ESP_LOGI("sdl", "Screenshot saved: %s", filename.c_str());
         }
