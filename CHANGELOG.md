@@ -4,6 +4,9 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 
 ## Unreleased
 
+### Fixed
+- **No more restarts while the SignalK server is away.** A display without an approved token (new, or after its token was removed or expired) restarted every half minute when the server it belongs to was switched off or off the network: asking that server for access blocked the display until the watchdog restarted it. The display now asks in the background, shows *Connecting to SignalK* and keeps asking until the server is back. The screen also no longer freezes for a moment while it waits on a slow server.
+
 ### Changed
 - **Setup and update screens in day colours.** The *Set up Wi-Fi* screen with its QR code, the other status pages (such as *Approve this display in SignalK*) and the firmware update screen were shown in the red night colours, which are hard to read and to scan. They are now always dark text on a light background, whatever the layout's theme.
 
