@@ -1,6 +1,6 @@
 // CHANGELOG.md at the repository root: one section per release ("## 0.6.0 (2026-12-01)"), whose
-// first line names the versions released together ("Firmware 0.6.0 · signalk-esphelm 0.4.0 ·
-// @esphelm/schema 1.3.0"). The firmware release (release.yml) puts the section at the top of the
+// first line names the versions released together ("Firmware and signalk-esphelm 0.7.1 ·
+// @esphelm/schema 1.4.0"; one version for the firmware and the plugin since 0.7.1, ADR-0050). The firmware release (release.yml) puts the section at the top of the
 // GitHub release notes, which the SignalK App Store shows as the plugin's changelog; npm.yml
 // refuses to publish a package version the changelog doesn't name.
 //

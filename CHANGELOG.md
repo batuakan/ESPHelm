@@ -2,12 +2,17 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
-## Unreleased
+## 0.7.1 (2026-12-10)
+Firmware and signalk-esphelm 0.7.1 · @esphelm/schema 1.4.0
+
+**One version number from now on:** the firmware and the SignalK plugin (with its editor) are both 0.7.1, so a display on 0.7.1 goes with the editor 0.7.1 in the App Store. The plugin skips from 0.5.0 to 0.7.1 to catch up. The layout format (`@esphelm/schema`) keeps its own number and hasn't changed.
 
 ### Fixed
+- **Editor icons.** The editor's icon (browser tab, and on a phone's home screen) was missing in earlier plugin versions: the files in the package were placeholders.
 - **No more restarts while the SignalK server is away.** A display without an approved token (new, or after its token was removed or expired) restarted every half minute when the server it belongs to was switched off or off the network: asking that server for access blocked the display until the watchdog restarted it. The display now asks in the background, shows *Connecting to SignalK* and keeps asking until the server is back. The screen also no longer freezes for a moment while it waits on a slow server.
 
 ### Changed
+- **In the SignalK App Store:** the plugin now has its icon and screenshots there, and passes the App Store's own tests.
 - **Setup and update screens in day colours.** The *Set up Wi-Fi* screen with its QR code, the other status pages (such as *Approve this display in SignalK*) and the firmware update screen were shown in the red night colours, which are hard to read and to scan. They are now always dark text on a light background, whatever the layout's theme.
 
 ## 0.7.0 (2026-12-08)

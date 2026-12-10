@@ -1,6 +1,6 @@
 {
   "name": "@esphelm/editor",
-  "version": "0.4.0",
+  "version": "0.7.1",
   "private": true,
   "description": "ESPHelm layout editor (SignalK webapp, built into signalk-esphelm/public)",
   "license": "MIT",

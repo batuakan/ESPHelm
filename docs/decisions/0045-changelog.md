@@ -10,7 +10,7 @@ Status: **Accepted** (2026-11-22)
 - **Three version numbers:** firmware (0.5.0), `signalk-esphelm` (0.3.0) and `@esphelm/schema` (1.2.0). They are released at the same time (#42).
 
 ## Decision
-- **One file:** a root `CHANGELOG.md`, one section per release (`## 0.6.0 (date)`), headed by the versions released together (`Firmware 0.6.0 · signalk-esphelm 0.4.0 · @esphelm/schema 1.3.0`). Changes go under *New*, *Changed* and *Fixed*, written for boat owners, not as commit messages. Work in progress collects under `## Unreleased`.
+- **One file:** a root `CHANGELOG.md`, one section per release (`## 0.6.0 (date)`), headed by the versions released together (`Firmware 0.6.0 · signalk-esphelm 0.4.0 · @esphelm/schema 1.3.0`; since 0.7.1 the firmware and the plugin share one version, ADR-0050: `Firmware and signalk-esphelm 0.7.1 · @esphelm/schema 1.4.0`). Changes go under *New*, *Changed* and *Fixed*, written for boat owners, not as commit messages. Work in progress collects under `## Unreleased`.
 - **GitHub release notes:** `release.yml` starts each release's notes with *What changed* (its section) before the firmware table.
   - A tag without a section fails before building.
   - A prerelease may use *Unreleased*.

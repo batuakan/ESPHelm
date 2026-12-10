@@ -1,6 +1,6 @@
 {
   "name": "signalk-esphelm",
-  "version": "0.5.0",
+  "version": "0.7.1",
   "description": "ESPHelm: configure ESP32 SignalK displays at runtime. Stores layouts and serves them to devices.",
   "license": "MIT",
   "repository": {
