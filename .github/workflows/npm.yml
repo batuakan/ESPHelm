@@ -37,8 +37,9 @@ jobs:
             echo "::error::release ($(git rev-parse --short HEAD)) is not on main; merge to main first"
             exit 1
           }
-      # The SDL goldens (Git LFS) that the preview module test in `npm test` compares with (ADR-0048).
-      - run: git lfs pull --include 'firmware/test/golden/*'
+      # From Git LFS: the SDL goldens that the preview module test in `npm test` compares with (ADR-0048),
+      # and the images the packages ship (the editor's icons, the App Store's icon and screenshots).
+      - run: git lfs pull --include 'firmware/test/golden/*,packages/**'
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -56,6 +57,13 @@ jobs:
       - run: npm run build
       - name: Plugin end to end
         run: npm run e2e -w signalk-esphelm
+      - name: No Git LFS pointers in the packages
+        run: |
+          # A file left as a pointer would be published as such (0.5.0 shipped its editor icons that way).
+          if grep -rlI --exclude-dir=node_modules '^version https://git-lfs.github.com/spec/v1' packages/schema packages/plugin; then
+            echo "::error::the files above are Git LFS pointers, not their content: pull them (git lfs pull)"
+            exit 1
+          fi
       - name: Publish the versions npm doesn't have
         run: |
           # Each package lists CHANGELOG.md in "files"; the copies are gitignored.
