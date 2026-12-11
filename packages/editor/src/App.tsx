@@ -578,7 +578,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
       serverZones={serverZones}
       selectedId={tile?.id}
       selectedSlot={selection?.slot}
-      roseTier={(t) => roseTier(tilePx(t))}
+      roseTier={(t) => roseTier(tilePx(t), fontLines)}
       autopilotTier={(t) => autopilotTier(tileBox(t))}
       graphAxis={(t) => tileBox(t).height >= GRAPH_FIT.axisHeight}
       tileWidth={(t) => tileBox(t).width}
@@ -976,9 +976,10 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
           paths={paths}
           values={shownValues}
           supported={supported.has(tile.type)}
+          fontLines={fontLines}
           sizeHint={
             tile.type === 'wind_rose'
-              ? sizeHint(tilePx(tile), !!device)
+              ? sizeHint(tilePx(tile), !!device, fontLines)
               : tile.type === 'autopilot'
                 ? autopilotHint(tileBox(tile), !!device)
                 : tile.type === 'graph'
@@ -1009,9 +1010,9 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
   );
 }
 
-function sizeHint(px: number, known: boolean): string {
+function sizeHint(px: number, known: boolean, fontLines: readonly number[]): string {
   const where = known ? 'on this display' : 'on a 480×480 display';
-  return `About ${px} px ${where}: ${ROSE_TIER_TEXT[roseTier(px)]}.`;
+  return `About ${px} px ${where}: ${ROSE_TIER_TEXT[roseTier(px, fontLines)]}.`;
 }
 
 function chartSizeHint(px: number, known: boolean): string {

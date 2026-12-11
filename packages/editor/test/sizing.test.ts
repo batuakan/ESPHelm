@@ -1,7 +1,7 @@
-import { AUTOPILOT_FIT, TEMPLATES, WIND_ROSE_FIT, type Layout } from '@esphelm/schema';
+import { AUTOPILOT_FIT, ENGINE_FIT, TEMPLATES, WIND_ROSE_FIT, type Layout } from '@esphelm/schema';
 import { describe, expect, it } from 'vitest';
 import { pageTiles } from '../src/layoutOps';
-import { autopilotTier, roseTier, tilePixels, valueTextSize } from '../src/sizing';
+import { autopilotTier, engineFit, roseTier, tilePixels, valueTextSize } from '../src/sizing';
 
 const onePage = (cols: number, rows: number, pages = 1): Layout => ({
   version: 1,
@@ -47,6 +47,20 @@ describe('roseTier', () => {
     expect(roseTier(WIND_ROSE_FIT.full - 1)).toBe('compact');
     expect(roseTier(WIND_ROSE_FIT.compact)).toBe('compact');
     expect(roseTier(WIND_ROSE_FIT.compact - 1)).toBe('pointers');
+  });
+
+  it("scales the tiers with the display's smallest font (ADR-0051)", () => {
+    const p4 = [33, 49, 75, 113, 169];
+    const cyd = [14, 19, 28, 38, 56];
+    expect(roseTier(WIND_ROSE_FIT.full - 1, p4)).toBe('compact');
+    expect(roseTier(140, cyd)).toBe('full');
+    expect(roseTier(139, cyd)).toBe('compact');
+    expect(roseTier(80, cyd)).toBe('pointers');
+    // A full-height tile on 480x320 (about 248 px) is a full rose with the WT32-SC01's fonts.
+    const page = onePage(2, 1);
+    const px = tilePixels({ width: 480, height: 320 }, page, 0, { w: 1, h: 1 });
+    expect(roseTier(Math.min(px.width, px.height), cyd)).toBe('full');
+    expect(roseTier(Math.min(px.width, px.height))).toBe('compact');
   });
 
   it('draws the large-display templates in full on 720x720', () => {
@@ -125,5 +139,14 @@ describe('valueTextSize', () => {
       (parseFloat(/([\d.]+)cqw/.exec(t.value)![1]!) / 100) * preview.width,
     );
     expect(font).toBeCloseTo(px(t.value, box.height) * 0.95, 1);
+  });
+});
+
+describe('engineFit (ADR-0051)', () => {
+  it('keeps ENGINE_FIT on 480 and 720 fonts and scales it down for small ones', () => {
+    expect(engineFit()).toEqual({ slots: ENGINE_FIT.slots, labels: ENGINE_FIT.labels });
+    expect(engineFit([26, 38, 56, 75, 113])).toEqual({ slots: 260, labels: 160 });
+    expect(engineFit([33, 49, 75, 113, 169])).toEqual({ slots: 260, labels: 160 });
+    expect(engineFit([14, 19, 28, 38, 56])).toEqual({ slots: 140, labels: 86 });
   });
 });

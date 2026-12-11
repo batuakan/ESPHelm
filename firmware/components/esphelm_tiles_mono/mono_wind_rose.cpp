@@ -133,8 +133,10 @@ class WindRoseWidget : public Widget {
     // Size tiers (esphelm_sizes.h, shared with the editor's size hint): the heading in the middle
     // is the full tier's. The corner values come from the compact tier on, each where it clears
     // the ring; the finer ticks, the eight points and the marker letters from DETAIL_FROM px.
-    full_ = d >= esphelm::sizes::WIND_ROSE_FULL;
-    const bool compact = !full_ && d >= esphelm::sizes::WIND_ROSE_COMPACT;
+    // The tiers scale with the display's fonts (ADR-0051).
+    const int32_t line = fonts_.smallest_line();
+    full_ = d >= esphelm::sizes::fit_px(esphelm::sizes::WIND_ROSE_FULL, line);
+    const bool compact = !full_ && d >= esphelm::sizes::fit_px(esphelm::sizes::WIND_ROSE_COMPACT, line);
     detail_ = d >= DETAIL_FROM;
     corners_.layout(lv_obj_get_content_width(area_), lv_obj_get_content_height(area_), d / 2.0 + 2,
                     full_ || compact);

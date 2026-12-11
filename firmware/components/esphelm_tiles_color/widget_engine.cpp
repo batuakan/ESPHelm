@@ -72,8 +72,10 @@ class EngineWidget : public Widget {
     const int32_t d = std::max<int32_t>(16, std::min(w, h));
     r_ = d / 2.0;
     // Runs again when the page is laid out anew (alarm banner), so every choice is made afresh.
-    slots_ = d >= esphelm::sizes::ENGINE_SLOTS;
-    labels_ = d >= esphelm::sizes::ENGINE_LABELS;
+    // The tiers scale with the display's fonts (ADR-0051).
+    const int32_t line = fonts_.smallest_line();
+    slots_ = d >= esphelm::sizes::fit_px(esphelm::sizes::ENGINE_SLOTS, line);
+    labels_ = d >= esphelm::sizes::fit_px(esphelm::sizes::ENGINE_LABELS, line);
     esphelm::engine::scale(gauges_[0].min, gauges_[0].max, r_, scale_);
     label_font_ = font_up_to(r_ * es::RPM_LABEL_LINE);
     slot_font_ = font_up_to(r_ * es::SLOT_LABEL_LINE);

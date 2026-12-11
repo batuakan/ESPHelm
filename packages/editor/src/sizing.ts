@@ -4,6 +4,8 @@
 // wind rose and autopilot size hints; the display decides from the cell it actually gets.
 import {
   AUTOPILOT_FIT,
+  ENGINE_FIT,
+  fitPx,
   fitValueText,
   fontSize,
   UNITS,
@@ -44,11 +46,26 @@ export function tilePixels(
 
 export type RoseTier = 'full' | 'compact' | 'pointers';
 
-/** What the display draws for a wind rose of shorter side `px` (WIND_ROSE_FIT). */
-export function roseTier(px: number): RoseTier {
-  if (px >= WIND_ROSE_FIT.full) return 'full';
-  if (px >= WIND_ROSE_FIT.compact) return 'compact';
+/** The smallest line height of a display's font ladder (hello.fontLineHeights), if any. */
+function smallestLine(fontLines: readonly number[] | undefined): number | undefined {
+  return fontLines && fontLines.length > 0 ? Math.min(...fontLines) : undefined;
+}
+
+/**
+ * What the display draws for a wind rose of shorter side `px` (WIND_ROSE_FIT), on a display with
+ * the font ladder `fontLines`: the tiers scale with its smallest font (fitPx, ADR-0051).
+ */
+export function roseTier(px: number, fontLines?: readonly number[]): RoseTier {
+  const line = smallestLine(fontLines);
+  if (px >= fitPx(WIND_ROSE_FIT.full, line)) return 'full';
+  if (px >= fitPx(WIND_ROSE_FIT.compact, line)) return 'compact';
   return 'pointers';
+}
+
+/** An engine tile's size tiers (ENGINE_FIT) on a display with the font ladder `fontLines` (ADR-0051). */
+export function engineFit(fontLines?: readonly number[]): { slots: number; labels: number } {
+  const line = smallestLine(fontLines);
+  return { slots: fitPx(ENGINE_FIT.slots, line), labels: fitPx(ENGINE_FIT.labels, line) };
 }
 
 export const ROSE_TIER_TEXT: Record<RoseTier, string> = {

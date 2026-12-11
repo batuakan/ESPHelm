@@ -40,6 +40,15 @@ struct Fonts {
   const lv_font_t *ladder[MAX_LADDER]{};
   bool digits[MAX_LADDER]{};
   uint8_t count{0};
+  /// The line height of the smallest full font (the first of hello.fontLineHeights), or 0 with
+  /// none: the size tiers that scale with the fonts use it (sizes::fit_px, ADR-0051).
+  int32_t smallest_line() const {
+    for (uint8_t i = 0; i < this->count; i++) {
+      if (!this->digits[i])
+        return lv_font_get_line_height(this->ladder[i]);
+    }
+    return 0;
+  }
   void add(const lv_font_t *font, bool digits_only = false) {
     if (font == nullptr)
       return;

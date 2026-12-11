@@ -45,7 +45,6 @@ import {
   type EngineCornerName,
   type EngineTile,
   type GaugeTile,
-  ENGINE_FIT,
   ENGINE_ICON_NAMES,
   type GraphTile,
   type GraphWindow,
@@ -78,6 +77,7 @@ import {
   type BatteryValueName,
   type SlotName,
 } from '../layoutOps';
+import { engineFit } from '../sizing';
 import { HistoryPreview, type PreviewSeries } from './HistoryPreview';
 import { withServerZones } from './Previews';
 
@@ -1583,11 +1583,13 @@ function EngineFields(
     tile: EngineTile;
     openSlot: EngineSlotName | EngineCornerName | undefined;
     serverZones: unknown;
+    fontLines?: readonly number[];
     onChange(patch: Patch): void;
     onSlot(slot: EngineSlotName | EngineCornerName, patch: Patch | null): void;
   },
 ) {
   const { tile } = props;
+  const fit = engineFit(props.fontLines);
   return (
     <>
       <details className="slot-section" open={props.openSlot === undefined} data-testid="engine-rpm">
@@ -1680,7 +1682,7 @@ function EngineFields(
         );
       })}
       <small className="hint">
-        The small gauges show from {ENGINE_FIT.slots} px, the labels from {ENGINE_FIT.labels} px on
+        The small gauges show from {fit.slots} px, the labels from {fit.labels} px on
         the display. A corner value shows with the small gauges, where it fits outside the large
         arc (a tile wider or taller than square has room). Zones from the SignalK server apply to
         the revolutions only.
@@ -1842,6 +1844,8 @@ export function TileDrawer(
     supported: boolean;
     /** Wind rose only: how the display will draw it at this size. */
     sizeHint?: string;
+    /** The display's font ladder (hello.fontLineHeights): the engine's size tiers follow it. */
+    fontLines?: readonly number[];
     openSlot?: SlotName | EngineSlotName;
     /** The layout's display theme (the history mock follows it). */
     theme?: Layout['theme'];
@@ -1949,6 +1953,7 @@ export function TileDrawer(
               : undefined
           }
           serverZones={props.paths.find((p) => p.path === tile.path)?.zones}
+          fontLines={props.fontLines}
           onChange={onChange}
           onSlot={props.onEngineSlot}
           onClose={props.onClose}

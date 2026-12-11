@@ -480,6 +480,30 @@ export const WIND_ROSE_FIT = {
   compact: 150,
 } as const;
 
+/**
+ * Size tiers that scale with the display's fonts (ADR-0051). WIND_ROSE_FIT and ENGINE_FIT's
+ * `slots` and `labels` are set for displays whose smallest font has this line height (the
+ * 480x480 builds); a display with smaller fonts (the CYD's, the WT32-SC01's, the black-and-white
+ * ones) reaches each tier at a proportionally smaller size, so a 320 px high screen can show a
+ * wind rose's corner values. Larger fonts never raise a tier. Generated into esphelm_sizes.h.
+ */
+export const FONT_FIT = { referenceLine: 26 } as const;
+
+/**
+ * A size tier `px` for a display whose smallest font has line height `smallestLine` (the first of
+ * hello.fontLineHeights): min(px, round(px * smallestLine / FONT_FIT.referenceLine)). Without a
+ * ladder, `px` itself. Mirrored by fit_px() in esphelm_sizes.h.
+ */
+export function fitPx(px: number, smallestLine: number | undefined): number {
+  if (smallestLine === undefined || !(smallestLine > 0)) return px;
+  return Math.min(
+    px,
+    Math.floor(
+      (px * smallestLine + Math.floor(FONT_FIT.referenceLine / 2)) / FONT_FIT.referenceLine,
+    ),
+  );
+}
+
 /** Autopilot modes the tile can engage (steering.autopilot.state values); `standby` is always there. */
 export const AutopilotMode = Type.Union([
   Type.Literal('auto'),

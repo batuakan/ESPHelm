@@ -4,6 +4,9 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 
 ## Unreleased
 
+### Changed
+- **More on small screens.** On displays with small fonts (the 320×240 CYD, the 480×320 WT32-SC01, the 400×300 black-and-white display) a wind rose shows its compass card, heading and corner values, and an engine tile its small gauges and corner values, at a smaller size than before. A wind rose or engine tile filling the height of a 480×320 screen now shows its corners. Larger displays are unchanged.
+
 ### New
 - **A 480×320 demo display** in the editor, the size of the WT32-SC01: design a page for a small landscape screen before you have one.
 

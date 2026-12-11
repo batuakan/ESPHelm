@@ -20,7 +20,7 @@ A minimum span in cells ("at least 2×2") can't express "big enough". Cell size 
   - **compact** (≥ 150 px): no tick labels or heading; as many slots as fit
   - **pointers** (< 150 px)
 
-  The numbers live in `packages/schema` and are generated into the firmware's `esphelm_sizes.h`. The editor shows the same tier as a hint, computed from the display's resolution and the runtime's grid geometry.
+  The numbers live in `packages/schema` and are generated into the firmware's `esphelm_sizes.h`. *Changed 2026-12-11:* on displays with smaller fonts each tier comes proportionally sooner (ADR-0051). The editor shows the same tier as a hint, computed from the display's resolution and the runtime's grid geometry.
 - Only rose tiles carry rose settings on the device (`std::shared_ptr<const RoseConfig>` on `Tile`), so value tiles don't grow on C3/C6.
 - Chart/anchor stays full-page (5d): its tile cache is too heavy to repeat on a page.
 

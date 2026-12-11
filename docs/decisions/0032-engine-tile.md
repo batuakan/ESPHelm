@@ -35,6 +35,7 @@ Status: **Accepted** (2026-11-09)
 - the slots from 260 px;
 - labels from 160 px;
 - below that, the RPM arc alone.
+- *Changed 2026-12-11:* on displays with smaller fonts both come proportionally sooner (ADR-0051).
 
 **Drawing in the firmware:**
 - **One object** drawn in a draw callback, like the wind rose and heading tape.
