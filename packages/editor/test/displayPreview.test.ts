@@ -12,7 +12,7 @@ describe('pickModule', () => {
         digitFontLineHeights: d.hello.digitFontLineHeights,
       }),
     );
-    expect(picked).toEqual(['color-480', 'color-720', 'mono-400', 'color-cyd']);
+    expect(picked).toEqual(['color-480', 'color-720', 'color-cyd', 'mono-400', 'color-cyd']);
   });
 
   it('has none for fonts no module has, or the right fonts on the other kind of panel', () => {

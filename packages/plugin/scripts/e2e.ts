@@ -459,8 +459,8 @@ async function main(): Promise<void> {
       r.body as unknown as { id: string; name?: string; state: string; demo?: boolean }[]
     ).filter((d) => d.demo);
     check(
-      'the editor lists four adopted demo displays',
-      demos.length === 4 && demos.every((d) => d.state === 'adopted'),
+      'the editor lists five adopted demo displays',
+      demos.length === 5 && demos.every((d) => d.state === 'adopted'),
       JSON.stringify(demos.map((d) => d.name)),
     );
     const demoId = demos[0]?.id ?? '';

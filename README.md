@@ -90,7 +90,7 @@ A display mounted sideways or upside down is set up in the editor (*Display sett
  <img width="800px" src="/docs/images/editor-portrait.png">
 </p>
 
-No display yet? The editor lists demo displays of four sizes, black and white among them. Design pages on one with your boat's live values, and copy or link the layout to a real display when it arrives.
+No display yet? The editor lists demo displays of five sizes, black and white among them. Design pages on one with your boat's live values, and copy or link the layout to a real display when it arrives.
 
 <p align="center">
  <img width="800px" src="/docs/images/editor-demo.png">
@@ -129,7 +129,7 @@ It works on a phone too, and has day, dark and night (red) themes of its own, se
 - **No configuration in the firmware:** nothing about your boat is compiled in. A new display opens its own setup network, with a QR code on its screen; join it from your phone and pick the boat's Wi-Fi. It then finds the SignalK server by itself (mDNS) and stays with that server (see [Setting up a display](#-setting-up-a-display)).
 - **HTTPS and WSS:** a SignalK server with SSL is found and preferred. The display remembers the server's certificate the first time and refuses another one later, so its token can't go to a machine posing as the server; the *Network* tab shows the certificate's fingerprint. (Not on the CYD, which has no PSRAM to spare.)
 - **Offline first:** the last layout is cached on the display and shown at boot without a network; stale values are marked instead of frozen.
-- **Try it without a display:** the editor lists demo displays (480×480, 720×720, 400×300 black and white, and a small one without PSRAM), so you can design pages with your boat's live values before you have a display, and give the layout to a real display later. Turn them off in the plugin's settings.
+- **Try it without a display:** the editor lists demo displays (480×480, 720×720, 480×320, 400×300 black and white, and a small one without PSRAM), so you can design pages with your boat's live values before you have a display, and give the layout to a real display later. Turn them off in the plugin's settings.
 - **Display access:** the editor warns when a display's SignalK access is about to run out, and *Remove display* also revokes its SignalK access, so a lost display can't read or change anything on the boat.
 - **Firmware updates from the editor:** upload an update image, or fetch the latest release from GitHub with one button, and press *Update* on a display. It downloads the image from your SignalK server over the LAN, shows its progress, and restarts; a firmware that doesn't start gives way to the old one. Only the first install is over USB.
 - **Safe with bad layouts:** every layout is validated on the device, and one that crashes the display is skipped at the next boot in favour of the last one that worked.

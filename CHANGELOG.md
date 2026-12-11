@@ -2,6 +2,11 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### New
+- **A 480×320 demo display** in the editor, the size of the WT32-SC01: design a page for a small landscape screen before you have one.
+
 ## 0.7.1 (2026-12-10)
 Firmware and signalk-esphelm 0.7.1 · @esphelm/schema 1.4.0
 
