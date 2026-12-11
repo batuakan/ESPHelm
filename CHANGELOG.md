@@ -2,6 +2,14 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### Changed
+- **More on small screens.** On displays with small fonts (the 320×240 CYD, the 480×320 WT32-SC01, the 400×300 black-and-white display) a wind rose shows its compass card, heading and corner values, and an engine tile its small gauges and corner values, at a smaller size than before. A wind rose or engine tile filling the height of a 480×320 screen now shows its corners. Larger displays are unchanged.
+
+### New
+- **A 480×320 demo display** in the editor, the size of the WT32-SC01: design a page for a small landscape screen before you have one.
+
 ## 0.7.1 (2026-12-10)
 Firmware and signalk-esphelm 0.7.1 · @esphelm/schema 1.4.0
 

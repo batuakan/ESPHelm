@@ -15,9 +15,10 @@ Status: **Accepted** (2026-11-19)
 - **A standalone demo page was not wanted.** That would be the editor with a fake API and simulated data, hosted somewhere. The people this is for already run SignalK, and their own server has the paths and live values.
 
 ## Decision
-**The plugin adds four demo displays to its device registry:**
+**The plugin adds five demo displays to its device registry:**
 - 480x480 colour;
 - 720x720 colour, with a speaker;
+- 480x320 colour (the WT32-SC01's size and fonts; added 2026-12-11);
 - 400x300 black and white (buttons, no backlight);
 - 320x240 without PSRAM, so no charts.
 

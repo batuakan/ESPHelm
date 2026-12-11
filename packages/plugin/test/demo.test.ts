@@ -9,7 +9,7 @@ import { ADMIN, device, fixture, startHarness, type Harness } from './harness.js
 const COMPONENTS = join(dirname(fileURLToPath(import.meta.url)), '../../../firmware/components');
 const minimal = fixture<Layout>('valid/minimal.json');
 const p4 = fixture<Hello>('hello/valid/p4.json');
-const [d480, , dMono, dCyd] = DEMO_DISPLAYS.map((d) => d.hello);
+const [d480, , dWide, dMono, dCyd] = DEMO_DISPLAYS.map((d) => d.hello);
 
 /** The tile names a tile set's tile_types() lists first, in the C++ source. */
 function tileTypes(file: string): string[] {
@@ -43,6 +43,8 @@ describe('demo displays (ADR-0041)', () => {
     expect(tileTypes('esphelm_tiles_color/tiles_color.cpp')).toEqual([...COLOR_TILES]);
     expect(tileTypes('esphelm_tiles_mono/tiles_mono.cpp')).toEqual([...MONO_TILES]);
     expect(dCyd!.widgets).not.toContain('chart');
+    expect(dWide!.widgets).toContain('chart');
+    expect(dWide!.display).toMatchObject({ width: 480, height: 320 });
     expect(dMono!.display.kind).toBe('mono');
     expect(isDemoId(p4.deviceId)).toBe(false);
   });

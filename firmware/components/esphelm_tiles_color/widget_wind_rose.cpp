@@ -194,9 +194,10 @@ class WindRoseWidget : public Widget {
     const int32_t d = std::min(lv_obj_get_content_width(area_), lv_obj_get_content_height(area_));
     layout_corners_(d);
     place_mark_();
-    // Size tiers (esphelm_sizes.h, shared with the editor's size hint).
-    full_ = d >= esphelm::sizes::WIND_ROSE_FULL;
-    const bool compact = !full_ && d >= esphelm::sizes::WIND_ROSE_COMPACT;
+    // Size tiers (esphelm_sizes.h, shared with the editor's size hint), scaled to the fonts (ADR-0051).
+    const int32_t line = fonts_.smallest_line();
+    full_ = d >= esphelm::sizes::fit_px(esphelm::sizes::WIND_ROSE_FULL, line);
+    const bool compact = !full_ && d >= esphelm::sizes::fit_px(esphelm::sizes::WIND_ROSE_COMPACT, line);
     const int32_t ring_w = std::max<int32_t>(6, d / (full_ ? 15 : 13));  // legacy: size / 15
 
     lv_obj_set_size(ring_, d, d);
@@ -370,7 +371,7 @@ class WindRoseWidget : public Widget {
   /// when its box clears the ring.
   void layout_corners_(int32_t d) {
     corners_.layout(lv_obj_get_content_width(area_), lv_obj_get_content_height(area_), d / 2.0 + 2,
-                    d >= esphelm::sizes::WIND_ROSE_FULL);
+                    d >= esphelm::sizes::fit_px(esphelm::sizes::WIND_ROSE_FULL, fonts_.smallest_line()));
   }
 
   /// A triangle on the ring pointing at the centre, at `deg` clockwise from the bow, with a letter.

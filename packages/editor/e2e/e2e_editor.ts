@@ -1552,7 +1552,7 @@ async function main(): Promise<void> {
     await demoPage.goto(editorUrl);
     const demoList = demoPage.getByRole('region', { name: 'Displays' });
     // A real display is registered, so the demo group starts collapsed.
-    const demoToggle = demoList.getByRole('button', { name: /^Demo \(4\)/ });
+    const demoToggle = demoList.getByRole('button', { name: /^Demo \(5\)/ });
     check(
       'demo displays start collapsed next to a real display',
       (await demoToggle.getAttribute('aria-expanded')) === 'false' &&
@@ -1595,6 +1595,7 @@ async function main(): Promise<void> {
     // Each demo display gets the module of its fonts (ADR-0048): one value tile on each.
     for (const [name, size, mono] of [
       [/Demo 720x720/, [720, 720], false],
+      [/Demo 480x320/, [480, 320], false],
       [/Demo 400x300 black and white/, [400, 300], true],
       [/Demo 320x240/, [320, 240], false],
     ] as const) {

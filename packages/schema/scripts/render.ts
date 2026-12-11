@@ -207,6 +207,7 @@ function renderSizesHeader(
   engine: { slots: number; labels: number; minorTickPx: number },
   alarms: { rowHeight: number; ackWidth: number },
   battery: { linePercent: number; lineWidths: number; minBody: number },
+  font: { referenceLine: number },
 ): string {
   return [
     `// ${GENERATED_NOTE}`,
@@ -215,6 +216,15 @@ function renderSizesHeader(
     '',
     'namespace esphelm {',
     'namespace sizes {',
+    '',
+    "// Size tiers that scale with the display's fonts (ADR-0051): the wind rose's and the engine's.",
+    '// They are set for a smallest font of this line height (the 480x480 builds) and never grow:',
+    '// fit_px(px, line) = min(px, round(px * line / FONT_FIT_REFERENCE_LINE)).',
+    `inline constexpr int FONT_FIT_REFERENCE_LINE = ${font.referenceLine};`,
+    'inline constexpr int fit_px(int px, int smallest_line) {',
+    '  const int scaled = (px * smallest_line + FONT_FIT_REFERENCE_LINE / 2) / FONT_FIT_REFERENCE_LINE;',
+    '  return smallest_line <= 0 || scaled > px ? px : scaled;',
+    '}',
     '',
     '// Wind rose: shorter side of the cell in pixels. full: tick labels, heading, slots;',
     '// compact: slots as far as they fit; below compact: pointers only.',
@@ -477,6 +487,7 @@ export async function renderAll(): Promise<Record<string, string>> {
     ENGINE_ICON_NAMES,
     ALARMS_FIT,
     BATTERY_FIT,
+    FONT_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
   const engineShapes = renderEngineShapesHeader(
@@ -505,6 +516,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       ENGINE_FIT,
       ALARMS_FIT,
       BATTERY_FIT,
+      FONT_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
       WIND_ROSE_FIT,
@@ -519,6 +531,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       ENGINE_FIT,
       ALARMS_FIT,
       BATTERY_FIT,
+      FONT_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
     '../../firmware/components/esphelm_runtime/esphelm_engine_shapes.h': engineShapes,

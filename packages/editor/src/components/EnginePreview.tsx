@@ -1,8 +1,7 @@
 // Engine tile preview (ADR-0032): the same geometry and icons the firmware draws, from
 // @esphelm/schema's engine.ts, in display pixels (the tile's size on the display), so line widths,
-// the size tiers (ENGINE_FIT) and which corner values fit match.
+// the size tiers (ENGINE_FIT, scaled to the display's fonts by engineFit, ADR-0051) and which corner values fit match.
 import {
-  ENGINE_FIT,
   ENGINE_GEOMETRY,
   ENGINE_ICONS,
   UNITS,
@@ -21,6 +20,7 @@ import {
 import type { ReactElement } from 'react';
 import { formatValue } from '../format';
 import { ENGINE_CORNERS, ENGINE_SLOTS, type SlotName } from '../layoutOps';
+import { engineFit } from '../sizing';
 
 const G = ENGINE_GEOMETRY;
 
@@ -124,11 +124,12 @@ export function EnginePreview(props: {
   const d = Math.min(W, H);
   const R = d / 2;
   const c = R;
-  const slotsOn = d >= ENGINE_FIT.slots;
   const ladder = props.fontLines ?? DEFAULT_FONT_LINE_HEIGHTS;
+  const fit = engineFit(ladder);
+  const slotsOn = d >= fit.slots;
   const labelLine = engineFont(ladder, R * G.rpm.labelLine);
   const slotLine = engineFont(ladder, R * G.slotLabelLine);
-  const labelsOn = d >= ENGINE_FIT.labels && labelLine !== undefined;
+  const labelsOn = d >= fit.labels && labelLine !== undefined;
   const scale = engineScale(tile.min, tile.max, R);
   // Roboto's line height is about 1.17 times its size.
   const font = (labelLine ?? 0) / 1.17;

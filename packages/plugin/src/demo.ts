@@ -95,6 +95,15 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
       darkTheme: true,
     },
   }),
+  // Wireless-Tag WT32-SC01 class: landscape, ESP32 with PSRAM, the CYD's fonts, no LVGL rotation.
+  demo('000000480320', 'Demo 480x320', {
+    display: { width: 480, height: 320, rotation: 0 },
+    widgets: [...COLOR_TILES, 'chart'],
+    fontLineHeights: [14, 19, 28, 38, 56],
+    digitFontLineHeights: [75, 113],
+    capacity: { psram: true, maxLayoutBytes: 262144 },
+    capabilities: { touch: true, put: true, backlight: true, darkTheme: true },
+  }),
   // Waveshare ESP32-S3-RLCD-4.2: reflective black and white, buttons instead of touch.
   demo('000000000300', 'Demo 400x300 black and white', {
     display: { width: 400, height: 300, rotation: 0, kind: 'mono' },

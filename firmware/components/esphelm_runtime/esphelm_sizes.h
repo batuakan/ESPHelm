@@ -5,6 +5,15 @@
 namespace esphelm {
 namespace sizes {
 
+// Size tiers that scale with the display's fonts (ADR-0051): the wind rose's and the engine's.
+// They are set for a smallest font of this line height (the 480x480 builds) and never grow:
+// fit_px(px, line) = min(px, round(px * line / FONT_FIT_REFERENCE_LINE)).
+inline constexpr int FONT_FIT_REFERENCE_LINE = 26;
+inline constexpr int fit_px(int px, int smallest_line) {
+  const int scaled = (px * smallest_line + FONT_FIT_REFERENCE_LINE / 2) / FONT_FIT_REFERENCE_LINE;
+  return smallest_line <= 0 || scaled > px ? px : scaled;
+}
+
 // Wind rose: shorter side of the cell in pixels. full: tick labels, heading, slots;
 // compact: slots as far as they fit; below compact: pointers only.
 inline constexpr int WIND_ROSE_FULL = 260;

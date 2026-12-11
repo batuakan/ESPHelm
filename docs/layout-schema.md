@@ -152,7 +152,7 @@ A `fixedBeat`/`fixedGybe` outside its range gives `OUT_OF_RANGE`, a fraction `IN
 | compact | ≥ 150 px | ring, sectors, pointers, as many slots as fit |
 | pointers | < 150 px | ring, sectors and pointers only |
 
-The editor shows the expected tier for the selected display.
+The pixel numbers are for displays whose smallest font has a line height of 26 px or more (the 480x480 and 720x720 builds). A display with smaller fonts reaches each tier proportionally sooner, `fitPx(px, smallestLine)`: 140 and 81 px with the CYD's and the WT32-SC01's fonts (ADR-0051). The editor shows the expected tier for the selected display, from its reported fonts.
 
 ### Chart tiles
 A map (ADR-0012; a tile since ADR-0030, a page before): tiles of a SignalK chart centred on the vessel, north up, with the vessel, the anchor position, alarm radius and alarm when `anchor` is on, and the active route with the next waypoint when `route` is on (ADR-0037). Only displays with PSRAM render it; they list `chart` in `hello.widgets`, so the plugin refuses chart layouts for others. Several chart tiles can share a page or a layout: the display keeps one store of map tiles for all of them, so charts of the same chart and zoom cost no extra memory.
@@ -263,7 +263,7 @@ An `EngineSlot` is a DataItem plus `min`, `max` (required, `MISSING_FIELD`), `zo
 - **Icons:** the oil, fuel, temperature and battery icons are SVG path data in `engine.ts` (Material Design Icons, Apache-2.0), flattened to polygons by `svgPath.ts` and filled with the nonzero rule by the firmware and the editor alike.
 - **Geometry** (`engine.ts`; the arcs, radii and icon polygons are generated into the firmware's `esphelm_engine_shapes.h`, `engineScale()` and `engineAngle()` mirrored by `esphelm_engine.h`, shared cases in `fixtures/engine.cases.json`): the RPM arc sweeps 240° from lower left over the top to lower right, open at the bottom. `left` and `right` are 90° arcs inside it, both rising upward; `bottom` is an 80° arc in the opening, rising left to right.
 - **RPM ticks:** the smallest step of 1, 2 or 5 times a power of ten with at most 8 intervals, labelled; medium ticks halfway, minor ticks every tenth where they're at least `ENGINE_FIT.minorTickPx` apart. A scale reaching 1000 or more is labelled in hundreds, with "x100" under the title. Zones colour a band outside the ticks; ticks in an alarm or emergency zone are red. Slots have 5 ticks.
-- **Size tiers** (`ENGINE_FIT`, by the shorter side in display pixels): the slots from `slots` (260), the labels and title from `labels` (160), below that the RPM arc alone.
+- **Size tiers** (`ENGINE_FIT`, by the shorter side in display pixels): the slots from `slots` (260), the labels and title from `labels` (160), below that the RPM arc alone. On a display with smaller fonts both come proportionally sooner, `fitPx` (140 and 86 px with the CYD's fonts; ADR-0051).
 - **Corner values** show with the slots, each a value over its caption (label and unit) in the label font, else the small one, as on a wind rose, and only where its box clears the RPM arc: outside the circle of radius R, or for a bottom corner, below the arc's ends (`ENGINE_GEOMETRY.corners.openBelow`, 0.52 R under the centre) and outside the bottom gauge (`bottomRadius`, 0.9 R). A wider or taller tile than square has the most room.
 - A value that goes stale mutes its needle and icon. Defaults for a new tile are exported as `ENGINE_DEFAULTS`, slot names as `TILE_SLOTS.engine`, icon names as `ENGINE_ICON_NAMES`.
 

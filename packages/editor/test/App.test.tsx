@@ -953,6 +953,25 @@ describe('editor', { timeout: 20000 }, () => {
     expect(screen.getByTestId('slot-engine-1-bottomRight').className).toMatch(/\bselected\b/);
   });
 
+  it("hints the empty corners on a 480x320 display with small fonts, not with large ones (ADR-0051)", async () => {
+    const small = (fontLineHeights: number[]): Device => ({
+      ...device('adopted'),
+      hello: { ...p4, display: { ...p4.display, width: 480, height: 320 }, fontLineHeights },
+    });
+    // The WT32-SC01's fonts: an engine filling the page (about 248 px) shows its slots and corners.
+    render(<App api={fakeServer([small([14, 19, 28, 38, 56])]).api} live={fakeLive().factory} />);
+    await screen.findByText('Add at least one tile.');
+    fireEvent.click(screen.getByRole('button', { name: /^Engine/ }));
+    expect(screen.getByTestId('slot-engine-1-topLeft').textContent).toBe('+');
+    cleanup();
+    // The 480x480 builds' fonts on the same screen: under 260 px, no slots and no corners.
+    render(<App api={fakeServer([small([26, 38, 56, 75, 113])]).api} live={fakeLive().factory} />);
+    await screen.findByText('Add at least one tile.');
+    fireEvent.click(screen.getByRole('button', { name: /^Engine/ }));
+    await screen.findByRole('complementary', { name: 'Tile settings' });
+    expect(screen.queryByTestId('slot-engine-1-topLeft')).toBeNull();
+  });
+
   it('puts a value in an engine tile corner, shown where it fits outside the arc', async () => {
     const server = fakeServer([device('adopted')]);
     const live = fakeLive();
