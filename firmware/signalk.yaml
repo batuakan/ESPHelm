@@ -1,0 +1,10 @@
+---
+# The SignalK connection (ESPHomeSignalK), shared by the device configs. No server is compiled in
+# (ADR-0026): the display finds one with mDNS, and the Network tab's Change server lists them.
+# Boards without PSRAM add `tls: false` under their own `signalk:` (ADR-0043).
+signalk:
+  # Optional: a fixed server in place of the mDNS search. The Network tab then says
+  # "Set in the firmware". Update such a build by uploading it in the editor's Firmware dialog:
+  # Check GitHub would install the release image, which has no address.
+  # host: 192.168.1.10
+  # port: 3000

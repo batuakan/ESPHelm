@@ -9,6 +9,11 @@
 # - "Factory reset" at the bottom of the settings panel's Network tab is ESPHome's factory reset
 #   (everything saved goes) and restarts into the setup network.
 wifi:
+  # Optional: a network compiled in, so the setup network isn't needed. Put the two values in
+  # secrets.yaml (gitignored; `wifi_ssid: "MyBoat"`, `wifi_password: "..."`). The setup network
+  # still opens as described above when this network can't be joined after a power-up.
+  # ssid: !secret wifi_ssid
+  # password: !secret wifi_password
   ap:
     ap_timeout: 2min
 

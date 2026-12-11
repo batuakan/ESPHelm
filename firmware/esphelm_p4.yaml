@@ -18,6 +18,7 @@ substitutions:
 packages:
   hardware: !include hardware/waveshare-esp32-p4-86.yaml
   wifi: !include wifi.yaml
+  signalk: !include signalk.yaml
   ota: !include ota.yaml
   fonts: !include fonts.yaml
 
@@ -38,8 +39,6 @@ external_components:
       type: local
       path: components
     components: [esphelm_runtime, esphelm_tiles_color]
-
-signalk:
 
 lvgl:
   # The runtime switches the screen off itself (layout settings.screenTimeout, ADR-0015), so the

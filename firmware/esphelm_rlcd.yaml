@@ -20,6 +20,7 @@ substitutions:
 packages:
   hardware: !include hardware/waveshare-esp32-s3-rlcd-42.yaml
   wifi: !include wifi.yaml
+  signalk: !include signalk.yaml
   ota: !include ota.yaml
   fonts: !include fonts.yaml
 
@@ -40,8 +41,6 @@ external_components:
       type: local
       path: components
     components: [esphelm_runtime, esphelm_tiles_mono]
-
-signalk:
 
 lvgl:
   # Lets the runtime turn the picture to the layout's rotation, set in the editor for how the
