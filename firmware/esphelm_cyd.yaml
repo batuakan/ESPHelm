@@ -16,6 +16,7 @@ substitutions:
 packages:
   hardware: !include hardware/esp32-2432s028r.yaml
   wifi: !include wifi.yaml
+  signalk: !include signalk.yaml
   ota: !include ota.yaml
   fonts: !include fonts.yaml
 
@@ -38,11 +39,6 @@ external_components:
     components: [esphelm_runtime, esphelm_tiles_color]
 
 signalk:
-  # Optional: a fixed server in place of the mDNS search (ADR-0026). The Network tab then says
-  # "Set in the firmware". Update such a build by uploading it in the editor's Firmware dialog:
-  # Check GitHub would install the release image, which has no address.
-  # host: 192.168.1.10
-  # port: 3000
   # No PSRAM: TLS would take about 22 KB of internal RAM (ADR-0043), so plain HTTP only.
   tls: false
 

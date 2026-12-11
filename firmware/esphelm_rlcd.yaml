@@ -20,6 +20,7 @@ substitutions:
 packages:
   hardware: !include hardware/waveshare-esp32-s3-rlcd-42.yaml
   wifi: !include wifi.yaml
+  signalk: !include signalk.yaml
   ota: !include ota.yaml
   fonts: !include fonts.yaml
 
@@ -40,13 +41,6 @@ external_components:
       type: local
       path: components
     components: [esphelm_runtime, esphelm_tiles_mono]
-
-signalk:
-  # Optional: a fixed server in place of the mDNS search (ADR-0026). The Network tab then says
-  # "Set in the firmware". Update such a build by uploading it in the editor's Firmware dialog:
-  # Check GitHub would install the release image, which has no address.
-  # host: 192.168.1.10
-  # port: 3000
 
 lvgl:
   # Lets the runtime turn the picture to the layout's rotation, set in the editor for how the
