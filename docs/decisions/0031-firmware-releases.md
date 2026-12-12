@@ -29,6 +29,6 @@ Status: **Accepted** (2026-11-09)
 - **Rebuilding exactly:** the tag plus the ESPHomeSignalK commit from the notes, with ESPHome at the version in the workflow.
 - **Normal builds unchanged:** `esphome run firmware/<board>.yaml` still builds against ESPHomeSignalK `main`.
 - **Not done:**
-  - device builds on every PR (P4, Guition, CYD and C3 compiles are still only run on tags or by hand);
+  - device builds on every PR. *Since 2026-12-12* every board compiles after each merge to main that touches `firmware/` (`firmware-boards.yml`), but not on PRs;
   - a web flasher (ESP Web Tools on GitHub Pages);
   - the plugin as an npm package.
