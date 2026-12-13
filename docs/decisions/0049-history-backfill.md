@@ -1,6 +1,6 @@
 # ADR-0049: History from the server
 
-Status: **Accepted** (2026-12-07)
+Status: **Accepted** (2026-12-07). *Changed 2026-12-12* by ADR-0052: angles are filled too, the display's gaps are filled and asked again after an outage, and the editor's previews draw the same history.
 
 ## Context
 - **The problem:** a display records history only from boot (ADR-0018, ADR-0019, ADR-0021). After a restart every graph and history popup shows "Collecting...", and a 6 h window takes 6 h to fill.

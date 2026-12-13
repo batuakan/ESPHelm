@@ -50,7 +50,18 @@ I have always wanted to have a multi function display (MFD) on the electric pane
 
 This project started as a collection of ESPHome recipes that together function as an MFD (they live on in the [`ESPHelmv1` tag](https://github.com/batuakan/ESPHelm/tree/ESPHelmv1/legacy), see [the original apps](#the-original-static-apps) below). It has since grown into a display whose screens you can change at any time from a browser, on the boat, from your phone.
 
-For this project I have chosen the [ESP32-P4 Smart 86 display from Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm) for its "classic" square look and its high resolution, high-performance, dual-core RISC-V architecture. ESP32-S3 boards with PSRAM and the smaller ESP32-C3 and C6 boards are targets too (the C3 build compiles; chart pages need PSRAM). Ready-made configs also exist for two cheap boards: the [Guition ESP32-S3-4848S040](https://community.home-assistant.io/t/guition-4-480x480-esp32-s3-4848s040-smart-display-with-lvgl/729271) (4", 480×480) the ESP32-2432S028R "cheap yellow display" (2.8", 320×240) and the Wireless-Tag WT32-SC01 (3.5", 480×320). For a screen that reads in full sunlight without a backlight there is the [Waveshare ESP32-S3-RLCD-4.2](https://docs.waveshare.com/ESP32-S3-RLCD-4.2) (4.2" 400×300 reflective LCD, black and white, two buttons instead of touch).
+For this project I have chosen the [ESP32-P4 Smart 86 display from Waveshare](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm) for its "classic" square look and its high resolution, high-performance, dual-core RISC-V architecture. Ready-made configs exist for these boards:
+
+| Board | Screen | Notes |
+|---|---|---|
+| [Waveshare ESP32-P4-86](https://www.waveshare.com/esp32-p4-wifi6-touch-lcd-4b.htm) | 4", 720×720 | The reference board, tested on hardware; has a speaker |
+| [Guition ESP32-S3-4848S040](https://community.home-assistant.io/t/guition-4-480x480-esp32-s3-4848s040-smart-display-with-lvgl/729271) | 4", 480×480 | |
+| Waveshare ESP32-S3-Touch-LCD-4 | 4", 480×480 | Both revisions |
+| Wireless-Tag WT32-SC01 | 3.5", 480×320 | |
+| ESP32-2432S028R ("cheap yellow display") | 2.8", 320×240 | No PSRAM: no charts, no HTTPS |
+| [Waveshare ESP32-S3-RLCD-4.2](https://docs.waveshare.com/ESP32-S3-RLCD-4.2) | 4.2", 400×300 | Reflective black and white LCD, reads in full sunlight without a backlight; two buttons instead of touch |
+
+ESP32-S3 boards with PSRAM and the smaller ESP32-C3 and C6 boards are targets too (the C3 build compiles; charts need PSRAM).
 
 ## 🧭 How it works
 
@@ -111,30 +122,74 @@ It works on a phone too, and has day, dark and night (red) themes of its own, se
 
 ## 🌊 Features
 
-- **Tiles:** value (coloured by a fixed colour or by thresholds; the text grows and shrinks with the tile), gauge (with coloured zones), bar (gauges and bars can be centre zero, for a rudder, heel, rate of turn or battery current: filled from zero, red to port and green to starboard, or plus and minus), switch (sends a SignalK PUT), position (GPS in four formats), wind rose with up to seven values of your choice (and its angles), laylines for both tacks upwind and downwind (from a polar plugin's beat and gybe angles, or angles you set), the bearing to the next waypoint and the polar's target angle, an autopilot with safe controls (tap to arm, confirm to engage, one-tap STANDBY), a graph of a value's last 10 min, 1 h or 6 h (with an optional fixed range and zone bands), and a heading tape: a compass strip that scrolls with the heading, with markers for COG, the bearing to the next waypoint and the autopilot target, a clock: the time and/or date in your time zone (summer time included) or UTC, set from GPS time through SignalK or from NTP, and kept running offline, and an engine tile like a classic tachometer: a large RPM arc with three small gauges of your choice inside it (oil pressure, fuel and coolant to start), each with its own range, zones and an icon, and up to four values of your choice in its corners (engine hours, alternator voltage, ...), and a battery tile: a battery filled to its state of charge, coloured as it runs low, with its voltage, current and power, how long it lasts ("14 h 20 left") or how it charges ("Charging: Bulk"), and solar; the editor finds your batteries on the server and fills in their paths.
-- **Zones from SignalK:** zones in a path's SignalK metadata replace a value, gauge, bar or graph tile's own zones (and an engine tile's RPM zones, and a battery tile's charge zones), and the display follows them when they change on the server.
-- **History graphs:** tap a value that records to see its last 10 min, 1 h or 6 h. You choose which values record, per value, in the editor, so values nobody looks at take no memory: nothing records unless you switch it on. A wind rose can record any of its values, with buttons in the graph to switch between them, and angles such as the heading are averaged on the circle, so a graph across north has no jump. The editor counts what a layout records against the board's limit (48 values with PSRAM, 6 without). The display records from when it starts, and keeps the 6 h graph only with PSRAM. When the SignalK server keeps history (a history provider plugin such as `signalk-to-influxdb2`), the display fills its graphs from it after a restart, so they're full at once (headings and other angles excepted).
+### Tiles
+
+Drag these onto a page in the editor. Every tile takes its values from SignalK paths you pick, in the units you choose.
+
+| Tile | What it shows | Highlights | B&W |
+|---|---|---|:-:|
+| **Value** | One number with its label and unit | A fixed colour or colours by thresholds; the text grows and shrinks with the tile; tap for its history graph | ✓ |
+| **Gauge** | A value on an arc | Coloured zones; can be centre zero (rudder, heel, rate of turn) | ✓ |
+| **Bar** | A value as a filled bar | Coloured zones; can be centre zero (e.g. battery current: red to port, green to starboard, or plus and minus) | ✓ |
+| **Switch** | A button for a SignalK switch | Sends a SignalK PUT; shows the switch's state | |
+| **Position** | GPS position as text | Four formats | ✓ |
+| **Wind rose** | Apparent and true wind around a compass card | Up to seven values of your choice; laylines for both tacks upwind and downwind (from a polar plugin or angles you set), the bearing to the next waypoint and the polar's target angle | ✓ |
+| **Heading tape** | A compass strip that scrolls with the heading | Markers for COG, the next waypoint and the autopilot target | ✓ |
+| **Autopilot** | Autopilot status and controls | Safe controls: tap to arm, confirm to engage, one-tap STANDBY; course changes only while engaged | |
+| **Graph** | A line graph of a value | The last 10 min, 1 h or 6 h; optional fixed range and zone bands | ✓ |
+| **Engine** | A classic tachometer | A large RPM arc with three small gauges inside (oil pressure, fuel, coolant to start), each with its own range, zones and icon; up to four corner values (engine hours, alternator voltage, ...) | ✓ |
+| **Battery** | A battery filled to its state of charge | Voltage, current, power, time left ("14 h 20 left") or charging mode ("Charging: Bulk"), and solar; the editor finds your batteries and fills in their paths | ✓ |
+| **Clock** | Time and/or date | Your time zone with summer time, or UTC; set from GPS time through SignalK or NTP, keeps running offline | ✓ |
+| **Chart** | A SignalK chart around the boat | Anchor watch and the active route; the next waypoint as a ring, or an edge arrow with its distance when it's off the chart; several charts share their map tiles. PSRAM boards only | |
+| **Alarms** | Every active SignalK alarm | Worst first, how long each has been on, an ACK per row; optionally one branch (e.g. electrical) | |
+
+**B&W:** the tile is also available on black-and-white (reflective) displays, drawn as outlined frames.
+
+**Zones from SignalK:** zones in a path's SignalK metadata replace a value, gauge, bar or graph tile's own zones (and an engine's RPM zones, a battery's charge zones). The display follows them when they change on the server.
+
+### History graphs
+
+- **Tap a value** that records to see its last 10 min, 1 h or 6 h. A wind rose can record any of its values, with buttons in the graph to switch between them.
+- **You choose what records,** per value, in the editor, so values nobody looks at take no memory. The editor counts what a layout records against the board's limit (48 values with PSRAM, 6 without; the 6 h graph needs PSRAM).
+- **Angles** such as the heading are averaged on the circle, so a graph across north has no jump.
+- **Filled from the server:** when SignalK keeps history (a history provider plugin such as `signalk-to-influxdb2`), graphs are full straight after a restart, and a hole left while the display was offline is filled once it's back. The editor's graph previews show the same history.
+
+### Pages and layouts
+
 - **Pages:** as many as you like, with page buttons in the footer.
-- **Charts:** a chart tile with anchor watch and the active route (SignalK charts, PSRAM boards), beside a wind rose or depth, or filling its page. The next waypoint shows as a ring, or as an arrow at the edge with the distance when it's off the chart. Several charts share their map tiles, so a second chart of the same chart and zoom costs no extra memory.
-- **Templates** porting the original apps (wind, speeds, energy, engine, switchboard, autopilot, chart) and denser layouts for 720×720 displays.
-- **Sharing layouts:** export a layout as a file and import it on any display, here or on another boat, with a list to replace the SignalK paths and charts that server doesn't have. Displays on one boat can copy another display's layout, or link to it so both show one layout.
-- **Alarms:** every SignalK notification shows in a banner at the top of the display, worst first. **ACK** silences it through the plugin; an escalation sounds again. An **alarms panel** tile lists every active alarm at once, worst first, with how long each has been on and its own ACK (optionally only one branch, e.g. the electrical alarms). On a display with a speaker (the P4-86), alarms that ask for sound play a tone until acknowledged: once for an alert or a warning, every 5 s for an alarm, without a pause for an emergency.
-- **Touch sounds:** a short click when you press a button or tile, with the volume and an on/off switch in the editor's display settings and on the display.
-- **Mute:** one switch, on the display or in the editor, turns all sound off: alarm tones, emergencies included, and touch clicks. The alarm banner still shows every alarm, the footer shows a crossed-out speaker, and switching the sound back on plays any alarm still waiting at once.
-- **Three display themes:** *Day* (light, for sunlight), *Dark* (a dark page with full colours, like the editor's dark theme) and *Night* (red on black, for night vision). Automatic day/night switches between Night and your Day or Dark.
-- **Black-and-white displays:** reflective LCDs, readable in full sun without a backlight, get tiles of their own: value, bar, gauge, graph, heading tape, position, clock and battery as outlined frames, plus the wind rose and the engine. A warning shows as a heavy frame and an alarm as an inverted tile, every pixel pure black or white. The editor previews such a display in black and white, with *Plain* and *Inverted* themes. Its firmware carries only these tiles, and colour firmware only the colour ones. A display without touch uses its buttons: the next page, Plain or Inverted, and acknowledge an alarm.
-- **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size, for colour displays of every size and for black-and-white ones.
-- **Display settings** in the editor: day and night brightness, start page, automatic day/night from the sun, and a screen timeout whose waking touch never presses a button. Instead of going dark, the screen can show a faint clock.
-- **Settings on the display itself:** the menu button in the footer opens a panel with three tabs. *Settings* has a brightness slider, Day / Dark / Night / Auto, the sound on/off, volume and touch sounds (on a display with a speaker) and *Screen off*, saved on the display. *Network* shows the Wi-Fi network and the SignalK server, and can forget either or pick another server. *Info* shows what the display knows: the SignalK server, how many deltas it has received, its layout and its clock (see [On the display](#-on-the-display)).
-- **No configuration in the firmware:** nothing about your boat is compiled in. A new display opens its own setup network, with a QR code on its screen; join it from your phone and pick the boat's Wi-Fi. It then finds the SignalK server by itself (mDNS) and stays with that server (see [Setting up a display](#-setting-up-a-display)).
-- **HTTPS and WSS:** a SignalK server with SSL is found and preferred. The display remembers the server's certificate the first time and refuses another one later, so its token can't go to a machine posing as the server; the *Network* tab shows the certificate's fingerprint. (Not on the CYD, which has no PSRAM to spare.)
-- **Offline first:** the last layout is cached on the display and shown at boot without a network; stale values are marked instead of frozen.
-- **Try it without a display:** the editor lists demo displays (480×480, 720×720, 480×320, 400×300 black and white, and a small one without PSRAM), so you can design pages with your boat's live values before you have a display, and give the layout to a real display later. Turn them off in the plugin's settings.
-- **Display access:** the editor warns when a display's SignalK access is about to run out, and *Remove display* also revokes its SignalK access, so a lost display can't read or change anything on the boat.
-- **Firmware updates from the editor:** upload an update image, or fetch the latest release from GitHub with one button, and press *Update* on a display. It downloads the image from your SignalK server over the LAN, shows its progress, and restarts; a firmware that doesn't start gives way to the old one. Only the first install is over USB.
-- **Safe with bad layouts:** every layout is validated on the device, and one that crashes the display is skipped at the next boot in favour of the last one that worked.
+- **Templates** porting the original apps (wind, speeds, energy, engine, switchboard, autopilot, chart), and denser layouts for 720×720 displays.
+- **Sharing:** export a layout as a file and import it on any display, here or on another boat, with a list to replace the SignalK paths and charts that server doesn't have. Displays on one boat can copy another's layout, or link to it so both show one layout.
+- **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size.
 - **Resolution agnostic:** layouts are grids, so the same layout works on 480×480 and 720×720.
-- Everything stays on the boat's LAN: no cloud, no telemetry.
+- **Try it without a display:** demo displays (480×480, 720×720, 480×320, 400×300 black and white, and a small one without PSRAM) let you design with your boat's live values before you have one. Turn them off in the plugin's settings.
+
+### Alarms and sound
+
+- **Alarm banner:** every SignalK notification shows at the top of the display, worst first. **ACK** silences it through the plugin; an escalation sounds again.
+- **Alarm tones** on a display with a speaker (the P4-86): once for an alert or warning, every 5 s for an alarm, without a pause for an emergency, until acknowledged.
+- **Touch sounds:** a short click when you press a button or tile, with volume and on/off in the editor and on the display.
+- **Mute:** one switch turns all sound off, emergencies included. The banner still shows every alarm, the footer shows a crossed-out speaker, and unmuting plays any alarm still waiting.
+
+### Themes and displays
+
+- **Three themes:** *Day* (light, for sunlight), *Dark* (full colours on a dark page) and *Night* (red on black, for night vision). Automatic day/night switches between Night and your Day or Dark.
+- **Black-and-white displays:** reflective LCDs, readable in full sun without a backlight. A warning shows as a heavy frame and an alarm as an inverted tile; the editor previews them in black and white with *Plain* and *Inverted* themes. A display without touch uses its buttons: next page, Plain or Inverted, and acknowledge.
+- **Mounted any way:** a display turned sideways or upside down is set up in the editor, and you design for the turned screen.
+- **Display settings** in the editor: day and night brightness, start page, automatic day/night from the sun, and a screen timeout whose waking touch never presses a button. Instead of going dark, the screen can show a faint clock.
+- **Settings on the display:** the menu button in the footer opens *Settings*, *Network* and *Info* tabs (see [On the display](#-on-the-display)).
+
+### Setup, security and updates
+
+- **No configuration in the firmware:** a new display opens its own setup network with a QR code; join it from your phone and pick the boat's Wi-Fi. It then finds the SignalK server by itself (mDNS) and stays with it (see [Setting up a display](#-setting-up-a-display)).
+- **HTTPS and WSS:** a server with SSL is preferred. The display remembers its certificate the first time and refuses another one later, so its token can't go to a machine posing as the server. (Not on the CYD, which has no PSRAM to spare.)
+- **Display access:** the editor warns when a display's SignalK access is about to run out, and *Remove display* revokes it, so a lost display can't read or change anything on the boat.
+- **Firmware updates from the editor:** upload an image or fetch the latest release from GitHub, then press *Update*. The display downloads it from your SignalK server over the LAN and restarts; a firmware that doesn't start gives way to the old one. Only the first install is over USB.
+
+### Reliability
+
+- **Offline first:** the last layout is cached on the display and shown at boot without a network; stale values are marked, not frozen.
+- **Safe with bad layouts:** every layout is validated on the device, and one that crashes the display is skipped at the next boot in favour of the last one that worked.
+- **Everything stays on the boat's LAN:** no cloud, no telemetry.
 
 <p align="center">
  <img width="360px" src="/docs/images/display-sailing-720-night.png">

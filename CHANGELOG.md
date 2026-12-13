@@ -8,6 +8,9 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **More on small screens.** On displays with small fonts (the 320×240 CYD, the 480×320 WT32-SC01, the 400×300 black-and-white display) a wind rose shows its compass card, heading and corner values, and an engine tile its small gauges and corner values, at a smaller size than before. A wind rose or engine tile filling the height of a 480×320 screen now shows its corners. Larger displays are unchanged.
 
 ### New
+- **Headings and wind angles from the server's history.** When the SignalK server keeps history, graphs of a heading, wind angle or wind direction are full at once after a restart too, like the other values.
+- **Holes filled after an outage.** When a display was offline for a minute or more, the gap in its graphs is filled from the server's history about a minute and a half after it's back.
+- **Real history in the editor.** The graph tile preview and the history popup draw the boat's history from SignalK (*From SignalK*), or an example curve when the server keeps none (*Example curve*).
 - **A 480×320 demo display** in the editor, the size of the WT32-SC01: design a page for a small landscape screen before you have one.
 
 ## 0.7.1 (2026-12-10)
