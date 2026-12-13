@@ -1,0 +1,86 @@
+name: Firmware boards
+
+# Compiles the firmware of every board after a merge to main, so a change that breaks one board's
+# build shows up at once rather than at the next release tag (ADR-0031). The same boards and
+# steps as release.yml, plus the C3 compile check; nothing is published. ESPHomeSignalK is taken
+# from its main branch, as a release would pin it. Each build's flash and RAM use goes into the
+# run's summary.
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'firmware/**'
+      - '.github/workflows/firmware-boards.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: firmware-boards-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ESPHOME_VERSION: '2026.9.1'
+  # The P4's Wi-Fi co-processor firmware; its sha256 is pinned in hardware/waveshare-esp32-p4-86.yaml.
+  ESP_HOSTED_VERSION: 'v2.9.3'
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - board: p4
+            yaml: esphelm_p4.yaml
+          - board: guition
+            yaml: esphelm_guition_4848s040.yaml
+          - board: ws-lcd4
+            yaml: esphelm_waveshare_s3_lcd4.yaml
+          - board: ws-lcd4v4
+            yaml: esphelm_waveshare_s3_lcd4v4.yaml
+          - board: cyd
+            yaml: esphelm_cyd.yaml
+          - board: rlcd
+            yaml: esphelm_rlcd.yaml
+          - board: wt32sc01
+            yaml: esphelm_wt32sc01.yaml
+          - board: c3
+            yaml: esphelm_c3_compile_check.yaml
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ESPHome
+        run: |
+          python -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install "esphome==$ESPHOME_VERSION"
+      # Only the toolchains are cached (the same keys as release.yml); the build starts clean.
+      - name: Cache the toolchains
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/esphome
+          key: toolchains-${{ matrix.board }}-esphome-${{ env.ESPHOME_VERSION }}
+      - name: Fetch the P4's Wi-Fi co-processor firmware
+        if: matrix.board == 'p4'
+        run: |
+          curl -fsSL -o firmware/network_adapter_esp32c6.bin \
+            "https://github.com/esphome/esp-hosted-firmware/releases/download/$ESP_HOSTED_VERSION/network_adapter_esp32c6.bin"
+          pin=$(sed -n 's/^ *sha256: *\([0-9a-f]\{64\}\).*/\1/p' firmware/hardware/waveshare-esp32-p4-86.yaml)
+          echo "$pin  firmware/network_adapter_esp32c6.bin" | sha256sum -c -
+      - name: Build
+        run: |
+          set -o pipefail
+          "$RUNNER_TEMP/venv/bin/esphome" compile "firmware/${{ matrix.yaml }}" 2>&1 | tee build.log
+      - name: Size
+        if: success()
+        run: |
+          {
+            echo "### ${{ matrix.board }} (\`${{ matrix.yaml }}\`)"
+            echo '```'
+            grep -E '^(RAM|Flash):' build.log || echo 'no size lines found'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
