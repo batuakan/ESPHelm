@@ -28,6 +28,7 @@ import {
   type Tile,
   type TileType,
 } from '@esphelm/schema';
+import { ServerHistoryContext, useServerHistoryStore } from './serverHistory';
 import { ApiError, createApi, orderDevices, type Api, type ChartInfo, type Device, type PathInfo } from './api';
 import type { SignalkDevice } from './access';
 import { formatValue } from './format';
@@ -125,6 +126,8 @@ function themeLabel(theme: Layout['theme'], mono: boolean): string {
 
 export function App(props: { api?: Api; live?: () => LiveSource }) {
   const api = useMemo(() => props.api ?? createApi(), [props.api]);
+  // The boat's history for the graph and history previews (ADR-0052).
+  const serverHistory = useServerHistoryStore(api);
   const [theme, setTheme] = useState<Theme>(initialTheme);
   const [devices, setDevices] = useState<Device[]>([]);
   // SignalK's approved devices (ADR-0044); null while unknown or unreadable (security off).
@@ -612,6 +615,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     ) : null;
 
   return (
+    <ServerHistoryContext.Provider value={serverHistory}>
     <div className={`app ${drawerOpen ? 'has-drawer' : ''}`}>
       <header className="topbar">
         <h1>ESPHelm</h1>
@@ -1007,6 +1011,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
         />
       )}
     </div>
+    </ServerHistoryContext.Provider>
   );
 }
 

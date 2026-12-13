@@ -1,6 +1,6 @@
 // Client for the signalk-esphelm editor API (docs/plugin-api.md). Same-origin requests carry
 // the SignalK login cookie; the editor API needs an admin login.
-import type { Hello, Layout, UnitDef, ValidationError } from '@esphelm/schema';
+import type { Hello, HistoryBackfill, Layout, UnitDef, ValidationError } from '@esphelm/schema';
 import type { SignalkDevice } from './access';
 
 export const API = '/plugins/esphelm/api';
@@ -177,6 +177,12 @@ export function createApi(fetchImpl: Fetch = (input, init) => fetch(input, init)
     /** The active route's points as displays get them: [lat, lon, index in the route] (ADR-0037). */
     route: (id: string) =>
       call<{ points: [number, number, number][] }>('GET', `/routes/${encodeURIComponent(id)}`),
+    /** A path's recent history from SignalK, for the previews (ADR-0052); none (204) without one. */
+    history: (path: string, unit?: string) =>
+      call<HistoryBackfill | undefined>(
+        'GET',
+        `/history?path=${encodeURIComponent(path)}${unit ? `&unit=${encodeURIComponent(unit)}` : ''}`,
+      ),
     firmware: () => call<FirmwareImage[]>('GET', '/firmware'),
     uploadFirmware: (file: Blob) =>
       call<FirmwareImage & { removed: string[] }>('POST', '/firmware', file),
