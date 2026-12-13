@@ -525,7 +525,16 @@ async function main(): Promise<void> {
         r.status === 200 && (r.body.windows as unknown[]).length === 2,
       );
       r = await json('GET', historyPath('hdg'), rw);
-      check('an angle is not served', r.status === 404 && r.body.error === 'NO_HISTORY');
+      const hdg = (r.body.windows as ([number, number, number] | null)[][] | undefined)?.[0] ?? [];
+      const hdgPoints = hdg.filter((p): p is [number, number, number] => p !== null);
+      // The heading swings ±0.35 rad across north: every mean is near north, none near south.
+      check(
+        'an angle is served, averaged on the circle (ADR-0052)',
+        r.status === 200 &&
+          hdgPoints.length >= 110 &&
+          hdgPoints.every((p) => Math.cos(p[0]) > 0.9 && p[1] <= p[0] && p[0] <= p[2]),
+        `${r.status} ${hdgPoints.length} points, first ${JSON.stringify(hdgPoints[0])}`,
+      );
       r = await json('GET', historyPath('sog'), ro);
       check('another device cannot read it', r.status === 403, `${r.status}`);
       // A tile added in the editor right after (the previous layout's answers still cached).
@@ -552,6 +561,32 @@ async function main(): Promise<void> {
         r.status === 200 && stwFilled >= 110,
         `${r.status} ${stwFilled} points filled`,
       );
+      // The editor's previews (ADR-0052): a path's history in every window, admin only.
+      r = await json(
+        'GET',
+        `/plugins/esphelm/api/history?path=navigation.speedOverGround&unit=kn`,
+        admin,
+      );
+      const editorFilled =
+        (r.body.windows as (unknown[] | undefined)[] | undefined)?.[2]?.filter((p) => p !== null)
+          .length ?? 0;
+      check(
+        'the editor gets a path in all three windows',
+        r.status === 200 && validateHistoryBackfill(r.body).ok && editorFilled >= 110,
+        `${r.status} ${editorFilled} points in the 6 h window`,
+      );
+      r = await json(
+        'GET',
+        `/plugins/esphelm/api/history?path=navigation.headingTrue&unit=deg`,
+        admin,
+      );
+      check('and an angle', r.status === 200, `${r.status}`);
+      r = await json('GET', `/plugins/esphelm/api/history?path=navigation.speedOverGround`, rw);
+      check(
+        'a display cannot use the editor route',
+        r.status === 401 || r.status === 403,
+        `${r.status}`,
+      );
       // A failing provider: the next layout version asks it again.
       sk.historySim.mode('fail');
       await json('PUT', '/plugins/esphelm/api/layouts/history-e2e', admin, {
@@ -568,6 +603,8 @@ async function main(): Promise<void> {
     } else {
       r = await json('GET', historyPath('sog'), rw);
       check('without a History API the route answers 502', r.status === 502, `${r.status}`);
+      r = await json('GET', `/plugins/esphelm/api/history?path=navigation.speedOverGround`, admin);
+      check('and the editor route has none (204)', r.status === 204, `${r.status}`);
     }
   } finally {
     await sk.stop();

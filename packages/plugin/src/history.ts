@@ -3,13 +3,19 @@
 // per window), so its graphs and history popups are full right after a boot. The values come
 // from SignalK's History API (/signalk/v2/api/history, served by whichever history provider the
 // boat runs), asked over HTTP on localhost with the display's own token, as chart tiles are.
+// Angles (ADR-0052) are asked as samples (`first`, several per point) and averaged on the circle
+// here: providers average raw radians, so 359° and 1° would become 180°. The editor asks for a
+// path's history the same way for its previews (pathSeries).
 import {
   HISTORY,
-  historyBackfillEligible,
+  circularMean,
+  historyIsAngle,
   historySeries,
+  unwrapAround,
   type HistoryBackfill,
   type HistoryBackfillPoint,
   type Layout,
+  type UnitId,
 } from '@esphelm/schema';
 
 export const HISTORY_API = '/signalk/v2/api/history';
@@ -22,11 +28,17 @@ export interface HistoryValues {
 
 export interface HistorySource {
   /** Whether the server has a history provider. */
-  available(authorization?: string): Promise<boolean>;
-  /** Values of `paths`, each as average, min and max, between from and to. */
+  available(authorization?: HistoryAuth): Promise<boolean>;
+  /** Values of `paths`, each by every one of `methods`, between from and to. */
   values(
-    query: { paths: string[]; from: Date; to: Date; resolutionS: number },
-    authorization?: string,
+    query: {
+      paths: string[];
+      methods: readonly string[];
+      from: Date;
+      to: Date;
+      resolutionS: number;
+    },
+    authorization?: HistoryAuth,
   ): Promise<HistoryValues>;
 }
 
@@ -35,18 +47,40 @@ export class HistoryError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** The History API's own status, when it answered with an error. */
+    readonly upstream?: number,
   ) {
     super(message);
   }
 }
 
-const METHODS = ['average', 'min', 'max'] as const;
+/** Methods asked for a value: each point's mean, min and max. */
+export const LINEAR_METHODS = ['average', 'min', 'max'] as const;
+/** Methods asked for an angle: real samples, averaged on the circle here (ADR-0052). */
+export const ANGLE_METHODS = ['first'] as const;
+/** Samples asked per point of an angle (at most one a second). */
+export const ANGLE_SAMPLES_PER_POINT = 6;
+
+/**
+ * What a question to the History API carries to be let in: a display's `Authorization` header,
+ * or the editor's own (ADR-0052), which may be a token or signalk-server's session cookie.
+ */
+export type HistoryAuth = string | { authorization?: string; cookie?: string };
+
+/** The headers that pass `auth` on. */
+export function historyHeaders(auth: HistoryAuth | undefined): Record<string, string> {
+  const a = typeof auth === 'string' ? { authorization: auth } : (auth ?? {});
+  return {
+    ...(a.authorization ? { Authorization: a.authorization } : {}),
+    ...(a.cookie ? { Cookie: a.cookie } : {}),
+  };
+}
 
 /** The History API of this server, over HTTP on localhost. */
 export function serverHistorySource(port: () => number, timeoutMs = 5000): HistorySource {
-  const get = async (rel: string, authorization?: string): Promise<Response> =>
+  const get = async (rel: string, authorization?: HistoryAuth): Promise<Response> =>
     fetch(`http://127.0.0.1:${port()}${HISTORY_API}${rel}`, {
-      headers: authorization ? { Authorization: authorization } : {},
+      headers: historyHeaders(authorization),
       signal: AbortSignal.timeout(timeoutMs),
     });
   return {
@@ -63,7 +97,7 @@ export function serverHistorySource(port: () => number, timeoutMs = 5000): Histo
         from: query.from.toISOString(),
         to: query.to.toISOString(),
         resolution: String(query.resolutionS),
-        paths: query.paths.flatMap((p) => METHODS.map((m) => `${p}:${m}`)).join(','),
+        paths: query.paths.flatMap((p) => query.methods.map((m) => `${p}:${m}`)).join(','),
       });
       let res: Response;
       try {
@@ -77,7 +111,12 @@ export function serverHistorySource(port: () => number, timeoutMs = 5000): Histo
         );
       }
       if (!res.ok)
-        throw new HistoryError(502, 'HISTORY_FAILED', `the History API answered ${res.status}`);
+        throw new HistoryError(
+          502,
+          'HISTORY_FAILED',
+          `the History API answered ${res.status}`,
+          res.status,
+        );
       const body = (await res.json().catch(() => null)) as Partial<HistoryValues> | null;
       if (!body || !Array.isArray(body.values) || !Array.isArray(body.data))
         throw new HistoryError(502, 'HISTORY_FAILED', 'the History API answered something else');
@@ -103,7 +142,7 @@ export function resample(
 ): HistoryBackfillPoint[] {
   const col = (method: string): number =>
     answer.values.findIndex((v) => v.path === path && v.method === method) + 1;
-  const [avg, min, max] = METHODS.map(col);
+  const [avg, min, max] = LINEAR_METHODS.map(col);
   const sum = new Float64Array(points);
   const n = new Uint32Array(points);
   const lo = new Float64Array(points).fill(Infinity);
@@ -131,6 +170,38 @@ export function resample(
   );
 }
 
+/**
+ * Samples of an angle `path` (radians, method `first`), resampled like resample(): each point
+ * the circular mean of its samples, and the least and greatest sample unwrapped around that mean,
+ * so min and max may lie outside a turn; null where no sample is. Samples that cancel out (no
+ * direction) give the first sample as the mean, as the display does with what it records.
+ */
+export function resampleAngles(
+  answer: HistoryValues,
+  path: string,
+  fromMs: number,
+  stepMs: number,
+  points: number,
+): HistoryBackfillPoint[] {
+  const col = answer.values.findIndex((v) => v.path === path && v.method === ANGLE_METHODS[0]) + 1;
+  const samples: number[][] = Array.from({ length: points }, () => []);
+  if (col > 0) {
+    for (const row of answer.data) {
+      if (!Array.isArray(row) || typeof row[0] !== 'string') continue;
+      const b = Math.floor((Date.parse(row[0]) - fromMs) / stepMs);
+      const v = row[col];
+      if (b >= 0 && b < points && typeof v === 'number' && Number.isFinite(v)) samples[b]!.push(v);
+    }
+  }
+  const turn: readonly [number, number] = [0, 2 * Math.PI];
+  return samples.map((vs) => {
+    if (vs.length === 0) return null;
+    const mean = circularMean(vs, turn) ?? vs[0]!;
+    const around = vs.map((v) => unwrapAround(v, mean, turn));
+    return [round(mean), round(Math.min(...around)), round(Math.max(...around))];
+  });
+}
+
 /** How long a provider answer is reused (a display asks for its values one after another). */
 const ANSWER_TTL_MS = 15000;
 /** How long `available()` is believed. */
@@ -156,7 +227,7 @@ export class HistoryService {
   ) {}
 
   /** Whether displays are told to ask (the setting, and a provider that answers). */
-  async available(enabled: boolean, authorization?: string): Promise<boolean> {
+  async available(enabled: boolean, authorization?: HistoryAuth): Promise<boolean> {
     if (!enabled) return false;
     const t = this.now();
     if (t - this.availableAt > AVAILABLE_TTL_MS) {
@@ -172,46 +243,109 @@ export class HistoryService {
     layoutTag: string,
     key: string,
     windows: number,
-    authorization?: string,
+    authorization?: HistoryAuth,
   ): Promise<HistoryBackfill> {
-    const all = historySeries(layout).filter((s) => historyBackfillEligible(s.unit));
+    const all = historySeries(layout);
     const series = all.find((s) => s.key === key);
     if (!series)
       throw new HistoryError(404, 'NO_HISTORY', `the layout has no value "${key}" to fill`);
-    const paths = [...new Set(all.map((s) => s.path))].sort();
+    const angle = historyIsAngle(series.unit);
+    // Every value of the layout of the same kind in one query, which the others then share.
+    const paths = [
+      ...new Set(all.filter((s) => historyIsAngle(s.unit) === angle).map((s) => s.path)),
+    ].sort();
+    return {
+      key,
+      windows: await this.windowsOf(series.path, angle, paths, layoutTag, windows, authorization),
+    };
+  }
+
+  /**
+   * The history of one SignalK `path` shown in `unit`, in every window, for the editor's
+   * previews (ADR-0052); `key` is the path. Not tied to a layout or a display.
+   */
+  async pathSeries(
+    path: string,
+    unit: UnitId | undefined,
+    authorization?: HistoryAuth,
+  ): Promise<HistoryBackfill> {
+    return {
+      key: path,
+      windows: await this.windowsOf(
+        path,
+        historyIsAngle(unit),
+        [path],
+        `path:${path}`,
+        HISTORY.windows.length,
+        authorization,
+      ),
+    };
+  }
+
+  private async windowsOf(
+    path: string,
+    angle: boolean,
+    paths: string[],
+    tag: string,
+    windows: number,
+    authorization?: HistoryAuth,
+  ): Promise<HistoryBackfillPoint[][]> {
     const out: HistoryBackfillPoint[][] = [];
     for (let w = 0; w < windows; w++) {
       const seconds = HISTORY.windows[w]!.seconds;
       const stepMs = (seconds * 1000) / HISTORY.points;
-      const answer = await this.answer(layoutTag, w, paths, seconds, stepMs, authorization);
+      let answer: HistoryValues;
+      try {
+        answer = await this.answer(tag, w, paths, angle, seconds, stepMs, authorization);
+      } catch (err) {
+        // A provider that won't give samples loses only the angles: the display marks them done.
+        const upstream = err instanceof HistoryError ? (err.upstream ?? 0) : 0;
+        if (angle && upstream >= 400 && upstream < 500)
+          throw new HistoryError(
+            404,
+            'NO_HISTORY',
+            `the history provider gives no samples for angles (${upstream})`,
+          );
+        throw err;
+      }
       // Resampled to the time of this request, so the last point ends now.
       const fromMs = this.now() - seconds * 1000;
-      out.push(resample(answer, series.path, fromMs, stepMs, HISTORY.points));
+      out.push(
+        angle
+          ? resampleAngles(answer, path, fromMs, stepMs, HISTORY.points)
+          : resample(answer, path, fromMs, stepMs, HISTORY.points),
+      );
     }
-    return { key, windows: out };
+    return out;
   }
 
   private answer(
-    layoutTag: string,
+    tag: string,
     w: number,
     paths: string[],
+    angle: boolean,
     seconds: number,
     stepMs: number,
-    authorization?: string,
+    authorization?: HistoryAuth,
   ): Promise<HistoryValues> {
     const t = this.now();
     for (const [k, v] of this.answers) if (t - v.at > ANSWER_TTL_MS) this.answers.delete(k);
-    const cacheKey = `${layoutTag}|${w}`;
+    const cacheKey = `${tag}|${w}|${angle ? 'angle' : 'linear'}`;
     const hit = this.answers.get(cacheKey);
     if (hit) return hit.answer;
+    // Angles: several samples a point, at most one a second.
+    const resolutionS = angle
+      ? Math.max(1, stepMs / 1000 / ANGLE_SAMPLES_PER_POINT)
+      : stepMs / 1000;
     const answer = this.limited(() =>
       this.source.values(
         // A point more than the window: the newest buckets of a later request still have rows.
         {
           paths,
+          methods: angle ? ANGLE_METHODS : LINEAR_METHODS,
           from: new Date(t - seconds * 1000 - stepMs),
           to: new Date(t),
-          resolutionS: stepMs / 1000,
+          resolutionS,
         },
         authorization,
       ),

@@ -55,13 +55,13 @@ The ETag is the first 16 hex characters of the SHA-256 of the exact bytes served
 The recent values of a value the device records (ADR-0049), from SignalK's History API, so its graphs and history popups are full after a boot. Needs the device's own token, like `/layout`.
 - **`:key`:** a series of the served layout (`historySeries()`): a tile id, or `<tile id>/<name>` for a wind rose value (URL-encoded).
 - **`N`:** 1 to 3, the windows the device keeps (3 with PSRAM, 2 without).
-- **How it's made:** the plugin asks the server's History API (`/signalk/v2/api/history/values`, over HTTP on localhost with the device's token), one query per window for `average`, `min` and `max` of every fillable path of the layout. Answers are kept 15 s, at most 2 run at once, each with a 5 s timeout. The rows are resampled to 120 points per window.
+- **How it's made:** the plugin asks the server's History API (`/signalk/v2/api/history/values`, over HTTP on localhost with the device's token), one query per window for `average`, `min` and `max` of every path of the layout, and for angles (ADR-0052) another for `first` at a sixth of a point, whose samples it averages on the circle. Answers are kept 15 s, at most 2 run at once, each with a 5 s timeout. The rows are resampled to 120 points per window.
 
 | Status | Body |
 |---|---|
 | 200 | `HistoryBackfill`: `{ key, windows: [[[mean, min, max] \| null] × 120] × N }` in SI units (`docs/layout-schema.md` §5), `Cache-Control: no-store` |
 | 400 | `INVALID_WINDOWS` |
-| 404 | `NO_LAYOUT` (nothing served to the device), `NO_HISTORY` (no such value, an angle, or the setting is off) |
+| 404 | `NO_LAYOUT` (nothing served to the device), `NO_HISTORY` (no such value, an angle the provider gives no samples for, or the setting is off) |
 | 502 / 504 | `HISTORY_FAILED` (no History API, or the provider failed) / `HISTORY_TIMEOUT` |
 | 401/403/503 | as above |
 
@@ -96,6 +96,8 @@ The plugin reads the route through the SignalK resources API (whichever provider
 | 404 | `UNKNOWN_ROUTE`: no such route, or not a GeoJSON LineString of at least two valid points |
 
 The editor gets the same body from `GET /plugins/esphelm/api/routes/:id` for its chart preview.
+
+The editor gets a path's history from `GET /plugins/esphelm/api/history?path=<path>&unit=<unit>` for its graph and history previews (ADR-0052): a `HistoryBackfill` with `key` the path and all three windows, made as for a device (angles by `unit`), with the editor's `Authorization` or session cookie passed on to the History API. 204 without history (no provider, or `historyBackfill` off; not a 404, which browsers log as an error), 400 `INVALID_QUERY`, 502/504 as for devices.
 
 ### `POST /signalk/v1/api/esphelm/notifications/ack`
 Acknowledges an alarm from a display (ADR-0014). Body `{ "path": "notifications.…" }`. Needs a read/write device token.

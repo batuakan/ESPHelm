@@ -4,6 +4,7 @@ import {
   QUANTITIES,
   TILE_TYPES,
   UNITS,
+  isUnitId,
   validateLayout,
 } from '@esphelm/schema';
 import { createHash, randomBytes } from 'node:crypto';
@@ -17,6 +18,7 @@ import {
   type FirmwareImage,
   type FirmwareStore,
 } from './firmware.js';
+import { HistoryError } from './history.js';
 import type { Service } from './service.js';
 import { updateActive, type DeviceRecord, type DeviceState, type Store } from './store.js';
 
@@ -83,6 +85,7 @@ function readBody(req: Request, limit: number): Promise<Buffer | 'too-large'> {
  *   GET    /plugins/esphelm/api/paths
  *   GET    /plugins/esphelm/api/charts
  *   GET    /plugins/esphelm/api/routes/:id         (the route as displays get it, for the preview)
+ *   GET    /plugins/esphelm/api/history?path=&unit= (a path's history, for the previews, 204 without one; ADR-0052)
  *   GET    /plugins/esphelm/api/layouts            GET|PUT|DELETE /plugins/esphelm/api/layouts/:id
  *   GET    /plugins/esphelm/api/devices            PUT|DELETE     /plugins/esphelm/api/devices/:id
  *   GET|POST /plugins/esphelm/api/firmware          DELETE /plugins/esphelm/api/firmware/:buildId
@@ -112,6 +115,38 @@ export function registerEditorApi(router: IRouter, service: Service): void {
       return;
     }
     res.type('application/json').send(route.bytes);
+  });
+
+  // A path's recent history from SignalK's History API, for the graph and history previews
+  // (ADR-0052): every window, as a display would be sent it.
+  router.get(`${EDITOR_API_PREFIX}/history`, async (req: Request, res: Response) => {
+    const path = typeof req.query.path === 'string' ? req.query.path : '';
+    const unit =
+      typeof req.query.unit === 'string' && req.query.unit !== '' ? req.query.unit : undefined;
+    if (!/^[A-Za-z0-9_.:-]{1,200}$/.test(path) || (unit !== undefined && !isUnitId(unit))) {
+      res
+        .status(400)
+        .json({ error: 'INVALID_QUERY', message: 'path, and unit if given, must be valid' });
+      return;
+    }
+    const auth = { authorization: req.header('Authorization'), cookie: req.header('Cookie') };
+    // No history is the usual case, not an error: 204, which browsers don't log as a failed
+    // load in the console the way they log a 404.
+    if (!(await service.history.available(service.historyBackfill, auth))) {
+      res.status(204).end();
+      return;
+    }
+    try {
+      const body = await service.history.pathSeries(path, unit, auth);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(body);
+    } catch (err) {
+      if (err instanceof HistoryError) {
+        res.status(err.status).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({ error: 'HISTORY_FAILED', message: String(err) });
+    }
   });
 
   // SignalK paths for the editor's path picker

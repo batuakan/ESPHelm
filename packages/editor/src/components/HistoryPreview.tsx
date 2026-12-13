@@ -1,13 +1,16 @@
 // Mock of the display's history popup (ADR-0018, ADR-0019): what a tap on a tile that records
-// opens. The display draws the values it recorded since boot; this draws an example curve around
-// the live value, in the layout's display theme, with the same windows and axis labels. A wind
-// rose gets one button per recorded value; angles are drawn around their mean on the circle, as
-// on the display, so a curve across north doesn't jump.
+// opens. It draws the boat's real history from SignalK's History API when the server has one
+// (ADR-0052; what a display is sent after a boot), else an example curve around the live value,
+// in the layout's display theme, with the same windows and axis labels. A wind rose gets one
+// button per recorded value; angles are drawn around their mean on the circle, as on the
+// display, so a curve across north doesn't jump.
 import { useState } from 'react';
+import { useServerHistory, type HistoryWindows } from '../serverHistory';
 import {
   HISTORY,
   UNITS,
   axisLabels,
+  backfillPointToDisplay,
   circularMean,
   toDisplay,
   unwrapAround,
@@ -29,6 +32,8 @@ export interface PreviewSeries {
   zones?: ValueZone[];
   /** The live SignalK value (SI), if any. */
   value: unknown;
+  /** The SignalK path, for its history from the server (ADR-0052). */
+  path?: string;
 }
 
 /** Example points of window `w`: a slow wave plus a ripple, with a gap, around `base`. */
@@ -73,8 +78,21 @@ export function wrapped(v: number, wrap: Wrap, decimals: number): number {
  * The example points as the display would draw them: an angle's curve swings 10 units either
  * side of the live value, is stored back in its range, then unwrapped around its mean.
  */
-export function previewPoints(series: PreviewSeries, w: number): (number | null)[] {
+export function previewPoints(
+  series: PreviewSeries,
+  w: number,
+  server?: HistoryWindows,
+): (number | null)[] {
   const wrap = series.unit ? UNITS[series.unit].wrap : undefined;
+  const real = serverPoints(series, w, server);
+  if (real) {
+    if (!wrap) return real;
+    const centre = circularMean(
+      real.filter((p): p is number => p !== null),
+      wrap,
+    );
+    return centre === null ? real : real.map((p) => (p === null ? null : unwrapAround(p, centre, wrap)));
+  }
   const raw = series.value;
   const live =
     typeof raw === 'number' && Number.isFinite(raw)
@@ -96,6 +114,30 @@ export function previewPoints(series: PreviewSeries, w: number): (number | null)
     : stored.map((p) => (p === null ? null : unwrapAround(p, centre, wrap)));
 }
 
+/**
+ * Window `w` of the server's history in display units (each point's mean), or undefined when it
+ * has fewer than two points with a value: then the previews draw an example curve.
+ */
+export function serverPoints(
+  series: Pick<PreviewSeries, 'unit'>,
+  w: number,
+  server: HistoryWindows | undefined,
+): (number | null)[] | undefined {
+  const win = server?.[w];
+  if (!win) return undefined;
+  const points = win.map((p) => backfillPointToDisplay(p, series.unit)?.[0] ?? null);
+  return points.filter((p) => p !== null).length >= 2 ? points : undefined;
+}
+
+/** "From SignalK" or "Example curve" under a preview. */
+export function HistorySource(props: { real: boolean }) {
+  return (
+    <span className={`history-source ${props.real ? 'real' : 'example'}`} data-testid="history-source">
+      {props.real ? 'From SignalK' : 'Example curve'}
+    </span>
+  );
+}
+
 export function HistoryPreview(props: {
   series: PreviewSeries[];
   theme: Layout['theme'];
@@ -114,7 +156,9 @@ export function HistoryPreview(props: {
         ? toDisplay(series.value, series.unit)
         : series.value
       : undefined;
-  const points = previewPoints(series, win);
+  const server = useServerHistory(series.path, series.unit);
+  const real = serverPoints(series, win, server) !== undefined;
+  const points = previewPoints(series, win, server);
   const shown = points.filter((p): p is number => p !== null);
   const min = Math.min(...shown);
   const max = Math.max(...shown);
@@ -215,8 +259,10 @@ export function HistoryPreview(props: {
           ))}
         </div>
         <small className="history-note">
-          Example curve. The display draws what it recorded since it started (6 h only on displays
-          with PSRAM).
+          <HistorySource real={real} />.{' '}
+          {real
+            ? 'A display is sent this after it starts, then records its own (6 h only on displays with PSRAM).'
+            : 'The display draws what it recorded since it started, filled from SignalK when the server keeps history (6 h only on displays with PSRAM).'}
         </small>
       </div>
     </div>

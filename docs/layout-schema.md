@@ -219,7 +219,7 @@ A line graph of a value's recent history (ADR-0021): the caption and live value 
 - **Axis labels:** from `GRAPH_FIT.axisHeight` (120 px) of content height, the tile also shows its y range and the window's start ("-10 m") and "now". Smaller tiles draw the line only. The editor's size hint says which.
 - **Angles** (units with a wrap range) are drawn around their circular mean, so a line across north doesn't jump, unless the axis is fixed: then they stay in the unit's range. Zone bands aren't drawn for angles around their mean.
 - Older firmware doesn't list `graph` in its hello `widgets`, so the plugin refuses to assign such a layout to it (`UNSUPPORTED_WIDGET`).
-- **History from the server** (ADR-0049): when the server has a history provider, the display fills what it hasn't recorded yet from it after a boot or a new layout, so the graph is full at once. Angles are never filled. See §5.
+- **History from the server** (ADR-0049): when the server has a history provider, the display fills what it hasn't recorded yet from it after a boot or a new layout, so the graph is full at once, and the gaps it recorded while offline. Angles are averaged on the circle by the plugin (ADR-0052). See §5.
 
 ```json
 { "type": "graph", "id": "depth", "x": 0, "y": 0, "w": 2, "h": 1,
@@ -501,7 +501,7 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 | `key` | the series asked for (`historySeries()`): the tile id, or `<tile id>/<name>` for a wind rose value |
 | `windows` | N windows of `HISTORY.windows` (10 min, 1 h, 6 h), shortest first. Each is exactly `HISTORY.points` (120) points, oldest first, the last one ending now. A point is `[mean, min, max]` in **SI** units, or `null` for a gap |
 
-- Only values whose unit doesn't wrap are served (`historyBackfillEligible()`): providers average raw radians.
+- **Angles** (a unit that wraps, `historyIsAngle()`; ADR-0052): the plugin asks the provider for samples and sends each point's circular mean, with min and max unwrapped around it, so they may lie outside a turn. The display wraps the mean into the unit's range and moves min and max by the same whole turns (`backfillPointToDisplay()` mirrors it).
 - The display refuses the whole answer unless it's exactly this shape, with the asked key and N windows, finite JSON numbers, and at most `HISTORY.backfillMaxBody` (16 KiB). Cases shared with the firmware's parser are in `fixtures/history-backfill.cases.json`.
 
 ## 6. Examples

@@ -225,13 +225,18 @@ module.exports = (app) => ({
  */
 const HISTORY_SIM_PLUGIN = (modeFile: string, countFile: string) => `
 const fs = require('fs');
-// SI values: speeds in m/s, depth in m, pressure in Pa, temperature in K.
+// SI values: speeds in m/s, depth in m, pressure in Pa, temperature in K, angles in rad.
+const turn = (a) => a - 2 * Math.PI * Math.floor(a / (2 * Math.PI));
 const CURVES = {
   'navigation.speedOverGround': (age) => 3 + 1.2 * Math.sin(age / 900 * 2 * Math.PI),
   'navigation.speedThroughWater': (age) => 2.8 + 0.6 * Math.cos(age / 400 * 2 * Math.PI),
   'environment.depth.belowTransducer': (age) => 12 - 6 * Math.exp(-age / 1800),
   'environment.outside.pressure': (age) => 101325 + age * 0.08,
   'environment.wind.speedApparent': (age) => 6 + 2 * Math.sin(age / 120 * 2 * Math.PI),
+  // Angles in radians (ADR-0052): a heading swinging across north, a wind angle off the bow.
+  'navigation.headingTrue': (age) => turn(0.35 * Math.sin(age / 700 * 2 * Math.PI)),
+  'environment.wind.angleApparent': (age) => 0.6 + 0.15 * Math.sin(age / 300 * 2 * Math.PI),
+  'environment.wind.directionTrue': (age) => turn(-0.2 + 0.3 * Math.cos(age / 1100 * 2 * Math.PI)),
 };
 const mode = () => { try { return fs.readFileSync(${JSON.stringify(modeFile)}, 'utf8').trim(); } catch { return 'ok'; } };
 const count = () => { let n = 0; try { n = Number(fs.readFileSync(${JSON.stringify(countFile)}, 'utf8')) || 0; } catch {} fs.writeFileSync(${JSON.stringify(countFile)}, String(n + 1)); };

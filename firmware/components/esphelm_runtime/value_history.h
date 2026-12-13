@@ -109,11 +109,10 @@ class ValueHistory {
   }
   uint32_t stale_ms(size_t i) const { return i < this->entries_.size() ? this->entries_[i].spec.stale_ms : 0; }
 
-  /// Whether entry `i` should be filled from the server (ADR-0049): not done yet, not an angle
-  /// (providers average raw radians), not a frozen test curve.
+  /// Whether entry `i` should be filled from the server (ADR-0049): not done yet, not a frozen
+  /// test curve. Angles too since ADR-0052 (the plugin averages them on the circle).
   bool wants_backfill(size_t i) const {
-    return i < this->entries_.size() && !this->entries_[i].backfilled && !this->entries_[i].frozen &&
-           !circular_(this->entries_[i].spec);
+    return i < this->entries_.size() && !this->entries_[i].backfilled && !this->entries_[i].frozen;
   }
   /// wants_backfill(), and not waiting after an empty answer (backfill_later()).
   bool backfill_due(size_t i, uint32_t now) const {
@@ -145,7 +144,7 @@ class ValueHistory {
       e.backfilled = false;
       e.backfill_tries = 0;
       e.backfill_after_ms = 0;
-      n += e.frozen || circular_(e.spec) ? 0 : 1;
+      n += e.frozen ? 0 : 1;
     }
     return n;
   }
@@ -153,9 +152,14 @@ class ValueHistory {
   bool backfill_filled(size_t i) const { return i < this->entries_.size() && this->entries_[i].filled; }
   static constexpr uint8_t BACKFILL_TRIES = 3;
   /// Fills window `window` of entry `i` from the server's `pts` (HISTORY_POINTS, oldest first,
-  /// the last one the point still open now): only the slots older than the points recorded here,
-  /// which always win. Returns how many points with a value were placed.
+  /// the last one the point still open now): the slots older than the points recorded here, and
+  /// the gaps among them (ADR-0052). A point with a value recorded here always wins. Returns how
+  /// many points with a value were placed.
   size_t backfill(size_t i, int window, const Point *pts);
+  /// The display was offline for a while (ADR-0052): every entry with a gap among its closed
+  /// points asks the server again after `delay_ms` (providers write late), its tries reset.
+  /// Frozen test curves never. Returns how many will.
+  size_t request_refill(uint32_t now, uint32_t delay_ms);
 
   /// Points of window `window` of entry `i`, oldest first, into `out` (HISTORY_POINTS long).
   /// Returns how many there are; fewer than HISTORY_POINTS until the window has filled.

@@ -48,7 +48,8 @@ import {
 import { useEffect, useState } from 'react';
 import { DEFAULT_FONT_LINE_HEIGHTS, textWidth } from '@esphelm/schema';
 import { formatValue } from '../format';
-import { chartRuns, previewPoints, wrapped } from './HistoryPreview';
+import { HistorySource, chartRuns, previewPoints, serverPoints, wrapped } from './HistoryPreview';
+import { useServerHistory } from '../serverHistory';
 import { CENTER_SLOTS, CORNER_SLOTS, headingTapeSettings, type SlotName } from '../layoutOps';
 import type { ChartInfo } from '../api';
 import { ChartPreview } from './ChartPreview';
@@ -411,10 +412,10 @@ export function TilePreview(props: {
 }
 
 /**
- * A graph tile (ADR-0021): the live value top right (its caption is the tile label), an example
- * curve around it in the tile's window, zone bands, and, when the display has room, the y range
- * and the window's start. The display draws what it recorded itself, so the curve is only an
- * example, as in the history mock.
+ * A graph tile (ADR-0021): the live value top right (its caption is the tile label), the boat's
+ * history of the value from SignalK when the server has one (ADR-0052), else an example curve
+ * around it, in the tile's window, zone bands, and, when the display has room, the y range and
+ * the window's start.
  */
 export function GraphPreview(props: { tile: GraphTile; values: Map<string, unknown>; axis: boolean }) {
   const { tile } = props;
@@ -424,7 +425,9 @@ export function GraphPreview(props: { tile: GraphTile; values: Map<string, unkno
   const wrap = tile.unit ? UNITS[tile.unit].wrap : undefined;
   const fixed = tile.min !== undefined && tile.max !== undefined;
   // With a fixed axis an angle stays in its range, as its labels are (the display does the same).
-  const points = previewPoints({ key: tile.id, title: '', caption: '', unit: tile.unit, value }, win).map((p) =>
+  const server = useServerHistory(tile.path, tile.unit);
+  const real = serverPoints({ unit: tile.unit }, win, server) !== undefined;
+  const points = previewPoints({ key: tile.id, title: '', caption: '', unit: tile.unit, value }, win, server).map((p) =>
     p === null || !fixed || !wrap ? p : p - (wrap[1] - wrap[0]) * Math.floor((p - wrap[0]) / (wrap[1] - wrap[0])),
   );
   const shown = points.filter((p): p is number => p !== null);
@@ -471,6 +474,7 @@ export function GraphPreview(props: { tile: GraphTile; values: Map<string, unkno
           <span>now</span>
         </span>
       )}
+      <HistorySource real={real} />
     </span>
   );
 }
