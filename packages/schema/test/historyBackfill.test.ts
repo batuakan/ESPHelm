@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   HISTORY,
-  historyBackfillEligible,
+  backfillPointToDisplay,
+  historyIsAngle,
   type UnitId,
   UNIT_IDS,
   UNITS,
@@ -21,10 +22,13 @@ describe('history response (ADR-0049)', () => {
     expect(parsed && validateHistoryBackfill(doc).ok).toBe(c.expected.valid);
   });
 
-  it('every accepted case is valid, and angles are never accepted', () => {
+  it('every accepted case is valid, and reads in display units as the display reads it', () => {
     for (const c of HISTORY_BACKFILL_CASES) {
       if (c.expected.ok) expect(c.expected.valid).toBe(true);
-      if (c.unit && !historyBackfillEligible(c.unit as UnitId)) expect(c.expected.ok).toBe(false);
+      // The first point of an accepted case, as the editor converts it (backfillPointToDisplay).
+      if (!c.expected.ok || !c.expected.first || !c.body || c.body.gapEvery !== undefined) continue;
+      const got = backfillPointToDisplay(c.body.fill, c.unit as UnitId | undefined)!;
+      c.expected.first.forEach((v, k) => expect(got[k], c.note).toBeCloseTo(v, 6));
     }
   });
 
@@ -36,11 +40,18 @@ describe('history response (ADR-0049)', () => {
   });
 });
 
-describe('historyBackfillEligible', () => {
-  it('leaves out exactly the units that wrap', () => {
-    for (const id of UNIT_IDS) expect(historyBackfillEligible(id)).toBe(UNITS[id].wrap === null);
-    expect(historyBackfillEligible(undefined)).toBe(true);
-    expect(historyBackfillEligible('deg')).toBe(false);
-    expect(historyBackfillEligible('kn')).toBe(true);
+describe('historyIsAngle', () => {
+  it('is true for the units that wrap', () => {
+    for (const id of UNIT_IDS) expect(historyIsAngle(id)).toBe(UNITS[id].wrap !== null);
+    expect(historyIsAngle(undefined)).toBe(false);
+    expect(historyIsAngle('deg')).toBe(true);
+    expect(historyIsAngle('kn')).toBe(false);
+  });
+});
+
+describe('backfillPointToDisplay', () => {
+  it('keeps null, and passes a point without a unit through', () => {
+    expect(backfillPointToDisplay(null, 'kn')).toBeNull();
+    expect(backfillPointToDisplay([1, 2, 3], undefined)).toEqual([1, 2, 3]);
   });
 });

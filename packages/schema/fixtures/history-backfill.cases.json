@@ -1,5 +1,5 @@
 {
-  "description": "History responses from the plugin (ADR-0049), shared by the TS validator test (expected.valid) and the firmware parser test (expected.ok: what a display asking for `key` with `windows` windows in `unit` accepts). Bodies are built the same way by both tests: {\"key\": body.key, \"windows\": body.windowCount arrays of body.points points}; point i is [fill + i*ramp] (each of mean, min, max), null when i % gapEvery == 0, or the raw text of an override at {w, i}. A case with `raw` uses that text as the whole body.",
+  "description": "History responses from the plugin (ADR-0049; angles ADR-0052), shared by the TS validator test (expected.valid) and the firmware parser test (expected.ok: what a display asking for `key` with `windows` windows in `unit` accepts). Bodies are built the same way by both tests: {\"key\": body.key, \"windows\": body.windowCount arrays of body.points points}; point i is [fill + i*ramp] (each of mean, min, max), null when i % gapEvery == 0, or the raw text of an override at {w, i}. A case with `raw` uses that text as the whole body.",
   "cases": [
     {
       "note": "two windows in knots",
@@ -68,12 +68,36 @@
       "expected": { "valid": true, "ok": false }
     },
     {
-      "note": "an angle: never filled from the server",
+      "note": "an angle in degrees (ADR-0052)",
       "key": "hdg",
       "windows": 2,
       "unit": "deg",
       "body": { "key": "hdg", "windowCount": 2, "points": 120, "fill": [1, 1, 1] },
-      "expected": { "valid": true, "ok": false }
+      "expected": { "valid": true, "ok": true, "first": [57.29577951308232, 57.29577951308232, 57.29577951308232], "gaps": 0 }
+    },
+    {
+      "note": "an angle near north: min and max stay unwrapped around the mean, the max above 360",
+      "key": "hdg",
+      "windows": 2,
+      "unit": "deg",
+      "body": { "key": "hdg", "windowCount": 2, "points": 120, "fill": [6.2, 6.1, 6.4] },
+      "expected": { "valid": true, "ok": true, "first": [355.2338329811104, 349.50425502980215, 366.6929888837269], "gaps": 0 }
+    },
+    {
+      "note": "an angle whose mean is past a turn: min and max move by the same turn as the mean",
+      "key": "hdg",
+      "windows": 2,
+      "unit": "deg",
+      "body": { "key": "hdg", "windowCount": 2, "points": 120, "fill": [6.4, 6.3, 6.5] },
+      "expected": { "valid": true, "ok": true, "first": [6.692988883726912, 0.9634109324186397, 12.422566835035127], "gaps": 0 }
+    },
+    {
+      "note": "an angle in -180..180: the min below -180",
+      "key": "awa",
+      "windows": 2,
+      "unit": "deg180",
+      "body": { "key": "awa", "windowCount": 2, "points": 120, "fill": [-3.1, -3.2, -3.0] },
+      "expected": { "valid": true, "ok": true, "first": [-177.6169164905552, -183.34649444186346, -171.88733853924697], "gaps": 0 }
     },
     {
       "note": "a value as a string",
