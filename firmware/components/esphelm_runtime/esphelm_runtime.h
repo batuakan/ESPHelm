@@ -384,6 +384,9 @@ class EsphelmRuntime : public Component {
   std::string layout_error_;
   std::string transport_error_;
   bool was_connected_{false};
+  uint32_t disconnected_ms_{0};  // when the stream went down (0: never connected yet)
+  uint32_t refill_outage_ms_;    // ADR-0052: an outage at least this long refills history ...
+  uint32_t refill_delay_ms_;     // ... this long after the stream is back (providers write late)
   bool hello_due_{true};
   bool fetch_wanted_{false};
   uint32_t next_hello_ms_{0};

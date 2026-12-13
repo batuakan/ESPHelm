@@ -43,6 +43,10 @@ static const size_t META_MAX_BODY = 4 * 1024;
 // History from the server (ADR-0049): an answer with nothing to fill is asked again this much
 // later (ValueHistory::BACKFILL_TRIES in all), as providers write recent values late.
 static const uint32_t HISTORY_EMPTY_RETRY_MS = 2 * 60 * 1000;
+// ADR-0052: after the stream was down at least this long, values with gaps ask the server again,
+// this long after it is back (signalk-to-influxdb2 writes about a minute late).
+static const uint32_t HISTORY_REFILL_OUTAGE_MS = 60 * 1000;
+static const uint32_t HISTORY_REFILL_DELAY_MS = 90 * 1000;
 
 /// Did the previous boot end in a crash (rather than a power cut, OTA or a requested restart)?
 static bool crash_reset() {
@@ -123,6 +127,11 @@ void EsphelmRuntime::setup() {
     this->test_server_list_ = {a, b};
   }
   this->test_sound_ = std::getenv("ESPHELM_TEST_SOUND") != nullptr;
+  // Host tests: the outage and delay of the history refill (ADR-0052) in ms, so the e2e needn't wait.
+  const char *refill_test = std::getenv("ESPHELM_TEST_REFILL_MS");
+  const long refill_ms = refill_test != nullptr ? std::strtol(refill_test, nullptr, 10) : 0;
+  this->refill_outage_ms_ = refill_ms > 0 ? static_cast<uint32_t>(refill_ms) : HISTORY_REFILL_OUTAGE_MS;
+  this->refill_delay_ms_ = refill_ms > 0 ? static_cast<uint32_t>(refill_ms) : HISTORY_REFILL_DELAY_MS;
   const char *setup_test = std::getenv("ESPHELM_TEST_SETUP");
   this->test_setup_ = setup_test != nullptr ? setup_test : "";
 
@@ -252,6 +261,19 @@ void EsphelmRuntime::loop() {
     this->hello_due_ = true;
     this->next_hello_ms_ = 0;
     this->next_meta_read_ms_ = 0;
+    // Back after a while offline (ADR-0052): the provider may have what the display missed.
+    const uint32_t outage = now - this->disconnected_ms_;
+    if (this->disconnected_ms_ != 0 && outage >= this->refill_outage_ms_ && this->has_layout_) {
+      const size_t n = this->history_.request_refill(now, this->refill_delay_ms_);
+      if (n > 0) {
+        ESP_LOGI(TAG, "History: refilling %u values after %u s offline", (unsigned) n, (unsigned) (outage / 1000));
+        this->history_asked_ = 0;
+        this->history_filled_ = 0;
+        this->history_retried_ = false;
+      }
+    }
+  } else if (!connected && this->was_connected_) {
+    this->disconnected_ms_ = now == 0 ? 1 : now;
   }
   this->was_connected_ = connected;
 

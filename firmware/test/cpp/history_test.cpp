@@ -189,7 +189,7 @@ int main() {
     };
     b.configure(two, 0, 2, 4, false, sk);
     CHECK(b.wants_backfill(0));
-    CHECK(!b.wants_backfill(1));  // an angle
+    CHECK(b.wants_backfill(1));  // an angle too (ADR-0052)
     CHECK(!b.wants_backfill(7));
 
     // An empty window: all but the server's open point.
@@ -245,13 +245,15 @@ int main() {
     CHECK(e.backfill_later(0, 121000, 120000));
     CHECK(!e.backfill_later(0, 241000, 120000));  // the third: given up
     CHECK(!e.wants_backfill(0) && !e.backfill_filled(0));
-    // The server has history again: what wasn't filled asks again at once; angles never.
-    CHECK(e.retry_unfilled() == 1);
-    CHECK(e.backfill_due(0, 241001) && !e.wants_backfill(1));
+    // The server has history again: what wasn't filled asks again at once, angles too.
+    e.set_backfilled(1);
+    CHECK(e.retry_unfilled() == 2);
+    CHECK(e.backfill_due(0, 241001) && e.wants_backfill(1));
+    e.set_backfilled(1);
     // Filled: kept done through retry_unfilled().
     CHECK(e.backfill(0, 0, srv.data()) > 0 && e.backfill_filled(0));
     e.set_backfilled(0);
-    CHECK(e.retry_unfilled() == 0 && !e.wants_backfill(0));
+    CHECK(e.retry_unfilled() == 1 && !e.wants_backfill(0));  // only the angle, never filled
     // A layout applied later in the same loop() than its `now` was read: the new windows start
     // a few ms after the tick's `now`. Nothing is due; before, the unsigned difference wrapped
     // and closed a whole ring of gaps, leaving the server no room (a new graph never filled).
@@ -262,6 +264,51 @@ int main() {
     CHECK(late.backfill(0, 0, srv.data()) == static_cast<size_t>(N - 1));
     late.tick(50005 + 5000);  // a point later: one closed, as usual
     CHECK(late.appended(0, 0) == static_cast<uint32_t>(N - 1) + 1);
+
+    // Gaps recorded here are filled from the server (ADR-0052); values recorded here win.
+    {
+      ValueHistory r;
+      r.configure(two, 0, 1, 4, false, sk);
+      r.push(0, 0, {7, 7, 7});
+      r.push(0, 0, {nan, nan, nan});
+      r.push(0, 0, {nan, nan, nan});
+      r.push(0, 0, {8, 8, 8});
+      // Own points, oldest first: 7, gap, gap, 8; the server's matching points are N-5..N-2.
+      CHECK(r.backfill(0, 0, srv.data()) == static_cast<size_t>(N - 5) + 2);
+      CHECK(r.series(0, 0, out.data()) == static_cast<size_t>(N - 1));
+      CHECK(near(out[N - 5].mean, 7) && near(out[N - 2].mean, 8));
+      CHECK(near(out[N - 4].mean, 100 + N - 4) && near(out[N - 3].mean, 100 + N - 3));
+      // Nothing left to fill: no more points, no redraw.
+      const uint32_t before = r.appended(0, 0);
+      CHECK(r.backfill(0, 0, srv.data()) == 0 && r.appended(0, 0) == before);
+      // A server gap leaves the own gap; a full window still takes the server's values for gaps.
+      ValueHistory f;
+      f.configure(two, 0, 1, 4, false, sk);
+      for (int k = 0; k < N; k++)
+        f.push(0, 0, k == N - 3 || k == N - 1 ? ValueHistory::Point{nan, nan, nan} : ValueHistory::Point{1, 1, 1});
+      std::vector<ValueHistory::Point> holes = srv;
+      holes[N - 2] = {nan, nan, nan};  // matches the newest own point
+      CHECK(f.backfill(0, 0, holes.data()) == 1);
+      CHECK(f.series(0, 0, out.data()) == static_cast<size_t>(N));
+      CHECK(near(out[N - 3].mean, 100 + N - 4) && out[N - 1].gap());
+    }
+
+    // request_refill(): only entries with a gap, never frozen ones, after the delay.
+    {
+      ValueHistory q;
+      std::vector<ValueHistory::Spec> three = {two[0], two[1], {"stw", "navigation.speedThroughWater", nullptr, 10000}};
+      q.configure(three, 0, 1, 4, false, sk);
+      for (size_t k = 0; k < 3; k++)
+        q.set_backfilled(k);
+      q.push(0, 0, {1, 1, 1});
+      q.push(0, 0, {nan, nan, nan});
+      q.push(1, 0, {nan, nan, nan});
+      q.push(2, 0, {2, 2, 2});
+      q.freeze(1);
+      CHECK(q.request_refill(5000, 90000) == 1);
+      CHECK(q.wants_backfill(0) && !q.backfill_due(0, 94999) && q.backfill_due(0, 95000));
+      CHECK(!q.wants_backfill(1) && !q.wants_backfill(2));
+    }
 
     // The timer wraps like millis().
     ValueHistory w;

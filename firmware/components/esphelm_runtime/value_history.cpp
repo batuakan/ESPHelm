@@ -195,26 +195,64 @@ size_t ValueHistory::backfill(size_t i, int window, const Point *pts) {
     return 0;
   Window &w = this->entries_[i].win[window];
   const int n = sizes::HISTORY_POINTS;
-  // The server's last point is the one still open here, so its own `count` closed points are
-  // the server's [n - 1 - count, n - 1): the server fills [0, n - 1 - count) before them.
-  const int fill = n - 1 - static_cast<int>(w.count);
-  if (fill <= 0)
-    return 0;
+  const int count = static_cast<int>(w.count);
   size_t valued = 0;
+  // The server's last point is the one still open here, so the point recorded here `a` points
+  // before the newest closed one is the server's n - 2 - a. A gap recorded here (no value came:
+  // the stream was down, the value stale) takes the server's point (ADR-0052); a value recorded
+  // here always wins.
+  uint32_t replaced = 0;
+  for (int a = 0; a < count && n - 2 - a >= 0; a++) {
+    Point &own = w.ring[(static_cast<int>(w.head) - 1 - a + 2 * n) % n];
+    const Point &srv = pts[n - 2 - a];
+    if (own.gap() && !srv.gap()) {
+      own = srv;
+      replaced++;
+    }
+  }
+  valued += replaced;
+  // Before the points recorded here: the server's [0, n - 1 - count), placed only if one of them
+  // has a value (else the window is left as it is).
+  const int fill = n - 1 - count;
+  size_t older = 0;
   for (int k = 0; k < fill; k++) {
     if (!pts[k].gap())
-      valued++;
+      older++;
   }
-  if (valued == 0)
-    return 0;  // nothing to show: leave the window as it is
-  // The free slots just before the oldest point recorded here (count + fill <= n).
-  const int oldest = (static_cast<int>(w.head) - static_cast<int>(w.count) - fill + 2 * n) % n;
-  for (int k = 0; k < fill; k++)
-    w.ring[(oldest + k) % n] = pts[k];
-  w.count = static_cast<uint16_t>(w.count + fill);
-  w.appended += static_cast<uint32_t>(fill);  // graphs redraw
-  this->entries_[i].filled = true;
+  if (older > 0) {
+    // The free slots just before the oldest point recorded here (count + fill <= n).
+    const int oldest = (static_cast<int>(w.head) - count - fill + 2 * n) % n;
+    for (int k = 0; k < fill; k++)
+      w.ring[(oldest + k) % n] = pts[k];
+    w.count = static_cast<uint16_t>(w.count + fill);
+    w.appended += static_cast<uint32_t>(fill);
+    valued += older;
+  }
+  w.appended += replaced;  // graphs redraw
+  if (valued > 0)
+    this->entries_[i].filled = true;
   return valued;
+}
+
+size_t ValueHistory::request_refill(uint32_t now, uint32_t delay_ms) {
+  size_t asked = 0;
+  for (Entry &e : this->entries_) {
+    if (e.frozen)
+      continue;
+    bool gap = false;
+    for (int wi = 0; wi < this->windows_ && !gap; wi++) {
+      const Window &w = e.win[wi];
+      for (uint16_t k = 0; k < w.count && !gap; k++)
+        gap = w.ring[(w.head + sizes::HISTORY_POINTS - 1 - k) % sizes::HISTORY_POINTS].gap();
+    }
+    if (!gap)
+      continue;
+    e.backfilled = false;
+    e.backfill_tries = 0;
+    e.backfill_after_ms = now + delay_ms;
+    asked++;
+  }
+  return asked;
 }
 
 size_t ValueHistory::series(size_t i, int window, Point *out) const {

@@ -349,7 +349,8 @@ async function main(): Promise<void> {
     );
 
     // 4. Live values (SI) arrive via the layout-derived subscription and are shown converted.
-    const { ws } = await sk.stream(admin);
+    // `let`: the history step restarts the server, which closes this socket (reopened there).
+    let { ws } = await sk.stream(admin);
     const publish = (values: Record<string, number | boolean | string | object | null>) =>
       ws.send(
         JSON.stringify({
@@ -1702,24 +1703,47 @@ async function main(): Promise<void> {
     await sleep(800);
 
     // 9h2. History from the server (ADR-0049): restarted without the seeded curves, the graphs
-    //      come up full from the history stand-in (depth 10 min, SOG 1 h, pressure 6 h) except
-    //      the heading, an angle, which is never filled. Then a failing provider: asked once more
-    //      after a minute, the display records on its own meanwhile.
+    //      come up full from the history stand-in (depth 10 min, SOG 1 h, pressure 6 h), the
+    //      heading too, an angle averaged on the circle by the plugin (ADR-0052). Then the server
+    //      goes away and comes back: the hole the outage left is filled from the server
+    //      (ADR-0052; ESPHELM_TEST_REFILL_MS shortens the outage and the wait). Then a failing
+    //      provider: asked once more after a minute, the display records on its own meanwhile.
     sk.historySim.mode('ok');
     await fw.stop();
-    fw.start();
+    fw.start({ ESPHELM_TEST_REFILL_MS: '3000' });
     check(
       'history: the plugin says it has history',
       await fw.waitLog(/History from the server: available/, 20000),
     );
     check(
-      'history: three graphs filled from the server, not the heading',
-      (await fw.waitLog(/History: 3 of 3 values filled from the server/, 20000)) &&
-        fw.count(/History of hdg/) === 0,
+      'history: all four graphs filled from the server, the heading too (ADR-0052)',
+      (await fw.waitLog(/History: 4 of 4 values filled from the server/, 20000)) &&
+        fw.count(/History of hdg: \d+ points from the server/) === 1,
     );
     publish(graphPage);
     await sleep(1500);
     await fw.screenshot('99-history-backfilled', shots);
+    // The values were published once, so the points since are gaps by now (stale): the server
+    // goes away and comes back, and the display asks again for what it missed.
+    await sleep(20000);
+    const refillsBefore = fw.count(/History: \d+ of \d+ values filled from the server/);
+    await sk.restart();
+    ({ ws } = await sk.stream(admin));
+    check(
+      'history: back after an outage, the values with gaps ask the server again',
+      await fw.waitLog(/History: refilling [1-4] values after \d+ s offline/, 30000),
+    );
+    check(
+      'history: and are filled',
+      await fw.waitLog(
+        /History: [1-4] of [1-4] values filled from the server/,
+        30000,
+        refillsBefore + 1,
+      ),
+    );
+    publish(graphPage);
+    await sleep(1500);
+    await fw.screenshot('99b-history-refilled', shots);
     // A graph tile added in the editor while the display runs (the same layout, saved again):
     // the new value is asked for at once, without a restart; the others keep their history.
     {

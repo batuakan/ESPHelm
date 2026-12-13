@@ -112,16 +112,14 @@ struct Reader {
 
 /// Reads a history answer for series `key` with exactly `windows` windows into `out`
 /// (windows * HISTORY_POINTS points, oldest first per window, in `unit`'s display units; a gap
-/// is NaN). False, with the reason in `why`, if the answer is anything else, or `unit` wraps
-/// (angles are never filled, ADR-0049).
+/// is NaN). False, with the reason in `why`, if the answer is anything else.
+/// Angles (`unit` wraps, ADR-0052): the mean is wrapped into the unit's range and min and max,
+/// which the plugin sends unwrapped around the mean, are moved by the same whole turns, as
+/// ValueHistory stores the points it records.
 inline bool parse_history_backfill(const char *body, size_t len, const std::string &key, int windows,
                                    const units::UnitDef *unit, ValueHistory::Point *out, const char *&why) {
   using backfill_detail::Reader;
   why = "";
-  if (unit != nullptr && unit->has_wrap) {
-    why = "an angle";
-    return false;
-  }
   if (windows < 1 || windows > sizes::HISTORY_WINDOWS) {
     why = "bad window count";
     return false;
@@ -195,7 +193,14 @@ inline bool parse_history_backfill(const char *body, size_t len, const std::stri
             why = "a point is not three numbers";
             return false;
           }
-          pt = {conv(v[0]), conv(v[1]), conv(v[2])};
+          if (unit != nullptr && unit->has_wrap) {
+            const double linear = v[0] * unit->factor + unit->offset;
+            const double turn = units::to_display(v[0], *unit) - linear;  // whole turns
+            pt = {static_cast<float>(linear + turn), static_cast<float>(v[1] * unit->factor + unit->offset + turn),
+                  static_cast<float>(v[2] * unit->factor + unit->offset + turn)};
+          } else {
+            pt = {conv(v[0]), conv(v[1]), conv(v[2])};
+          }
         }
         if (!r.eat(']')) {
           why = "a window is long";
