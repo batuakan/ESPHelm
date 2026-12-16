@@ -16,6 +16,10 @@ import {
   type ClockTile,
   AUTOPILOT_DEFAULTS,
   ALARMS_DEFAULTS,
+  FORECAST_DEFAULTS,
+  FORECAST_MAX_DAYS,
+  type ForecastShow,
+  type ForecastTile,
   CHART_DEFAULTS,
   LABEL_PATTERN,
   POSITION_DEFAULT_DECIMALS,
@@ -83,6 +87,7 @@ import {
   type SlotName,
 } from '../layoutOps';
 import { engineFit } from '../sizing';
+import { useServerForecast } from '../serverForecast';
 import { HistoryPreview, type PreviewSeries } from './HistoryPreview';
 import { withServerZones } from './Previews';
 
@@ -1282,6 +1287,107 @@ function AlarmsFields(props: Common & { tile: AlarmsTile; sizeHint?: string; onC
   );
 }
 
+const FORECAST_SHOWS: { key: ForecastShow; name: string }[] = [
+  { key: 'wind', name: 'Wind' },
+  { key: 'rain', name: 'Rain' },
+  { key: 'none', name: 'Nothing' },
+];
+const FORECAST_WIND_UNITS = ['kn', 'mps', 'kmh', 'mph'] as const;
+
+/** Forecast tiles (ADR-0055): days, units and the line under the temperatures; no paths. */
+function ForecastFields(
+  props: Common & { tile: ForecastTile; sizeHint?: string; onChange(patch: Patch): void },
+) {
+  const { tile, onChange } = props;
+  const { real } = useServerForecast();
+  const show = tile.show ?? FORECAST_DEFAULTS.show;
+  const days = tile.days ?? FORECAST_DEFAULTS.days;
+  const temperature = tile.temperatureUnit ?? FORECAST_DEFAULTS.temperatureUnit;
+  const wind = tile.windUnit ?? FORECAST_DEFAULTS.windUnit;
+  return (
+    <>
+      {props.sizeHint && <p className="hint size-hint">{props.sizeHint}</p>}
+      {!real && (
+        <p className="hint" data-testid="forecast-example">
+          The server has no forecast, so the preview shows an example. Forecast tiles need a weather
+          provider for SignalK's Weather API, such as the signalk-virtual-weather-sensors plugin, and
+          the vessel's position.
+        </p>
+      )}
+      <LabelField label={tile.label ?? ''} placeholder={FORECAST_DEFAULTS.label} onChange={onChange} />
+      <label className="field">
+        <span>Days</span>
+        <select
+          value={days}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            onChange({ days: n === FORECAST_DEFAULTS.days ? undefined : n });
+          }}
+          aria-label="Days"
+        >
+          {Array.from({ length: FORECAST_MAX_DAYS }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <small className="hint">Today first. Days that don't fit the tile are left out.</small>
+      </label>
+      <label className="field">
+        <span>Temperature</span>
+        <select
+          value={temperature}
+          onChange={(e) =>
+            onChange({
+              temperatureUnit:
+                e.target.value === FORECAST_DEFAULTS.temperatureUnit ? undefined : e.target.value,
+            })
+          }
+          aria-label="Temperature unit"
+        >
+          <option value="degC">{UNITS.degC.label}</option>
+          <option value="degF">{UNITS.degF.label}</option>
+        </select>
+      </label>
+      <fieldset className="settings-group" role="radiogroup" aria-label="Under the temperatures">
+        <legend>Under the temperatures</legend>
+        {FORECAST_SHOWS.map(({ key, name }) => (
+          <label key={key} className="check">
+            <input
+              type="radio"
+              name={`forecast-show-${tile.id}`}
+              checked={show === key}
+              onChange={() => onChange({ show: key === FORECAST_DEFAULTS.show ? undefined : key })}
+              aria-label={name}
+            />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+      {show === 'wind' && (
+        <label className="field">
+          <span>Wind</span>
+          <select
+            value={wind}
+            onChange={(e) =>
+              onChange({
+                windUnit: e.target.value === FORECAST_DEFAULTS.windUnit ? undefined : e.target.value,
+              })
+            }
+            aria-label="Wind unit"
+          >
+            {FORECAST_WIND_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {UNITS[u].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
 function ClockFields(props: Common & { tile: ClockTile; onChange(patch: Patch): void }) {
   const { tile, onChange } = props;
   const show = tile.show ?? CLOCK_DEFAULTS.show;
@@ -2032,6 +2138,8 @@ export function TileDrawer(
         ? tile.label || 'Battery'
         : tile.type === 'weather'
         ? tile.label || 'Weather'
+        : tile.type === 'forecast'
+        ? tile.label || 'Weather forecast'
         : tile.label ||
           (tile.type === 'position' ? 'Position' : tile.type === 'clock' ? 'Clock' : tile.id);
   return (
@@ -2084,6 +2192,15 @@ export function TileDrawer(
         />
       ) : tile.type === 'weather' ? (
         <WeatherFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          sizeHint={props.sizeHint}
+          onChange={onChange}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'forecast' ? (
+        <ForecastFields
           tile={tile}
           paths={props.paths}
           values={props.values}

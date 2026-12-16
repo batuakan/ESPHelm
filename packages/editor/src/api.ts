@@ -1,6 +1,13 @@
 // Client for the signalk-esphelm editor API (docs/plugin-api.md). Same-origin requests carry
 // the SignalK login cookie; the editor API needs an admin login.
-import type { Hello, HistoryBackfill, Layout, UnitDef, ValidationError } from '@esphelm/schema';
+import type {
+  Forecast,
+  Hello,
+  HistoryBackfill,
+  Layout,
+  UnitDef,
+  ValidationError,
+} from '@esphelm/schema';
 import type { SignalkDevice } from './access';
 
 export const API = '/plugins/esphelm/api';
@@ -183,6 +190,8 @@ export function createApi(fetchImpl: Fetch = (input, init) => fetch(input, init)
         'GET',
         `/history?path=${encodeURIComponent(path)}${unit ? `&unit=${encodeURIComponent(unit)}` : ''}`,
       ),
+    /** The forecast as displays get it, for the previews (ADR-0055); none (204) without one. */
+    forecast: (days: number) => call<Forecast | undefined>('GET', `/forecast?days=${days}`),
     firmware: () => call<FirmwareImage[]>('GET', '/firmware'),
     uploadFirmware: (file: Blob) =>
       call<FirmwareImage & { removed: string[] }>('POST', '/firmware', file),

@@ -232,7 +232,8 @@ export function GridCanvas(props: Props) {
                 tile.type === 'engine' ||
                 tile.type === 'alarms' ||
                 tile.type === 'battery' ||
-                tile.type === 'weather'
+                tile.type === 'weather' ||
+                tile.type === 'forecast'
                   ? ''
                   : tile.type === 'clock'
                     ? [tile.label, tile.utc ? 'UTC' : ''].filter(Boolean).join(' ')
@@ -248,7 +249,7 @@ export function GridCanvas(props: Props) {
                 autopilotTier={tile.type === 'autopilot' ? props.autopilotTier(tile) : undefined}
                 graphAxis={tile.type === 'graph' ? props.graphAxis(tile) : undefined}
                 tapeWidth={tile.type === 'heading_tape' ? props.tileWidth(tile) : undefined}
-                timeZone={tile.type === 'clock' ? props.timeZone : undefined}
+                timeZone={tile.type === 'clock' || tile.type === 'forecast' ? props.timeZone : undefined}
                 chart={
                   tile.type === 'chart'
                     ? {
@@ -263,11 +264,13 @@ export function GridCanvas(props: Props) {
                 alarmsBox={tile.type === 'alarms' ? (props.tileSize?.(tile) ?? { width: 480, height: 240 }) : undefined}
                 batteryBox={tile.type === 'battery' ? (props.tileSize?.(tile) ?? { width: 440, height: 200 }) : undefined}
                 weatherBox={tile.type === 'weather' ? (props.tileSize?.(tile) ?? { width: 440, height: 440 }) : undefined}
+                forecastBox={tile.type === 'forecast' ? (props.tileSize?.(tile) ?? { width: 440, height: 160 }) : undefined}
                 fontLines={
                   tile.type === 'engine' ||
                   tile.type === 'alarms' ||
                   tile.type === 'battery' ||
-                  tile.type === 'weather'
+                  tile.type === 'weather' ||
+                  tile.type === 'forecast'
                     ? props.fontLines
                     : undefined
                 }

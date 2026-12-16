@@ -31,6 +31,7 @@ import {
   type TileType,
 } from '@esphelm/schema';
 import { ServerHistoryContext, useServerHistoryStore } from './serverHistory';
+import { ServerForecastContext, useServerForecastStore } from './serverForecast';
 import { ApiError, createApi, orderDevices, type Api, type ChartInfo, type Device, type PathInfo } from './api';
 import type { SignalkDevice } from './access';
 import { formatValue } from './format';
@@ -324,6 +325,12 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
   }, [theme]);
 
   const validation = useMemo(() => (layout ? validateLayout(layout) : null), [layout]);
+  // The forecast for forecast tile previews (ADR-0055), asked while the layout has one.
+  const hasForecast = useMemo(
+    () => !!layout?.pages.some((p) => p.tiles.some((t) => t.type === 'forecast')),
+    [layout],
+  );
+  const serverForecast = useServerForecastStore(api, hasForecast);
   const problems = validation?.errors ?? [];
   const problemTargets = useMemo(
     () => problems.map((p) => ({ problem: p, target: layout ? targetForPointer(layout, p.pointer) : undefined })),
@@ -356,7 +363,8 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     });
     if (!r) return edit(null, 'No free cell there. Make the grid bigger or move a tile.');
     // A first clock gets this computer's time zone, so it shows what the clock on the wall does.
-    edit(type === 'clock' ? withBrowserTimeZone(r.layout) : r.layout);
+    // Clocks and forecasts ("Today") need the time zone; the browser's is the best first guess.
+    edit(type === 'clock' || type === 'forecast' ? withBrowserTimeZone(r.layout) : r.layout);
     setSelection({ id: r.id });
   };
 
@@ -620,6 +628,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
 
   return (
     <ServerHistoryContext.Provider value={serverHistory}>
+    <ServerForecastContext.Provider value={serverForecast}>
     <div className={`app ${drawerOpen ? 'has-drawer' : ''}`}>
       <header className="topbar">
         <h1>ESPHelm</h1>
@@ -903,6 +912,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
                     zones={serverZones}
                     footer={device?.hello.capabilities.touch !== false}
                     sound={device?.hello.capabilities.sound === true}
+                    forecast={serverForecast.forecast}
                     onState={setCanvasState}
                   />
                   {overCanvas && renderGrid(overCanvas)}
@@ -1017,6 +1027,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
         />
       )}
     </div>
+    </ServerForecastContext.Provider>
     </ServerHistoryContext.Provider>
   );
 }

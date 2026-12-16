@@ -55,6 +55,7 @@ import type { ChartInfo } from '../api';
 import { ChartPreview } from './ChartPreview';
 import { BatteryPreview } from './BatteryPreview';
 import { WeatherPreview } from './WeatherPreview';
+import { ForecastPreview } from './ForecastPreview';
 import { EnginePreview } from './EnginePreview';
 import type { AutopilotTier, RoseTier } from '../sizing';
 
@@ -332,6 +333,8 @@ export function TilePreview(props: {
   batteryBox?: { width: number; height: number };
   /** Weather only: the tile's size on the display, in pixels (its rows depend on it). */
   weatherBox?: { width: number; height: number };
+  /** Forecast only: the tile's size on the display, in pixels (its days depend on it). */
+  forecastBox?: { width: number; height: number };
 }) {
   const { values } = props;
   const tile = withServerZones(props.tile, props.serverZones);
@@ -377,6 +380,15 @@ export function TilePreview(props: {
         values={values}
         box={props.weatherBox ?? { width: 440, height: 440 }}
         fontLines={props.fontLines}
+      />
+    );
+  if (tile.type === 'forecast')
+    return (
+      <ForecastPreview
+        tile={tile}
+        box={props.forecastBox ?? { width: 440, height: 160 }}
+        fontLines={props.fontLines}
+        timeZone={props.timeZone}
       />
     );
   if (tile.type === 'engine')
