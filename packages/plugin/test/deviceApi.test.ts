@@ -79,6 +79,7 @@ describe('POST hello', () => {
       layoutEtag: null,
       security: 'enabled',
       history: false,
+      forecast: false,
     });
     expect(lastVersion(h.deltas, ID)).toBeNull();
   });

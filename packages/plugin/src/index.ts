@@ -37,14 +37,22 @@ export default function esphelmPlugin(app: ServerAPI): Plugin {
             "After a restart a display asks for the recent values of its graphs and history popups from SignalK's History API, so they don't start empty. Needs a history provider plugin.",
           default: true,
         },
+        weatherForecast: {
+          type: 'boolean',
+          title: 'Forecast tiles from the Weather API',
+          description:
+            "Forecast tiles show the next days from SignalK's Weather API for the vessel's position. Needs a weather provider plugin, such as signalk-virtual-weather-sensors.",
+          default: true,
+        },
       },
     }),
-    // A plugin never configured starts with no settings: both settings are on by default.
+    // A plugin never configured starts with no settings: every setting is on by default.
     start: (config: object) => {
       const c = config as PluginConfig | undefined;
       service.start({
         demoDisplays: c?.demoDisplays !== false,
         historyBackfill: c?.historyBackfill !== false,
+        weatherForecast: c?.weatherForecast !== false,
       });
     },
     stop: () => service.stop(),

@@ -1,9 +1,10 @@
 import { createReadStream } from 'node:fs';
-import { HISTORY, validateHello } from '@esphelm/schema';
+import { FORECAST_MAX_DAYS, HISTORY, validateHello } from '@esphelm/schema';
 import type { IRouter, Request, Response } from 'express';
 import { authorizeDevice } from './auth.js';
 import { isDemoId } from './demo.js';
 import { ifNoneMatchHits } from './etag.js';
+import { ForecastError } from './forecast.js';
 import { HistoryError } from './history.js';
 import { versionPath, type Service } from './service.js';
 import { updateActive, type DeviceUpdate, type Store } from './store.js';
@@ -22,6 +23,7 @@ function requireStore(service: Service, res: Response): Store | undefined {
  *   POST /signalk/v1/api/esphelm/devices/hello
  *   GET  /signalk/v1/api/esphelm/devices/:id/layout   (ETag / If-None-Match -> 304)
  *   GET  /signalk/v1/api/esphelm/devices/:id/history/:key?windows=N  (recorded values, ADR-0049)
+ *   GET  /signalk/v1/api/esphelm/devices/:id/forecast?days=N  (the next days, ADR-0055)
  *   GET  /signalk/v1/api/esphelm/tiles/:chart/:z/:x/:y  (raw RGB565 chart tile, ADR-0012)
  *   GET  /signalk/v1/api/esphelm/routes/:id           (the route's points, ETag; ADR-0037)
  *   POST /signalk/v1/api/esphelm/notifications/ack     { path } (silence an alarm, ADR-0014)
@@ -65,6 +67,11 @@ export function registerDeviceApi(router: IRouter, service: Service): IRouter {
       // Whether the display should ask for its recorded values (ADR-0049).
       history: await service.history.available(
         service.historyBackfill,
+        req.header('Authorization'),
+      ),
+      // Whether forecast tiles can ask for the forecast (ADR-0055).
+      forecast: await service.forecast.available(
+        service.weatherForecast,
         req.header('Authorization'),
       ),
     });
@@ -147,6 +154,45 @@ export function registerDeviceApi(router: IRouter, service: Service): IRouter {
       }
     },
   );
+
+  router.get(`${DEVICE_API_PREFIX}/devices/:id/forecast`, async (req: Request, res: Response) => {
+    const store = requireStore(service, res);
+    if (!store) return;
+    const id = String(req.params.id);
+    const auth = authorizeDevice(req, service.security, id);
+    if (!auth.ok) {
+      res.status(auth.status).json({ error: auth.error, message: auth.message });
+      return;
+    }
+    const device = store.getDevice(id);
+    if (!device || device.demo) {
+      res.status(404).json({ error: 'NOT_REGISTERED', message: 'send hello first' });
+      return;
+    }
+    const days = Number(req.query.days ?? 5);
+    if (!Number.isInteger(days) || days < 1 || days > FORECAST_MAX_DAYS) {
+      res
+        .status(400)
+        .json({ error: 'INVALID_DAYS', message: `days must be 1 to ${FORECAST_MAX_DAYS}` });
+      return;
+    }
+    const authorization = req.header('Authorization');
+    if (!(await service.forecast.available(service.weatherForecast, authorization))) {
+      res.status(404).json({ error: 'NO_FORECAST', message: 'no weather provider, or turned off' });
+      return;
+    }
+    try {
+      const body = await service.forecast.forecast(days, authorization);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(body);
+    } catch (err) {
+      if (err instanceof ForecastError) {
+        res.status(err.status).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({ error: 'FORECAST_FAILED', message: String(err) });
+    }
+  });
 
   router.get(`${DEVICE_API_PREFIX}/tiles/:chart/:z/:x/:y`, async (req: Request, res: Response) => {
     const auth = authorizeDevice(req, service.security);

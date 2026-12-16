@@ -7,6 +7,12 @@ import { Store, type DeviceRecord, type StoredLayout } from './store.js';
 import { resourcesChartSource, TileService, type ChartSource } from './tiles.js';
 import { resourcesRouteSource, RouteService, type RouteSource } from './routes.js';
 import { HistoryService, serverHistorySource, type HistorySource } from './history.js';
+import {
+  ForecastService,
+  selfPosition,
+  serverWeatherSource,
+  type WeatherSource,
+} from './forecast.js';
 
 export const PLUGIN_ID = 'esphelm';
 
@@ -47,6 +53,8 @@ export interface ServiceOptions {
   routes?: RouteSource;
   /** SignalK's History API (ADR-0049); tests provide a fake. */
   history?: HistorySource;
+  /** SignalK's Weather API (ADR-0055); tests provide a fake. */
+  weather?: WeatherSource;
   /** Where Check GitHub looks (tests point it elsewhere). */
   releasesUrl?: string;
   fetch?: typeof fetch;
@@ -58,6 +66,8 @@ export interface PluginConfig {
   demoDisplays?: boolean;
   /** Displays fill their recorded history from the server's History API (ADR-0049); on unless turned off. */
   historyBackfill?: boolean;
+  /** Forecast tiles get the next days from the server's Weather API (ADR-0055); on unless turned off. */
+  weatherForecast?: boolean;
 }
 
 /**
@@ -78,7 +88,10 @@ export class Service {
   readonly alarms: AlarmAcks;
   /** Recorded values from SignalK's History API for displays (ADR-0049). */
   readonly history: HistoryService;
+  /** The next days from SignalK's Weather API for forecast tiles (ADR-0055). */
+  readonly forecast: ForecastService;
   private historyEnabled = false;
+  private forecastEnabled = false;
   private filtering = false;
 
   constructor(
@@ -98,6 +111,11 @@ export class Service {
       options.history ?? serverHistorySource(() => httpPort(host)),
       () => this.now().getTime(),
     );
+    this.forecast = new ForecastService(
+      options.weather ?? serverWeatherSource(() => httpPort(host)),
+      () => selfPosition(host.getSelfPath('navigation.position')),
+      () => this.now().getTime(),
+    );
   }
 
   start(config: PluginConfig = { demoDisplays: false }): void {
@@ -113,6 +131,7 @@ export class Service {
     store.syncDemos(config.demoDisplays === false ? [] : DEMO_DISPLAYS, this.now());
     this.store = store;
     this.historyEnabled = config.historyBackfill !== false;
+    this.forecastEnabled = config.weatherForecast !== false;
     const images = new FirmwareStore(this.host.getDataDirPath(), (msg) => {
       this.host.error(msg);
       this.host.setPluginError(msg);
@@ -160,6 +179,11 @@ export class Service {
   /** Whether displays may fill their history from the server (the setting, ADR-0049). */
   get historyBackfill(): boolean {
     return this.historyEnabled;
+  }
+
+  /** Whether forecast tiles may ask for the forecast (the setting, ADR-0055). */
+  get weatherForecast(): boolean {
+    return this.forecastEnabled;
   }
 
   get security(): SecurityMode {

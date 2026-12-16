@@ -1,4 +1,5 @@
 import {
+  FORECAST_MAX_DAYS,
   LABEL_PATTERN,
   TILE_SLOTS,
   QUANTITIES,
@@ -18,6 +19,7 @@ import {
   type FirmwareImage,
   type FirmwareStore,
 } from './firmware.js';
+import { ForecastError } from './forecast.js';
 import { HistoryError } from './history.js';
 import type { Service } from './service.js';
 import { updateActive, type DeviceRecord, type DeviceState, type Store } from './store.js';
@@ -86,6 +88,7 @@ function readBody(req: Request, limit: number): Promise<Buffer | 'too-large'> {
  *   GET    /plugins/esphelm/api/charts
  *   GET    /plugins/esphelm/api/routes/:id         (the route as displays get it, for the preview)
  *   GET    /plugins/esphelm/api/history?path=&unit= (a path's history, for the previews, 204 without one; ADR-0052)
+ *   GET    /plugins/esphelm/api/forecast?days=N (the forecast displays get, for the previews, 204 without one; ADR-0055)
  *   GET    /plugins/esphelm/api/layouts            GET|PUT|DELETE /plugins/esphelm/api/layouts/:id
  *   GET    /plugins/esphelm/api/devices            PUT|DELETE     /plugins/esphelm/api/devices/:id
  *   GET|POST /plugins/esphelm/api/firmware          DELETE /plugins/esphelm/api/firmware/:buildId
@@ -146,6 +149,38 @@ export function registerEditorApi(router: IRouter, service: Service): void {
         return;
       }
       res.status(502).json({ error: 'HISTORY_FAILED', message: String(err) });
+    }
+  });
+
+  // The forecast as displays get it (ADR-0055), for the forecast tile previews.
+  router.get(`${EDITOR_API_PREFIX}/forecast`, async (req: Request, res: Response) => {
+    const days = Number(req.query.days ?? FORECAST_MAX_DAYS);
+    if (!Number.isInteger(days) || days < 1 || days > FORECAST_MAX_DAYS) {
+      res
+        .status(400)
+        .json({ error: 'INVALID_DAYS', message: `days must be 1 to ${FORECAST_MAX_DAYS}` });
+      return;
+    }
+    const auth = { authorization: req.header('Authorization'), cookie: req.header('Cookie') };
+    // No provider (or no position yet) is the usual case, not an error: 204, as for history.
+    if (!(await service.forecast.available(service.weatherForecast, auth))) {
+      res.status(204).end();
+      return;
+    }
+    try {
+      const body = await service.forecast.forecast(days, auth);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(body);
+    } catch (err) {
+      if (err instanceof ForecastError && err.code === 'NO_POSITION') {
+        res.status(204).end();
+        return;
+      }
+      if (err instanceof ForecastError) {
+        res.status(err.status).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({ error: 'FORECAST_FAILED', message: String(err) });
     }
   });
 

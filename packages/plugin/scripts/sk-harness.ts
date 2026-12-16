@@ -51,6 +51,8 @@ export interface SignalKHarness {
   log(): string;
   /** The history stand-in's mode ("ok", "empty" or "fail"), and how many queries it has had. */
   historySim: { mode(m: 'ok' | 'empty' | 'fail'): void; count(): number };
+  /** The weather stand-in's mode ("ok", "empty" or "fail"), and how many forecasts it has given. */
+  weatherSim: { mode(m: 'ok' | 'empty' | 'fail'): void; count(): number };
   json(
     method: string,
     path: string,
@@ -283,6 +285,60 @@ module.exports = (app) => ({
 `;
 
 /**
+ * A stand-in for a weather provider plugin (SignalK's Weather API, ADR-0055), shaped like
+ * signalk-virtual-weather-sensors' Open-Meteo daily forecasts: eight days from 2030-01-07 (fixed
+ * dates, so screenshots show the same weekdays every day; the display has no clock then), each
+ * with a description, temperatures, wind and rain. The file `weather-sim-mode` switches it: "ok"
+ * (default), "empty" (no days) or "fail" (every query throws). Forecasts asked are counted in
+ * `weather-sim-count`; the position asked for is written to `weather-sim-position`.
+ */
+const WEATHER_SIM_PLUGIN = (modeFile: string, countFile: string, positionFile: string) => `
+const fs = require('fs');
+const DAYS = [
+  ['2030-01-07', 'Partly cloudy', 4, 9, 6, 225, 0],
+  ['2030-01-08', 'Light rain', 6, 10, 9, 200, 4.2],
+  ['2030-01-09', 'Heavy rain showers', 7, 11, 13, 180, 18],
+  ['2030-01-10', 'Overcast', 5, 8, 7, 270, 0.4],
+  ['2030-01-11', 'Clear sky', -2, 6, 4, 315, 0],
+  ['2030-01-12', 'Rain and thunder', 6, 12, 11, 190, 9],
+  ['2030-01-13', 'Fog', 3, 6, 2, 90, 0],
+  ['2030-01-14', 'Moderate snowfall', -4, 0, 8, 20, 6],
+];
+const mode = () => { try { return fs.readFileSync(${JSON.stringify(modeFile)}, 'utf8').trim(); } catch { return 'ok'; } };
+const count = () => { let n = 0; try { n = Number(fs.readFileSync(${JSON.stringify(countFile)}, 'utf8')) || 0; } catch {} fs.writeFileSync(${JSON.stringify(countFile)}, String(n + 1)); };
+module.exports = (app) => ({
+  id: 'esphelm-weather-sim',
+  name: 'ESPHelm e2e weather stand-in',
+  schema: {},
+  start() {
+    app.registerWeatherProvider({
+      name: 'ESPHelm e2e weather stand-in',
+      methods: {
+        async getObservations() { return []; },
+        async getWarnings() { return []; },
+        async getForecasts(position, type, options) {
+          count();
+          fs.writeFileSync(${JSON.stringify(positionFile)}, JSON.stringify(position));
+          const m = mode();
+          if (m === 'fail') throw new Error('weather stand-in: failing on purpose');
+          if (m === 'empty' || type !== 'daily') return [];
+          const n = options && options.maxCount ? options.maxCount : DAYS.length;
+          return DAYS.slice(0, n).map(([date, description, low, high, wind, from, rain]) => ({
+            date: date + 'T00:00:00.000Z',
+            type: 'daily',
+            description,
+            outside: { minTemperature: low + 273.15, maxTemperature: high + 273.15, precipitationVolume: rain / 1000 },
+            wind: { speedTrue: wind, directionTrue: from * Math.PI / 180, gust: wind * 1.5 },
+          }));
+        },
+      },
+    });
+  },
+  stop() {},
+});
+`;
+
+/**
  * Start the server. SIGNALK_SERVER=/path/to/bin/signalk-server picks an install; default: the
  * first `signalk-server` on PATH. `port` fixes the HTTP port (default: a free one);
  * `sampleData` feeds the server's bundled NMEA 0183 sample (live wind, speed, depth, ...);
@@ -299,6 +355,8 @@ export async function startSignalK(
     chartSim?: boolean;
     /** The history provider stand-in above (servers with the History API: 2.19 and later). */
     historySim?: boolean;
+    /** The weather provider stand-in above (servers with the Weather API). */
+    weatherSim?: boolean;
     /**
      * HTTPS and WSS on `port` with the server's own self-signed certificate (generated into the
      * config dir as ssl-cert.pem / ssl-key.pem); the plain port then only redirects. The harness's
@@ -404,6 +462,32 @@ export async function startSignalK(
       JSON.stringify({ enabled: true, configuration: {} }),
     );
     dependencies['esphelm-history-sim'] = '*';
+  }
+  if (opts.weatherSim) {
+    const sim = join(config, 'node_modules', 'esphelm-weather-sim');
+    mkdirSync(sim);
+    writeFileSync(
+      join(sim, 'package.json'),
+      JSON.stringify({
+        name: 'esphelm-weather-sim',
+        version: '1.0.0',
+        main: 'index.js',
+        keywords: ['signalk-node-server-plugin'],
+      }),
+    );
+    writeFileSync(
+      join(sim, 'index.js'),
+      WEATHER_SIM_PLUGIN(
+        join(config, 'weather-sim-mode'),
+        join(config, 'weather-sim-count'),
+        join(config, 'weather-sim-position'),
+      ),
+    );
+    writeFileSync(
+      join(config, 'plugin-config-data', 'esphelm-weather-sim.json'),
+      JSON.stringify({ enabled: true, configuration: {} }),
+    );
+    dependencies['esphelm-weather-sim'] = '*';
   }
   writeFileSync(
     join(config, 'package.json'),
@@ -514,6 +598,12 @@ export async function startSignalK(
       '/signalk/v2/api/history/_providers/_default/esphelm-history-sim',
       admin,
     ).catch(() => undefined);
+  if (opts.weatherSim)
+    await json(
+      'POST',
+      '/signalk/v2/api/weather/_providers/_default/esphelm-weather-sim',
+      admin,
+    ).catch(() => undefined);
 
   const approve: SignalKHarness['approve'] = (clientId, permissions, expiration = 'NEVER') =>
     json('PUT', `/skServer/security/access/requests/${clientId}/approved`, admin, {
@@ -534,6 +624,16 @@ export async function startSignalK(
       count: () => {
         try {
           return Number(readFileSync(join(config, 'history-sim-count'), 'utf8')) || 0;
+        } catch {
+          return 0;
+        }
+      },
+    },
+    weatherSim: {
+      mode: (m) => writeFileSync(join(config, 'weather-sim-mode'), m),
+      count: () => {
+        try {
+          return Number(readFileSync(join(config, 'weather-sim-count'), 'utf8')) || 0;
         } catch {
           return 0;
         }
