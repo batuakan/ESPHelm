@@ -1046,6 +1046,56 @@ async function main(): Promise<void> {
     //      Five days in columns, three with rain in °F, seven in rows, two without a third line;
     //      night; a page of seven days with the wind (arrows, gusts) over five with rain; then
     //      a restart that can't reach the provider shows the answer kept in flash.
+    // Nine pages with a value tile each (the page list, 9b6); page ids double as titles' fallback.
+    const PAGE_TITLES = [
+      'Wind',
+      'Speeds',
+      '',
+      'Engine room temperatures and pressures',
+      'Batteries',
+      'Tanks',
+      'Anchor watch',
+      'Sail trim',
+      'Weather',
+    ];
+    const PAGE_IDS = [
+      'wind',
+      'speeds',
+      'depth',
+      'engine',
+      'batteries',
+      'tanks',
+      'anchor',
+      'trim',
+      'weather',
+    ];
+    const pagesLayout = {
+      version: 1,
+      id: 'pages',
+      theme: 'day',
+      pages: PAGE_IDS.map((id, i) => ({
+        kind: 'grid',
+        id,
+        ...(PAGE_TITLES[i] ? { title: PAGE_TITLES[i] } : {}),
+        grid: { cols: 1, rows: 1 },
+        tiles: [
+          {
+            type: 'value',
+            id: `${id}-v`,
+            x: 0,
+            y: 0,
+            w: 1,
+            h: 1,
+            path: 'navigation.speedOverGround',
+          },
+        ],
+      })),
+    };
+    const putPages = async (layout: unknown, n: number, pages = 9) => {
+      await json('PUT', '/plugins/esphelm/api/layouts/pages', admin, layout);
+      await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'pages' });
+      return fw.waitLog(new RegExp(`Showing fetched layout "pages" \\(${pages} pages`), 15000, n);
+    };
     const forecastLayout = fixture('valid/forecast.json');
     const putForecast = async (layout: unknown, n: number) => {
       await json('PUT', '/plugins/esphelm/api/layouts/forecast', admin, layout);
@@ -1094,6 +1144,43 @@ async function main(): Promise<void> {
     await fw.screenshot('forecast-04-kept', shots);
     sk.weatherSim.mode('ok');
     publish({ 'navigation.position': lastPosition });
+
+    // 9b6. The page list (ADR-0056): the footer's title opens a list of every page, scrolled to
+    //      the one shown; a tap on a row shows that page, X keeps the page, tiles under the list
+    //      can't be tapped, and a new layout closes it.
+    check('page list: the many-pages layout renders', await putPages(pagesLayout, 1));
+    const pagesTap = (part = '') =>
+      writeFileSync(join(fw.workDir, 'esphelm_tap_request'), part ? `@pages ${part}` : '@pages');
+    const pagesNext = (re: RegExp, ms = 15000) => fw.waitLog(re, ms, fw.count(re) + 1);
+    pagesTap();
+    check('page list: the footer title opens it', await pagesNext(/Page list opened \(9 pages\)/));
+    await sleep(1000);
+    await fw.screenshot('pages-01-list', shots);
+    pagesTap('page=7');
+    check('page list: a row shows its page', await pagesNext(/Page 8\/9 "trim"/));
+    await sleep(1000);
+    await fw.screenshot('pages-02-chosen', shots);
+    pagesTap();
+    await pagesNext(/Page list opened/);
+    const pagesShown = fw.count(/Page \d+\/9 /);
+    writeFileSync(join(fw.workDir, 'esphelm_tap_request'), 'trim-v');
+    check(
+      'page list: tiles under it are not tapped',
+      await pagesNext(/trim-v is under the page list/),
+    );
+    pagesTap('close');
+    check('page list: X closes it', await pagesNext(/Page list closed/));
+    await sleep(500);
+    check('page list: X keeps the page', fw.count(/Page \d+\/9 /) === pagesShown);
+    pagesTap();
+    await pagesNext(/Page list opened/);
+    check(
+      'page list: a new layout closes it',
+      await putPages({ ...pagesLayout, pages: pagesLayout.pages.slice(0, 8) }, 1, 8),
+    );
+    writeFileSync(join(fw.workDir, 'esphelm_tap_request'), 'trim-v');
+    await sleep(1000);
+    check('page list: tiles answer again', fw.count(/is under the page list/) === 1);
 
     // 9c. Display settings (ADR-0015): the start page, day/night by environment.sun, and the
     //     screen switching off without a touch (woken by an alarm and by a touch). The SDL
@@ -2637,6 +2724,22 @@ async function main(): Promise<void> {
     );
     await fw720.stop();
 
+    // 12h2. The page list at 720 (ADR-0056), from a seeded layout of nine pages.
+    writeFileSync(
+      join(work720, 'esphelm_cur.bin'),
+      cacheRecord(JSON.stringify(pagesLayout), '"seed-pages"'),
+    );
+    fw720.start();
+    check(
+      '720 build shows the many-pages layout',
+      await fw720.waitLog(/Showing cached layout "pages" \(9 pages/),
+    );
+    writeFileSync(join(work720, 'esphelm_tap_request'), '@pages');
+    check('720 build opens the page list', await fw720.waitLog(/Page list opened \(9 pages\)/));
+    await sleep(1000);
+    await fw720.screenshot('pages-03-list-720', shots);
+    await fw720.stop();
+
     // 12i. Screens that aren't square (ADR-0028), the 1280x800 build offline from seeded caches:
     //      a square layout stretched to it and the settings panel; then a layout designed for
     //      the screen mounted sideways (settings.rotation 90): turned to 800x1280 before its page
@@ -2962,6 +3065,16 @@ async function main(): Promise<void> {
     publishMono(instrumentValues);
     await sleep(2500);
     await monoShot('mono-08-engine');
+    // The page list (ADR-0056) in black and white.
+    tapMono('@pages');
+    check(
+      'mono: the footer title opens the page list',
+      await monoNext(/Page list opened \(2 pages\)/),
+    );
+    await sleep(1000);
+    await monoShot('pages-04-list-mono');
+    tapMono('@pages close');
+    await monoNext(/Page list closed/);
     publishMono({
       ...instrumentValues,
       'propulsion.p0.revolutions': 70, // 4200 rpm: the alarm zone
