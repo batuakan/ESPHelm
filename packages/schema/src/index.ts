@@ -9,6 +9,7 @@ export * from './clock.js';
 export * from './alarms.js';
 export * from './battery.js';
 export * from './weather.js';
+export * from './forecast.js';
 export * from './engine.js';
 export * from './svgPath.js';
 export * from './valueZones.js';

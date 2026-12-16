@@ -1,0 +1,35 @@
+{
+  "description": "A forecast tile shows 1 to 7 days",
+  "expect": [
+    {
+      "code": "OUT_OF_RANGE",
+      "pointer": "/pages/0/tiles/0/days"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "p",
+        "grid": {
+          "cols": 3,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "forecast",
+            "id": "f",
+            "x": 0,
+            "y": 0,
+            "w": 3,
+            "h": 1,
+            "days": 9
+          }
+        ]
+      }
+    ]
+  }
+}

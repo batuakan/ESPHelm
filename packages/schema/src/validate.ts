@@ -1,4 +1,5 @@
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
+import { Forecast } from './forecast.js';
 import { Hello } from './hello.js';
 import { HistoryBackfill } from './historyBackfill.js';
 import { Layout } from './layout.js';
@@ -91,6 +92,7 @@ const validators = {
   ) as Record<string, ValidateFunction>,
   hello: ajv.compile(Hello),
   historyBackfill: ajv.compile(HistoryBackfill),
+  forecast: ajv.compile(Forecast),
 };
 
 function mapAjvErrors(errors: ErrorObject[] | null | undefined, base: string): ValidationError[] {
@@ -328,6 +330,14 @@ export function validateHistoryBackfill(input: unknown): ValidationResult<Histor
     return { ok: false, errors: mapAjvErrors(validators.historyBackfill.errors, '') };
   }
   return { ok: true, value: input as HistoryBackfill, errors: [] };
+}
+
+/** Validate a forecast answer from the plugin (ADR-0055). */
+export function validateForecast(input: unknown): ValidationResult<Forecast> {
+  if (!validators.forecast(input)) {
+    return { ok: false, errors: mapAjvErrors(validators.forecast.errors, '') };
+  }
+  return { ok: true, value: input as Forecast, errors: [] };
 }
 
 /** A scale's range and its zones: min below max, each zone from below to and inside the range. */

@@ -208,6 +208,20 @@ function renderSizesHeader(
   alarms: { rowHeight: number; ackWidth: number },
   battery: { linePercent: number; lineWidths: number; minBody: number },
   weather: { minMain: number; mainPercent: number; iconPercent: number },
+  forecast: {
+    minColumn: number;
+    minRow: number;
+    minIcon: number;
+    iconPercent: number;
+    rowThirdWidth: number;
+  },
+  forecastFetch: {
+    refreshMinutes: number;
+    retryMinutes: number;
+    staleHours: number;
+    maxBody: number;
+    maxDays: number;
+  },
   font: { referenceLine: number },
 ): string {
   return [
@@ -292,6 +306,21 @@ function renderSizesHeader(
     `inline constexpr int WEATHER_MIN_MAIN = ${weather.minMain};`,
     `inline constexpr int WEATHER_MAIN_PERCENT = ${weather.mainPercent};`,
     `inline constexpr int WEATHER_ICON_PERCENT = ${weather.iconPercent};`,
+    '',
+    '// Forecast tile (ADR-0055): columns at least this wide (rows this tall when the tile is taller',
+    '// than wide); the icon at least this many px, at most this % of a column; rows show the third',
+    '// line from this width.',
+    `inline constexpr int FORECAST_MIN_COLUMN = ${forecast.minColumn};`,
+    `inline constexpr int FORECAST_MIN_ROW = ${forecast.minRow};`,
+    `inline constexpr int FORECAST_MIN_ICON = ${forecast.minIcon};`,
+    `inline constexpr int FORECAST_ICON_PERCENT = ${forecast.iconPercent};`,
+    `inline constexpr int FORECAST_ROW_THIRD_WIDTH = ${forecast.rowThirdWidth};`,
+    '// Asked every REFRESH minutes, after RETRY when it failed; muted after STALE hours.',
+    `inline constexpr int FORECAST_REFRESH_MINUTES = ${forecastFetch.refreshMinutes};`,
+    `inline constexpr int FORECAST_RETRY_MINUTES = ${forecastFetch.retryMinutes};`,
+    `inline constexpr int FORECAST_STALE_HOURS = ${forecastFetch.staleHours};`,
+    `inline constexpr int FORECAST_MAX_BODY = ${forecastFetch.maxBody};`,
+    `inline constexpr int FORECAST_MAX_DAYS = ${forecastFetch.maxDays};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -529,6 +558,7 @@ export async function renderAll(): Promise<Record<string, string>> {
   const { Layout } = await import('../src/layout.js');
   const { Hello } = await import('../src/hello.js');
   const { HistoryBackfill } = await import('../src/historyBackfill.js');
+  const { Forecast } = await import('../src/forecast.js');
   const {
     WIND_ROSE_FIT,
     AUTOPILOT_FIT,
@@ -544,6 +574,8 @@ export async function renderAll(): Promise<Record<string, string>> {
     ALARMS_FIT,
     BATTERY_FIT,
     WEATHER_FIT,
+    FORECAST_FIT,
+    FORECAST_FETCH,
     FONT_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
@@ -576,6 +608,8 @@ export async function renderAll(): Promise<Record<string, string>> {
       ALARMS_FIT,
       BATTERY_FIT,
       WEATHER_FIT,
+      FORECAST_FIT,
+      FORECAST_FETCH,
       FONT_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
@@ -592,6 +626,8 @@ export async function renderAll(): Promise<Record<string, string>> {
       ALARMS_FIT,
       BATTERY_FIT,
       WEATHER_FIT,
+      FORECAST_FIT,
+      FORECAST_FETCH,
       FONT_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
@@ -601,5 +637,6 @@ export async function renderAll(): Promise<Record<string, string>> {
     'schema/layout.schema.json': renderJsonSchema(Layout),
     'schema/hello.schema.json': renderJsonSchema(Hello),
     'schema/history-backfill.schema.json': renderJsonSchema(HistoryBackfill),
+    'schema/forecast.schema.json': renderJsonSchema(Forecast),
   };
 }

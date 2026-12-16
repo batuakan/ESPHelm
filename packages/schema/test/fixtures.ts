@@ -256,6 +256,36 @@ export const WEATHER_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'weather.cases.json'), 'utf8'),
 ) as WeatherCases;
 
+/** Forecast tile cases (ADR-0055), shared by forecast.test.ts and the C++ tests. */
+export interface ForecastCases {
+  icons: { text: unknown; expected: string | null }[];
+  weekdays: { date: string; today: number | null; expected: string }[];
+  temps: { high: string; low: string; unit: string; expected: string }[];
+  rain: { m: number | null; expected: string }[];
+  wind: { speed: string; gust: string; unit: string; expected: string }[];
+  arrow: { dir: number | null; expected: number | null }[];
+  fit: {
+    width: number;
+    height: number;
+    line: number;
+    header: number;
+    days: number;
+    third: boolean;
+    expected: { count: number; vertical: boolean; third: boolean; icon: number };
+  }[];
+  answers: {
+    note: string;
+    raw: string;
+    ok: boolean;
+    days?: number;
+    first?: Record<string, string | number | null>;
+  }[];
+}
+
+export const FORECAST_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'forecast.cases.json'), 'utf8'),
+) as ForecastCases;
+
 /** History response cases (ADR-0049), shared by the TS validator and C++ parser tests. */
 export interface HistoryBackfillCase {
   note: string;

@@ -1,0 +1,580 @@
+{
+  "description": "Forecast tile (ADR-0055): forecastIcon() (the plugin), forecastWeekday(), forecastTemps(), forecastRain() and forecastFit() in src/forecast.ts and esphelm_forecast.h, and the answers validateForecast() and forecast_parse.h accept, must all reproduce these.",
+  "icons": [
+    {
+      "text": "Clear sky",
+      "expected": "sunny"
+    },
+    {
+      "text": "Mainly clear",
+      "expected": "partly_cloudy"
+    },
+    {
+      "text": "Partly cloudy",
+      "expected": "partly_cloudy"
+    },
+    {
+      "text": "Intermittent clouds",
+      "expected": "partly_cloudy"
+    },
+    {
+      "text": "Fair",
+      "expected": "partly_cloudy"
+    },
+    {
+      "text": "Overcast",
+      "expected": "cloudy"
+    },
+    {
+      "text": "Mostly cloudy",
+      "expected": "cloudy"
+    },
+    {
+      "text": "Cloudy",
+      "expected": "cloudy"
+    },
+    {
+      "text": "Fog",
+      "expected": "fog"
+    },
+    {
+      "text": "Depositing rime fog",
+      "expected": "fog"
+    },
+    {
+      "text": "Light drizzle",
+      "expected": "rainy"
+    },
+    {
+      "text": "Slight rain",
+      "expected": "rainy"
+    },
+    {
+      "text": "Rain showers",
+      "expected": "rainy"
+    },
+    {
+      "text": "Heavy rain",
+      "expected": "pouring"
+    },
+    {
+      "text": "Violent rain showers",
+      "expected": "pouring"
+    },
+    {
+      "text": "Light freezing drizzle",
+      "expected": "snowy_rainy"
+    },
+    {
+      "text": "Sleet",
+      "expected": "snowy_rainy"
+    },
+    {
+      "text": "Rain and snow",
+      "expected": "snowy_rainy"
+    },
+    {
+      "text": "Moderate snowfall",
+      "expected": "snowy"
+    },
+    {
+      "text": "Snow grains",
+      "expected": "snowy"
+    },
+    {
+      "text": "Thunderstorm",
+      "expected": "lightning"
+    },
+    {
+      "text": "Rain and thunder",
+      "expected": "lightning_rainy"
+    },
+    {
+      "text": "Thunderstorm with slight hail",
+      "expected": "lightning"
+    },
+    {
+      "text": "Hail",
+      "expected": "hail"
+    },
+    {
+      "text": "Sunny",
+      "expected": "sunny"
+    },
+    {
+      "text": "Windy",
+      "expected": null
+    },
+    {
+      "text": "",
+      "expected": null
+    },
+    {
+      "text": 3,
+      "expected": null
+    }
+  ],
+  "weekdays": [
+    {
+      "date": "2026-12-16",
+      "today": 20803,
+      "expected": "Today"
+    },
+    {
+      "date": "2026-12-16",
+      "today": null,
+      "expected": "Wed"
+    },
+    {
+      "date": "2026-12-17",
+      "today": 20803,
+      "expected": "Thu"
+    },
+    {
+      "date": "2026-12-20",
+      "today": 20803,
+      "expected": "Sun"
+    },
+    {
+      "date": "2027-01-01",
+      "today": 20803,
+      "expected": "Fri"
+    },
+    {
+      "date": "1970-01-01",
+      "today": null,
+      "expected": "Thu"
+    },
+    {
+      "date": "2026-13-01",
+      "today": 20803,
+      "expected": ""
+    },
+    {
+      "date": "2026-12-00",
+      "today": 20803,
+      "expected": ""
+    },
+    {
+      "date": "16-12-2026",
+      "today": 20803,
+      "expected": ""
+    },
+    {
+      "date": "2026-12-16T00:00:00Z",
+      "today": 20803,
+      "expected": ""
+    }
+  ],
+  "temps": [
+    {
+      "high": "8",
+      "low": "3",
+      "unit": "°C",
+      "expected": "8°/3°"
+    },
+    {
+      "high": "-2",
+      "low": "-11",
+      "unit": "°F",
+      "expected": "-2°/-11°"
+    },
+    {
+      "high": "8",
+      "low": "",
+      "unit": "°C",
+      "expected": "8°/--"
+    },
+    {
+      "high": "",
+      "low": "3",
+      "unit": "°C",
+      "expected": "--/3°"
+    },
+    {
+      "high": "",
+      "low": "",
+      "unit": "°C",
+      "expected": "--"
+    },
+    {
+      "high": "281",
+      "low": "276",
+      "unit": "K",
+      "expected": "281 K/276 K"
+    }
+  ],
+  "rain": [
+    {
+      "m": 0,
+      "expected": "0 mm"
+    },
+    {
+      "m": 4e-05,
+      "expected": "0 mm"
+    },
+    {
+      "m": 0.0024,
+      "expected": "2.4 mm"
+    },
+    {
+      "m": 0.00031,
+      "expected": "0.3 mm"
+    },
+    {
+      "m": 0.00999,
+      "expected": "10 mm"
+    },
+    {
+      "m": 0.0123,
+      "expected": "12 mm"
+    },
+    {
+      "m": 0.25,
+      "expected": "250 mm"
+    },
+    {
+      "m": -0.001,
+      "expected": "0 mm"
+    },
+    {
+      "m": null,
+      "expected": ""
+    }
+  ],
+  "fit": [
+    {
+      "width": 464,
+      "height": 140,
+      "line": 19,
+      "header": 22,
+      "days": 5,
+      "third": true,
+      "expected": {
+        "count": 5,
+        "vertical": false,
+        "third": true,
+        "icon": 55
+      }
+    },
+    {
+      "width": 464,
+      "height": 140,
+      "line": 19,
+      "header": 22,
+      "days": 5,
+      "third": false,
+      "expected": {
+        "count": 5,
+        "vertical": false,
+        "third": false,
+        "icon": 55
+      }
+    },
+    {
+      "width": 464,
+      "height": 100,
+      "line": 19,
+      "header": 22,
+      "days": 5,
+      "third": true,
+      "expected": {
+        "count": 5,
+        "vertical": false,
+        "third": true,
+        "icon": 21
+      }
+    },
+    {
+      "width": 464,
+      "height": 70,
+      "line": 19,
+      "header": 0,
+      "days": 5,
+      "third": true,
+      "expected": {
+        "count": 5,
+        "vertical": false,
+        "third": false,
+        "icon": 32
+      }
+    },
+    {
+      "width": 224,
+      "height": 140,
+      "line": 19,
+      "header": 22,
+      "days": 5,
+      "third": true,
+      "expected": {
+        "count": 4,
+        "vertical": false,
+        "third": true,
+        "icon": 33
+      }
+    },
+    {
+      "width": 100,
+      "height": 100,
+      "line": 19,
+      "header": 0,
+      "days": 5,
+      "third": true,
+      "expected": {
+        "count": 1,
+        "vertical": false,
+        "third": true,
+        "icon": 43
+      }
+    },
+    {
+      "width": 140,
+      "height": 464,
+      "line": 19,
+      "header": 22,
+      "days": 5,
+      "third": true,
+      "expected": {
+        "count": 5,
+        "vertical": true,
+        "third": false,
+        "icon": 35
+      }
+    },
+    {
+      "width": 224,
+      "height": 464,
+      "line": 19,
+      "header": 22,
+      "days": 7,
+      "third": true,
+      "expected": {
+        "count": 7,
+        "vertical": true,
+        "third": true,
+        "icon": 56
+      }
+    },
+    {
+      "width": 224,
+      "height": 464,
+      "line": 19,
+      "header": 22,
+      "days": 3,
+      "third": false,
+      "expected": {
+        "count": 3,
+        "vertical": true,
+        "third": false,
+        "icon": 56
+      }
+    },
+    {
+      "width": 40,
+      "height": 30,
+      "line": 19,
+      "header": 0,
+      "days": 3,
+      "third": true,
+      "expected": {
+        "count": 1,
+        "vertical": false,
+        "third": false,
+        "icon": 0
+      }
+    },
+    {
+      "width": 704,
+      "height": 160,
+      "line": 26,
+      "header": 30,
+      "days": 7,
+      "third": true,
+      "expected": {
+        "count": 7,
+        "vertical": false,
+        "third": true,
+        "icon": 52
+      }
+    },
+    {
+      "width": 150,
+      "height": 60,
+      "line": 19,
+      "header": 0,
+      "days": 2,
+      "third": true,
+      "expected": {
+        "count": 2,
+        "vertical": false,
+        "third": false,
+        "icon": 22
+      }
+    }
+  ],
+  "answers": [
+    {
+      "note": "five days, all fields",
+      "raw": "{\"updated\":\"2026-12-16T09:00:00Z\",\"days\":[{\"date\":\"2026-12-16\",\"icon\":\"rainy\",\"text\":\"Light rain\",\"low\":276.15,\"high\":281.15,\"wind\":7.2,\"gust\":11,\"dir\":3.93,\"rain\":0.0024},{\"date\":\"2026-12-17\",\"icon\":\"cloudy\",\"text\":\"Overcast\",\"low\":275,\"high\":279,\"wind\":5,\"dir\":4.7},{\"date\":\"2026-12-18\",\"icon\":\"sunny\",\"low\":272,\"high\":278},{\"date\":\"2026-12-19\",\"icon\":\"snowy\"},{\"date\":\"2026-12-20\"}]}",
+      "ok": true,
+      "days": 5,
+      "first": {
+        "date": "2026-12-16",
+        "icon": "rainy",
+        "text": "Light rain",
+        "low": 276.15,
+        "high": 281.15,
+        "wind": 7.2,
+        "gust": 11,
+        "dir": 3.93,
+        "rain": 0.0024
+      }
+    },
+    {
+      "note": "no days",
+      "raw": "{\"updated\":\"2026-12-16T09:00:00Z\",\"days\":[]}",
+      "ok": true,
+      "days": 0
+    },
+    {
+      "note": "a day without values",
+      "raw": "{\"updated\":\"2026-12-16T09:00:00Z\",\"days\":[{\"date\":\"2026-12-16\"}]}",
+      "ok": true,
+      "days": 1,
+      "first": {
+        "date": "2026-12-16",
+        "icon": null,
+        "text": ""
+      }
+    },
+    {
+      "note": "not JSON",
+      "raw": "{\"updated\":",
+      "ok": false
+    },
+    {
+      "note": "an array",
+      "raw": "[]",
+      "ok": false
+    },
+    {
+      "note": "no days array",
+      "raw": "{\"updated\":\"2026-12-16T09:00:00Z\"}",
+      "ok": false
+    },
+    {
+      "note": "no updated",
+      "raw": "{\"days\":[]}",
+      "ok": false
+    },
+    {
+      "note": "eight days",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"date\":\"2026-12-16\"},{\"date\":\"2026-12-17\"},{\"date\":\"2026-12-18\"},{\"date\":\"2026-12-19\"},{\"date\":\"2026-12-20\"},{\"date\":\"2026-12-21\"},{\"date\":\"2026-12-22\"},{\"date\":\"2026-12-23\"}]}",
+      "ok": false
+    },
+    {
+      "note": "a day without a date",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"icon\":\"sunny\"}]}",
+      "ok": false
+    },
+    {
+      "note": "a bad date",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"date\":\"16.12.2026\"}]}",
+      "ok": false
+    },
+    {
+      "note": "an unknown icon",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"date\":\"2026-12-16\",\"icon\":\"tornado\"}]}",
+      "ok": false
+    },
+    {
+      "note": "a temperature as text",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"date\":\"2026-12-16\",\"low\":\"3\"}]}",
+      "ok": false
+    },
+    {
+      "note": "text too long",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"date\":\"2026-12-16\",\"text\":\"Rain, then more rain later\"}]}",
+      "ok": false
+    },
+    {
+      "note": "text with a non-ASCII character",
+      "raw": "{\"updated\":\"x\",\"days\":[{\"date\":\"2026-12-16\",\"text\":\"Pluie l\\u00e9g\\u00e8re\"}]}",
+      "ok": false
+    }
+  ],
+  "wind": [
+    {
+      "speed": "12",
+      "gust": "18",
+      "unit": "kn",
+      "expected": "12-18 kn"
+    },
+    {
+      "speed": "12",
+      "gust": "",
+      "unit": "kn",
+      "expected": "12 kn"
+    },
+    {
+      "speed": "12",
+      "gust": "12",
+      "unit": "kn",
+      "expected": "12 kn"
+    },
+    {
+      "speed": "12",
+      "gust": "9",
+      "unit": "m/s",
+      "expected": "12 m/s"
+    },
+    {
+      "speed": "8",
+      "gust": "11",
+      "unit": "",
+      "expected": "8-11"
+    },
+    {
+      "speed": "",
+      "gust": "18",
+      "unit": "kn",
+      "expected": ""
+    },
+    {
+      "speed": "0",
+      "gust": "3",
+      "unit": "kn",
+      "expected": "0-3 kn"
+    }
+  ],
+  "arrow": [
+    {
+      "dir": 0,
+      "expected": 180
+    },
+    {
+      "dir": 3.141592653589793,
+      "expected": 0
+    },
+    {
+      "dir": 1.5707963267948966,
+      "expected": 270
+    },
+    {
+      "dir": 3.9269908169872414,
+      "expected": 45
+    },
+    {
+      "dir": -0.7853981633974483,
+      "expected": 135
+    },
+    {
+      "dir": 6.283185307179586,
+      "expected": 180
+    },
+    {
+      "dir": null,
+      "expected": null
+    }
+  ]
+}
