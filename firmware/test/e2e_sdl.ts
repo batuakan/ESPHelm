@@ -967,6 +967,79 @@ async function main(): Promise<void> {
     await sleep(1500);
     await fw.screenshot('98-battery-night', shots);
 
+    // 9b4. Weather tiles (ADR-0054): the next hour from a forecast plugin's paths (an OpenWeather
+    //      icon id) with every row, then a page of a WMO code, a group text and the boat's own
+    //      sensors; the temperature gone stale; a small tile; the night theme with rain at night.
+    const weather = fixture('valid/weather.json');
+    const putWeather = async (layout: unknown, n: number) => {
+      await json('PUT', '/plugins/esphelm/api/layouts/weather', admin, layout);
+      return fw.waitLog(/Showing fetched layout "weather" \(\d pages/, 15000, n);
+    };
+    await json('PUT', '/plugins/esphelm/api/layouts/weather', admin, weather);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'weather' });
+    check(
+      'weather: the layout renders',
+      await fw.waitLog(/Showing fetched layout "weather" \(2 pages/),
+    );
+    await sleep(1500); // subscribed
+    const WEATHER_VALUES = {
+      'environment.forecast.weather': 'Clouds',
+      'environment.forecast.weather.icon': '02d',
+      'environment.forecast.weather.code': 2,
+      'environment.forecast.description': 'partly cloudy',
+      'environment.forecast.temperature': 291.65,
+      'environment.forecast.temperature.feelslike': 289.15,
+      'environment.forecast.today.temperature.minimum': 285.15,
+      'environment.forecast.today.temperature.maximum': 293.15,
+      'environment.forecast.wind.speed': 7.2,
+      'environment.forecast.wind.direction': 3.93,
+      'environment.forecast.wind.gust': 11.3,
+      'environment.forecast.precipitation.probability': 0.2,
+      'environment.forecast.pressure': 101320,
+      'environment.forecast.today.weather.code': 63,
+      'environment.forecast.today.description': 'moderate rain',
+      'environment.forecast.today.wind.gust': 14.5,
+      'environment.outside.temperature': 290.15,
+      'environment.outside.pressure': 101250,
+      'environment.wind.speedTrue': 6.1,
+      'environment.wind.directionTrue': 4.2,
+    };
+    publish(WEATHER_VALUES);
+    await sleep(1500);
+    await fw.screenshot('weather-01-day', shots);
+    writeFileSync(join(fw.workDir, 'esphelm_page_request'), '1');
+    check('weather: page 2', await fw.waitLog(/Page 2\/2 "Outside"/));
+    await sleep(1000);
+    await fw.screenshot('weather-02-wmo', shots);
+    writeFileSync(join(fw.workDir, 'esphelm_page_request'), '0');
+    // The temperature stale after 3 s while the rest stays fresh (hourly values: 2 h).
+    const quick = structuredClone(weather);
+    (quick.pages[0]!.tiles[0] as { temperature: { staleAfter: number } }).temperature.staleAfter =
+      3;
+    check('weather: the stale layout renders', await putWeather(quick, 2));
+    await sleep(1500);
+    publish(WEATHER_VALUES);
+    await sleep(4500);
+    await fw.screenshot('weather-03-stale', shots);
+    // A 1x1 tile on a 3x3 grid: the icon and temperature, and the rows that fit.
+    const small = structuredClone(weather);
+    Object.assign(small.pages[0]!, { grid: { cols: 3, rows: 3 } });
+    Object.assign(small.pages[0]!.tiles[0]!, { w: 1, h: 1 });
+    check('weather: the small layout renders', await putWeather(small, 3));
+    await sleep(1500);
+    publish(WEATHER_VALUES);
+    await sleep(1500);
+    await fw.screenshot('weather-04-small', shots);
+    check('weather: the night layout renders', await putWeather({ ...weather, theme: 'night' }, 4));
+    await sleep(1500);
+    publish({
+      ...WEATHER_VALUES,
+      'environment.forecast.weather.icon': '10n',
+      'environment.forecast.description': 'light rain',
+    });
+    await sleep(1500);
+    await fw.screenshot('weather-05-night-rain', shots);
+
     // 9c. Display settings (ADR-0015): the start page, day/night by environment.sun, and the
     //     screen switching off without a touch (woken by an alarm and by a touch). The SDL
     //     build has no backlight, so brightness is only logged.

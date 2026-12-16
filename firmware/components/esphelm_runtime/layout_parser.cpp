@@ -665,6 +665,57 @@ void check_battery(Checker &chk, JsonObjectConst obj, const std::string &ptr, Ba
   bool_field(chk, obj, ptr, "invertCurrent", battery.invert_current);
 }
 
+/// A weather tile (ADR-0054): optional DataItems, text paths and up to three detail rows.
+void check_weather(Checker &chk, JsonObjectConst obj, const std::string &ptr, WeatherConfig &w) {
+  string_field(chk, obj, ptr, "conditionPath", false, StrKind::PATH, w.condition_path);
+  string_field(chk, obj, ptr, "descriptionPath", false, StrKind::PATH, w.description_path);
+  string_field(chk, obj, ptr, "windDirectionPath", false, StrKind::PATH, w.wind_direction_path);
+  struct Item {
+    const char *key;
+    bool *has;
+    DataItem *item;
+  };
+  const Item items[] = {{"temperature", &w.has_temperature, &w.temperature},
+                        {"low", &w.has_low, &w.low},
+                        {"high", &w.has_high, &w.high},
+                        {"wind", &w.has_wind, &w.wind},
+                        {"gust", &w.has_gust, &w.gust}};
+  for (const Item &it : items) {
+    if (!has(obj, it.key))
+      continue;
+    const std::string kp = ptr + "/" + it.key;
+    if (!obj[it.key].is<JsonObjectConst>()) {
+      chk.add(kp, "INVALID_TYPE");
+      continue;
+    }
+    data_item_fields(chk, obj[it.key].as<JsonObjectConst>(), kp, *it.item);
+    *it.has = true;
+  }
+  if (!has(obj, "details"))
+    return;
+  const std::string dp = ptr + "/details";
+  if (!obj["details"].is<JsonArrayConst>()) {
+    chk.add(dp, "INVALID_TYPE");
+    return;
+  }
+  JsonArrayConst details = obj["details"].as<JsonArrayConst>();
+  if (details.size() > static_cast<size_t>(WeatherConfig::MAX_DETAILS)) {
+    chk.add(dp, "INVALID_VALUE");  // like Ajv's maxItems
+    return;
+  }
+  size_t i = 0;
+  for (JsonVariantConst d : details) {
+    const std::string ip = dp + "/" + std::to_string(i++);
+    if (!d.is<JsonObjectConst>()) {
+      chk.add(ip, "INVALID_TYPE");
+      continue;
+    }
+    DataItem item;
+    data_item_fields(chk, d.as<JsonObjectConst>(), ip, item);
+    w.details.push_back(std::move(item));
+  }
+}
+
 void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile &tile) {
   JsonVariantConst type = obj["type"];
   const char *t = type.is<const char *>() ? type.as<const char *>() : nullptr;
@@ -696,6 +747,8 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::ALARMS;
   } else if (t != nullptr && std::strcmp(t, "battery") == 0) {
     tile.type = TileType::BATTERY;
+  } else if (t != nullptr && std::strcmp(t, "weather") == 0) {
+    tile.type = TileType::WEATHER;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -741,6 +794,13 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
   }
   if (tile.type == TileType::CHART) {
     check_chart(chk, obj, ptr, tile);
+    return;
+  }
+  if (tile.type == TileType::WEATHER) {
+    string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
+    auto weather = std::make_shared<WeatherConfig>();
+    check_weather(chk, obj, ptr, *weather);
+    tile.weather = std::move(weather);
     return;
   }
   if (tile.type == TileType::ALARMS) {

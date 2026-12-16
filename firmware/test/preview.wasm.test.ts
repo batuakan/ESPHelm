@@ -211,6 +211,25 @@ const CASES: Case[] = [
       'navigation.headingTrue': 4.2,
     },
   },
+  // The weather tile (ADR-0054): the next hour from a forecast plugin's paths, every row.
+  {
+    golden: 'weather-01-day',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('weather.json'),
+    values: {
+      'environment.forecast.weather.icon': '02d',
+      'environment.forecast.description': 'partly cloudy',
+      'environment.forecast.temperature': 291.65,
+      'environment.forecast.today.temperature.minimum': 285.15,
+      'environment.forecast.today.temperature.maximum': 293.15,
+      'environment.forecast.wind.speed': 7.2,
+      'environment.forecast.wind.direction': 3.93,
+      'environment.forecast.wind.gust': 11.3,
+      'environment.forecast.precipitation.probability': 0.2,
+      'environment.forecast.pressure': 101320,
+    },
+  },
   {
     golden: '03-live-values',
     module: 'color-480',
