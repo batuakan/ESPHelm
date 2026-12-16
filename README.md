@@ -26,6 +26,7 @@ It connects directly to SignalK (and HomeAssistant) to show real-time vessel dat
  <img width="200px" src="/docs/images/display-alarms-day.png">
  <img width="200px" src="/docs/images/display-battery-day.png">
  <img width="200px" src="/docs/images/display-weather-day.png">
+ <img width="200px" src="/docs/images/display-forecast-week.png">
  <img width="200px" src="/docs/images/display-graph-day.png">
  <img width="200px" src="/docs/images/display-graph-history.png">
  <img width="200px" src="/docs/images/display-heading-tape-night.png">
@@ -141,6 +142,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 | **Engine** | A classic tachometer | A large RPM arc with three small gauges inside (oil pressure, fuel, coolant to start), each with its own range, zones and icon; up to four corner values (engine hours, alternator voltage, ...) | ✓ |
 | **Battery** | A battery filled to its state of charge | Voltage, current, power, time left ("14 h 20 left") or charging mode ("Charging: Bulk"), and solar; the editor finds your batteries and fills in their paths | ✓ |
 | **Weather** | Conditions, temperature and wind | An icon for the sky (13, day and night), today's low and high, the wind with its direction and gust, up to three more values; from a forecast plugin such as openmeteo-signalk or your own sensors, and the editor fills in the forecast's paths | |
+| **Weather forecast** | The next days | Up to seven days with an icon, the high and low, and the wind (an arrow, speed and gust) or the rain; from SignalK's Weather API for the boat's position (a weather provider plugin such as signalk-virtual-weather-sensors), kept for when the display is offline | |
 | **Clock** | Time and/or date | Your time zone with summer time, or UTC; set from GPS time through SignalK or NTP, keeps running offline | ✓ |
 | **Chart** | A SignalK chart around the boat | Anchor watch and the active route; the next waypoint as a ring, or an edge arrow with its distance when it's off the chart; several charts share their map tiles. PSRAM boards only | |
 | **Alarms** | Every active SignalK alarm | Worst first, how long each has been on, an ACK per row; optionally one branch (e.g. electrical) | |
@@ -260,7 +262,7 @@ The firmware also builds for your desktop (`firmware/esphelm_sdl.yaml`), which i
 npm test               # schema, plugin, editor and firmware parser tests (needs g++ and git)
 npm run typecheck
 npm run lint
-npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 141 golden screenshots
+npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 145 golden screenshots
 npm run e2e:editor     # the editor in Chrome
 npm run e2e -w signalk-esphelm   # the plugin against a real signalk-server
 ```

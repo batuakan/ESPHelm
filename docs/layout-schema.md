@@ -86,6 +86,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `engine` | DataItem + `min`, `max`, `zones?`, `slots` | a large RPM arc with three small gauges inside it, see below |
 | `battery` | DataItem + `zones?` (value zones), `history?`, `voltage?`, `current?`, `power?`, `timeRemaining?`, `solar?`, `chargingModePath?`, `invertCurrent?` | a battery filled to its state of charge, with what it is doing, see below |
 | `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
+| `forecast` | `label?`, `days?`, `temperatureUnit?`, `windUnit?`, `show?` | the next days from SignalK's Weather API through the plugin, a weekday, icon, high and low and the wind (arrow, speed and gust) or rain each; no paths, see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -386,6 +387,29 @@ The conditions as an icon beside the temperature, and under them text rows (ADR-
   "details": [{ "path": "environment.forecast.precipitation.probability", "unit": "pct", "decimals": 0, "label": "Rain", "staleAfter": 7200 }] }
 ```
 
+### Forecast tiles
+The next days (ADR-0055) from SignalK's Weather API (a provider plugin such as signalk-virtual-weather-sensors), which the plugin asks for the vessel's position and sends to the display in a compact shape (below). The tile follows no paths. Colour displays only.
+
+| Field | Notes |
+|---|---|
+| `label` | optional caption; the editor starts with "Weather forecast" |
+| `days` | 1 to 7, today first (absent: 5) |
+| `temperatureUnit` | `degC` or `degF` (absent: `degC`); the temperatures as "8°/3°", high first |
+| `show` | the line under the temperatures: `wind` (an arrow the way the wind blows, then the speed to the gust, "13-19 kn", by `forecastWind()`; the arrow's angle by `forecastArrowDegrees()`), `rain` (the day's precipitation, "2.4 mm") or `none` (absent: `wind`) |
+| `windUnit` | `kn`, `mps`, `kmh` or `mph` (absent: `kn`) |
+
+- **Layout is the device's business** (`forecastFit()` with `FORECAST_FIT`, generated into `esphelm_sizes.h`):
+  - Days sit in columns at least 56 px wide, or in rows at least 32 px tall when the tile is taller than wide. Days that don't fit are dropped from the end.
+  - A column shows the weekday, the icon (at most 60 % of its width), the temperatures and the third line. The third line goes before the icon would get under 20 px.
+  - Rows show the third line from 220 px wide.
+- **The weekday** is "Today" when the display knows its date, in the layout's `settings.timeZone` as clocks are (ADR-0024). Days before today (an answer kept from yesterday) are skipped.
+- **Text** (`forecastWeekday()`, `forecastTemps()`, `forecastRain()` in `forecast.ts`, mirrored by `esphelm_forecast.h`, shared cases in `fixtures/forecast.cases.json`).
+- **Without a forecast** (no provider, no position yet, never fetched) the tile says "No forecast". An answer older than 12 hours is drawn muted.
+
+```json
+{ "type": "forecast", "id": "week", "x": 0, "y": 0, "w": 3, "h": 1, "label": "Forecast", "days": 5, "show": "rain" }
+```
+
 ### Autopilot tiles
 Shows the autopilot state, target and heading, with course and mode buttons that send PUTs (classic SignalK autopilot paths, as the legacy app). Safety rules: ADR-0011.
 
@@ -530,7 +554,7 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 | `recovery?` | `skippedLayoutEtag`: a layout that crashed the display; refused until a changed one is sent (ADR-0013) |
 
 ### The plugin's answers
-- **The hello response** is `{ state, versionPath, layoutEtag, security, history }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); older plugins leave it out.
+- **The hello response** is `{ state, versionPath, layoutEtag, security, history, forecast }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); `forecast: true` that forecast tiles can ask for the forecast (ADR-0055). Older plugins leave them out.
 - **`HistoryBackfill`** (`history-backfill.schema.json`, `validateHistoryBackfill()`): the answer to `GET …/devices/:id/history/:key?windows=N`.
 
 | Field | Notes |
@@ -540,6 +564,15 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 
 - **Angles** (a unit that wraps, `historyIsAngle()`; ADR-0052): the plugin asks the provider for samples and sends each point's circular mean, with min and max unwrapped around it, so they may lie outside a turn. The display wraps the mean into the unit's range and moves min and max by the same whole turns (`backfillPointToDisplay()` mirrors it).
 - The display refuses the whole answer unless it's exactly this shape, with the asked key and N windows, finite JSON numbers, and at most `HISTORY.backfillMaxBody` (16 KiB). Cases shared with the firmware's parser are in `fixtures/history-backfill.cases.json`.
+
+- **`Forecast`** (`forecast.schema.json`, `validateForecast()`): the answer to `GET …/devices/:id/forecast?days=N` (ADR-0055).
+
+| Field | Notes |
+|---|---|
+| `updated` | when the plugin asked the provider, ISO 8601 |
+| `days` | at most 7, in date order. Each day: `date` (`YYYY-MM-DD`, the forecast's local day); optional `icon` (one of the 13 weather icon names, picked by the plugin from the description with `forecastIcon()`), `text` (the description through `weatherDescription()`), and `low`, `high` (K), `wind`, `gust` (m/s), `dir` (rad, where the wind comes from), `rain` (m) |
+
+- The display refuses the whole answer for anything else than this shape (an unknown icon, a number as text, text longer than 24 characters or not printable ASCII, more than 7 days, more than `FORECAST_FETCH.maxBody` (4 KiB)), and keeps the one it has. Fields it doesn't know are ignored. Cases shared with the firmware's parser are in `fixtures/forecast.cases.json`.
 
 ## 6. Examples
 See `packages/schema/fixtures/valid/`:

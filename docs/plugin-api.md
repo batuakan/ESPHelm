@@ -35,7 +35,7 @@ Body: a `Hello` (`packages/schema`, `docs/layout-schema.md` §5). First contact 
 
 | Status | Body |
 |---|---|
-| 200 | `{ state, versionPath, layoutEtag, security, history }`. `layoutEtag` is the ETag of the layout the device should show, or `null`. `history` is true when the device may ask for its recorded values (the setting `historyBackfill` is on and the server lists a history provider; ADR-0049). |
+| 200 | `{ state, versionPath, layoutEtag, security, history, forecast }`. `layoutEtag` is the ETag of the layout the device should show, or `null`. `history` is true when the device may ask for its recorded values (the setting `historyBackfill` is on and the server lists a history provider; ADR-0049). `forecast` is true when forecast tiles may ask for the forecast (the setting `weatherForecast` is on and the server lists a weather provider; ADR-0055). |
 | 400 | `{ error: "INVALID_HELLO", errors: [{ pointer, code, message }] }` |
 | 401/403 | see Authentication |
 | 503 | `{ error: "NOT_STARTED" }`: plugin installed but not running |
@@ -66,6 +66,22 @@ The recent values of a value the device records (ADR-0049), from SignalK's Histo
 | 401/403/503 | as above |
 
 Plugin setting **`historyBackfill`** (default on) turns it off.
+
+### `GET /signalk/v1/api/esphelm/devices/:id/forecast?days=N`
+The next days for forecast tiles (ADR-0055), from SignalK's Weather API. Needs the device's own token, like `/layout`, and a hello first.
+- **`N`:** 1 to 7, the most days a forecast tile of the layout shows.
+- **How it's made:** the plugin asks `/signalk/v2/api/weather/forecasts/daily?lat&lon&count=8` (the default provider, over HTTP on localhost with the device's token, 10 s timeout) for the vessel's `navigation.position`. It keeps one answer per position (rounded to 0.1°) for 30 minutes; a failed one is not kept. Each day's icon is picked from its description (`forecastIcon()`). Days start at yesterday (UTC), N + 1 of them, at most 7, so a display west of UTC still finds its today.
+
+| Status | Body |
+|---|---|
+| 200 | `Forecast`: `{ updated, days: [{ date, icon?, text?, low?, high?, wind?, gust?, dir?, rain? }] }` in SI units (`docs/layout-schema.md` §5), `Cache-Control: no-store` |
+| 400 | `INVALID_DAYS` |
+| 404 | `NOT_REGISTERED` (no hello yet), `NO_FORECAST` (no weather provider, or the setting is off) |
+| 409 | `NO_POSITION`: the vessel has no position yet |
+| 502 / 504 | `FORECAST_FAILED` (the provider failed) / `FORECAST_TIMEOUT` |
+| 401/403/503 | as above |
+
+Plugin setting **`weatherForecast`** (default on) turns it off.
 
 ### `GET /signalk/v1/api/esphelm/tiles/:chart/:z/:x/:y`
 A chart tile for chart pages (ADR-0012). Needs a device token like the other device routes.
@@ -98,6 +114,8 @@ The plugin reads the route through the SignalK resources API (whichever provider
 The editor gets the same body from `GET /plugins/esphelm/api/routes/:id` for its chart preview.
 
 The editor gets a path's history from `GET /plugins/esphelm/api/history?path=<path>&unit=<unit>` for its graph and history previews (ADR-0052): a `HistoryBackfill` with `key` the path and all three windows, made as for a device (angles by `unit`), with the editor's `Authorization` or session cookie passed on to the History API. 204 without history (no provider, or `historyBackfill` off; not a 404, which browsers log as an error), 400 `INVALID_QUERY`, 502/504 as for devices.
+
+The editor gets the forecast from `GET /plugins/esphelm/api/forecast?days=N` for its forecast tile previews (ADR-0055): the same `Forecast`, with the editor's `Authorization` or session cookie passed on. 204 without a provider or a position (the editor then previews an example week), 400 `INVALID_DAYS`, 502/504 as for devices.
 
 ### `POST /signalk/v1/api/esphelm/notifications/ack`
 Acknowledges an alarm from a display (ADR-0014). Body `{ "path": "notifications.…" }`. Needs a read/write device token.

@@ -9,6 +9,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 
 ### New
 - **Weather tile.** The conditions as an icon, the temperature, today's low and high, the wind and up to three more values (rain chance, pressure), from a forecast plugin such as openmeteo-signalk or the boat's own sensors. The editor fills in the forecast's paths when the server has one, and the tile doesn't grey out between hourly updates. Colour displays.
+- **Weather forecast tile.** The next days (up to seven) with an icon, the high and low, and the wind (an arrow the way it blows, the speed and the gust) or the rain, from SignalK's Weather API for the boat's position, through the plugin. Needs a weather provider plugin such as signalk-virtual-weather-sensors; the display keeps the last forecast for when it's offline. Colour displays.
 - **Headings and wind angles from the server's history.** When the SignalK server keeps history, graphs of a heading, wind angle or wind direction are full at once after a restart too, like the other values.
 - **Holes filled after an outage.** When a display was offline for a minute or more, the gap in its graphs is filled from the server's history about a minute and a half after it's back.
 - **Real history in the editor.** The graph tile preview and the history popup draw the boat's history from SignalK (*From SignalK*), or an example curve when the server keeps none (*Example curve*).
