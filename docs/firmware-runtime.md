@@ -266,6 +266,7 @@ Any refusal keeps the current layout on screen and is logged with its code. A la
 | Wind rose performance graphics (ADR-0029) | four more bindings per rose (about 4 × 60 B plus their path strings), always made, subscribed only when their graphic is on; no LVGL objects (drawn on the markers overlay), nothing per update |
 | `engine` tile (ADR-0032) | one LVGL object (≈5.2 KB with its cell on the host build, a full-screen tile), its RPM ticks worked out at layout time (≤ 81 ticks, ≈1.3 KB), four bindings, the slots' zones and an A8 mask per icon (side², ≈3.7 KB each at a full 720 tile, ≈1.7 KB at 480); nothing per update |
 | `battery` tile (ADR-0046) | 13 LVGL objects (12 mono), made once whatever rows show: ≈7 KB on the host build (a 2x1 tile and two 1x1 tiles = 21,600 B); six bindings and a few bytes of state; nothing per update (the fill is resized, the labels set) |
+| `weather` tile (ADR-0054) | 7 LVGL objects plus 2 per detail row (at most 13), made once; the shown icon filled into an A8 mask at its size (side² bytes: at most 45 % of the tile's width squared, about 40 KB on a full 480×480 tile), again only when the icon or the size changes; the 13 icons are about 20 KB of flash; nothing per update (labels set) |
 | `heading_tape` tile (ADR-0022) | four LVGL objects; the ticks are drawn in its draw callback from a stack list (at most 37) |
 | History popup | about 25 LVGL objects while open (plus one button per wind rose value), none when closed; a 2 KB point buffer inside the runtime |
 | Alarm banner | a fixed table (16 entries with PSRAM, 8 without; under 200 B each) and six LVGL objects, created on the first alarm |
@@ -329,6 +330,7 @@ The heap left on a C3 at runtime (after Wi-Fi and the 10 % LVGL buffer) hasn't b
       - a fetched layout that crashes the display is skipped after one crash, refused when fetched again, and reported in the hello
       - offline, a cached layout that crashes is tried twice, then the last known good layout is shown, also after a normal restart
   16. **battery tiles** (`fixtures/valid/battery.json`, ADR-0046): the house battery discharging with every row ("14 h 20 left"), a 1x1 start battery in its alarm zone and an inverted BMS charging (`95-battery`); the house charging in bulk in its warn zone (`96`); its state of charge stale while the other values stay fresh (`97`); the night theme (`98`); the energy template at 720 offline (`720-05-energy`); the mono set's battery, alarm inverted and warn as a heavy frame (`mono-13`, `mono-14`)
+  16b. **weather tiles** (`fixtures/valid/weather.json`, ADR-0054): the next hour from a forecast plugin's paths, an OpenWeather icon id `02d` with every row (`weather-01-day`); page 2 with the boat's sensors, a WMO code (63, rain) and a group text ("Clouds") (`weather-02-wmo`); the temperature stale after its 3 s while the rest stays fresh (`weather-03-stale`); a 1x1 tile on a 3x3 grid (`weather-04-small`); the night theme with `10n` (rain at night) (`weather-05-night-rain`)
   17. **alarms**: a depth alarm and a battery warning show in the banner (worst first, "+1"); tapping shows the next; ACK goes to the plugin, which silences the alarm on the server; both acknowledged give the strip; an escalation to `emergency` shows the full banner again; back to `normal` clears it
 
   18. **display settings**: a layout with `startPage`, `autoTheme: sun` and a 10 s `screenTimeout` opens on its start page; `environment.sun` = dusk switches to night with the night brightness; the screen goes off after 10 s, an alarm switches it on, and so does a touch (`esphelm_tap_request @screen`); switching the theme on the display (`esphelm_tap_request @theme`) from night to day holds while the sun stays down and is handed back to `autoTheme` at sunrise
@@ -411,6 +413,10 @@ Flash with `~/venv/bin/esphome run firmware/esphelm_p4.yaml`, then check:
     - The time left looks like your battery monitor's. Without a power path, the power is voltage times current.
     - The text fits at the tile sizes you use, 1x1 included (it keeps the battery and its % only when short).
     - On the RLCD: the fill and the inverted alarm tile read well in sunlight.
+13b. **Weather** (needs a forecast on the server, e.g. openmeteo-signalk, or outside sensors). Add a *Weather* tile; with a forecast it fills its paths by itself. Save & send.
+    - The icon matches the sky (and is a moon at night with an icon id ending in `n`).
+    - The temperature, low and high and wind agree with `environment.forecast.*` in the SignalK data browser.
+    - Nothing greys out between the hourly refreshes; with the server off for more than two hours, the values go "--" and the icon muted.
 14. **Display settings.** In the editor's display settings, set day brightness 100 %, night 10 %, a 30 s screen timeout and *Auto day/night*. Save & send.
     - Without touching, the backlight turns off after 30 s. One tap turns it on again **without** pressing anything under your finger (try it over a switch tile).
     - A new alarm turns the screen on.

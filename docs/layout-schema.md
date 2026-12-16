@@ -85,6 +85,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `clock` | `label?`, `show?`, `hour12?`, `seconds?`, `dateFormat?`, `utc?` | the display's time and/or date, see below |
 | `engine` | DataItem + `min`, `max`, `zones?`, `slots` | a large RPM arc with three small gauges inside it, see below |
 | `battery` | DataItem + `zones?` (value zones), `history?`, `voltage?`, `current?`, `power?`, `timeRemaining?`, `solar?`, `chargingModePath?`, `invertCurrent?` | a battery filled to its state of charge, with what it is doing, see below |
+| `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -347,6 +348,42 @@ A battery outline filled to the state of charge, the % beside it, and rows for t
   "current": { "path": "electrical.batteries.house.current", "unit": "A", "decimals": 1 },
   "timeRemaining": { "path": "electrical.batteries.house.capacity.timeRemaining" },
   "chargingModePath": "electrical.chargers.main.chargingMode" }
+```
+
+### Weather tiles
+The conditions as an icon beside the temperature, and under them text rows (ADR-0054), from SignalK paths: a forecast plugin such as openmeteo-signalk (`environment.forecast.*`), the boat's own sensors (`environment.outside.*`), or both. Colour displays only: the mono tile set doesn't list it in `hello.widgets` and shows its placeholder in its place.
+
+| Field | Notes |
+|---|---|
+| `label` | optional caption, e.g. "Next hour" |
+| `conditionPath` | the conditions, read as an OpenWeather icon id (`01d`..`50n`, `n` picks the night icon), a WMO code (an integer) or a group text (`Clear`, `Clouds`, `Rain`, `Drizzle`, `Thunderstorm`, `Snow`, `Mist`, `Fog`, `Haze`, any case); anything else shows no icon |
+| `descriptionPath` | text under the icon, e.g. "overcast": printable ASCII, the first letter capitalised, at most 24 characters |
+| `temperature` | DataItem, large beside the icon |
+| `low`, `high` | DataItems on one row, "L 3°  H 5°" (°C and °F shortened to °) |
+| `wind` | DataItem, the speed: "18 kn SW, gust 24" |
+| `windDirectionPath` | radians, where the wind comes from, shown as one of 16 compass points after the speed |
+| `gust` | DataItem at the end of the wind row (only with a wind speed) |
+| `details` | up to 3 DataItems, a row each with its label on the left (e.g. rain chance in %, pressure in hPa) |
+
+- **Every field is optional:** the tile shows what it is given (a wind-only tile is fine).
+- **Stale:** each DataItem has its own `staleAfter`. A forecast comes hourly, so the editor's preset sets 7200 s. The text paths go stale after the tile's longest `staleAfter`: the description and direction are then hidden and the icon drawn muted.
+- **Rows are the device's business** (`weatherRows()` with `WEATHER_FIT`, generated into `esphelm_sizes.h`):
+  - The rows use the smallest font.
+  - They are kept in priority order (wind, description, low and high, the details) while the icon and temperature keep at least 40 px and 40 % of the content height.
+  - The icon takes at most 45 % of the width.
+- **Text and icons** (`weatherIcon()`, `compassPoint()`, `weatherDescription()`, `weatherLowHigh()`, `weatherWind()` in `weather.ts`, mirrored by `esphelm_weather.h`, shared cases in `fixtures/weather.cases.json`):
+  - The 13 icons are Material Design Icons (Apache-2.0), flattened into `esphelm_weather_shapes.h`.
+- **Defaults:** the editor fills a new tile with `weatherForecastDefaults()` when the server has `environment.forecast.temperature`, else with `weatherSensorDefaults()`.
+
+```json
+{ "type": "weather", "id": "next-hour", "x": 0, "y": 0, "w": 2, "h": 2, "label": "Next hour",
+  "conditionPath": "environment.forecast.weather.icon", "descriptionPath": "environment.forecast.description",
+  "temperature": { "path": "environment.forecast.temperature", "unit": "degC", "decimals": 0, "staleAfter": 7200 },
+  "low": { "path": "environment.forecast.today.temperature.minimum", "unit": "degC", "decimals": 0, "staleAfter": 7200 },
+  "high": { "path": "environment.forecast.today.temperature.maximum", "unit": "degC", "decimals": 0, "staleAfter": 7200 },
+  "wind": { "path": "environment.forecast.wind.speed", "unit": "kn", "decimals": 0, "staleAfter": 7200 },
+  "windDirectionPath": "environment.forecast.wind.direction",
+  "details": [{ "path": "environment.forecast.precipitation.probability", "unit": "pct", "decimals": 0, "label": "Rain", "staleAfter": 7200 }] }
 ```
 
 ### Autopilot tiles
