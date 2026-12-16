@@ -14,6 +14,7 @@
 #include "esphome/core/preferences.h"
 #include "esphelm_wifi_setup.h"
 #include "esphelm_history_backfill.h"
+#include "forecast_parse.h"
 
 #ifdef USE_ESP32_FRAMEWORK_ESP_IDF
 #include <bootloader_random.h>
@@ -43,6 +44,9 @@ static const size_t META_MAX_BODY = 4 * 1024;
 // History from the server (ADR-0049): an answer with nothing to fill is asked again this much
 // later (ValueHistory::BACKFILL_TRIES in all), as providers write recent values late.
 static const uint32_t HISTORY_EMPTY_RETRY_MS = 2 * 60 * 1000;
+// The forecast (ADR-0055): asked again every hour, after a few minutes when it failed.
+static const uint32_t FORECAST_REFRESH_MS = esphelm::sizes::FORECAST_REFRESH_MINUTES * 60 * 1000UL;
+static const uint32_t FORECAST_RETRY_MS = esphelm::sizes::FORECAST_RETRY_MINUTES * 60 * 1000UL;
 // ADR-0052: after the stream was down at least this long, values with gaps ask the server again,
 // this long after it is back (signalk-to-influxdb2 writes about a minute late).
 static const uint32_t HISTORY_REFILL_OUTAGE_MS = 60 * 1000;
@@ -196,6 +200,20 @@ void EsphelmRuntime::setup() {
   }
   this->apply_sound_();  // the defaults and these choices, until a layout says otherwise
 
+  // The last forecast (ADR-0055), so a display that starts offline still shows it.
+  StoredLayout forecast;
+  if (this->store_.load(Slot::FORECAST, forecast)) {
+    esphelm::forecast::Data data;
+    const char *why = "";
+    if (esphelm::forecast::parse(forecast.body.data(), forecast.body.size(), data, why)) {
+      this->forecast_.set(data);
+      this->forecast_body_ = forecast.body;
+      ESP_LOGI(TAG, "Forecast: %u days from flash", (unsigned) data.count);
+    } else {
+      ESP_LOGW(TAG, "Saved forecast is not valid (%s); ignoring it", why);
+    }
+  }
+
   // Offline first: show what we had before any network traffic. The boot guard first decides
   // whether the cached layout is the one that keeps crashing the display (ADR-0013).
   StoredLayout stored;
@@ -288,6 +306,7 @@ void EsphelmRuntime::loop() {
   }
   this->pump_meta_(now, authorized && connected);
   this->pump_history_(now, authorized && !this->hello_due_ && !this->fetch_wanted_);
+  this->pump_forecast_(now, authorized && !this->hello_due_ && !this->fetch_wanted_);
 
   this->tick_network_();
   // The menu is in the footer, and on the status page before there is a layout.
@@ -472,6 +491,10 @@ void EsphelmRuntime::handle_result_(HttpResult &result) {
     this->handle_history_(result);
     return;
   }
+  if (result.kind == RequestKind::FORECAST) {  // best effort: the last answer stays shown
+    this->handle_forecast_(result);
+    return;
+  }
   if (result.kind == RequestKind::FW_RESULT) {  // best effort: the plugin also learns it from the next hello
     if (result.status != 200)
       ESP_LOGW(TAG, "Firmware result not delivered (HTTP %d)", result.status);
@@ -526,6 +549,13 @@ void EsphelmRuntime::handle_hello_(const HttpResult &result) {
     }
   }
   this->server_history_ = history;
+  // ADR-0055: the plugin asks SignalK's Weather API for forecast tiles (older plugins: absent).
+  const bool forecast = doc["forecast"] | false;
+  if (forecast != this->server_forecast_) {
+    ESP_LOGI(TAG, "Forecast from the server: %s", forecast ? "available" : "not available");
+    this->forecast_next_ms_ = 0;
+  }
+  this->server_forecast_ = forecast;
   if (std::strcmp(state, "adopted") != 0) {
     ESP_LOGI(TAG, "Device is pending adoption in the ESPHelm editor");
     this->server_state_ = ServerState::PENDING;
@@ -624,6 +654,7 @@ bool EsphelmRuntime::apply_(const std::string &body, const std::string &etag, bo
   this->apply_server_zones_();
   this->zones_dirty_ = false;  // the page is built next
   this->configure_history_();
+  this->forecast_next_ms_ = 0;  // its tiles may ask for more days now
 #ifdef USE_ESPHELM_CHARTS
   // Map tiles are kept across pages while the layout has charts (ADR-0030).
   bool charts = false;
@@ -1634,6 +1665,7 @@ bool EsphelmRuntime::build_page_(size_t index) {
   env.time_zone = this->layout_.settings.time_zone;
   env.open_history = [this](const std::string &id) { this->history_wanted_ = id; };
   env.alarms = &this->alarms_;
+  env.forecast = &this->forecast_;
   env.ack_alarm = [this](const std::string &path) { return this->alarms_.ack(path); };
 #ifdef USE_ESPHELM_CHARTS
   env.charts = &this->charts_;
@@ -1958,6 +1990,63 @@ void EsphelmRuntime::pump_history_(uint32_t now, bool ready) {
   req.tag = this->history_generation_;
   this->client_.submit(std::move(req));
   this->history_in_flight_ = true;
+}
+
+int EsphelmRuntime::forecast_days_() const {
+  int days = 0;
+  for (const auto &page : this->layout_.pages)
+    for (const auto &tile : page.tiles)
+      if (tile.type == esphelm::TileType::FORECAST)
+        days = std::max(days, static_cast<int>(tile.forecast.days));
+  return days;
+}
+
+void EsphelmRuntime::pump_forecast_(uint32_t now, bool ready) {
+  if (!this->server_forecast_ || !this->has_layout_ || this->forecast_in_flight_ || !ready ||
+      now < this->forecast_next_ms_ || this->client_.busy())
+    return;
+  const int days = this->forecast_days_();
+  if (days == 0) {
+    this->forecast_next_ms_ = now + FORECAST_REFRESH_MS;  // looked at again with the next layout
+    return;
+  }
+  HttpRequest req;
+  req.kind = RequestKind::FORECAST;
+  req.url = this->base_url_() + "/devices/" + this->device_id_ + "/forecast?days=" + std::to_string(days);
+  req.token = this->signalk_->get_token();
+  req.max_body = esphelm::sizes::FORECAST_MAX_BODY;
+  this->client_.submit(std::move(req));
+  this->forecast_in_flight_ = true;
+}
+
+void EsphelmRuntime::handle_forecast_(const HttpResult &result) {
+  this->forecast_in_flight_ = false;
+  const uint32_t now = millis();
+  if (result.status == 200 && !result.truncated) {
+    this->forecast_next_ms_ = now + FORECAST_REFRESH_MS;
+    esphelm::forecast::Data data;
+    const char *why = "";
+    if (!esphelm::forecast::parse(result.body.data(), result.body.size(), data, why)) {
+      ESP_LOGW(TAG, "Forecast refused (%s); keeping the last one", why);
+      return;
+    }
+    this->forecast_.set(data);
+    ESP_LOGI(TAG, "Forecast: %u days", (unsigned) data.count);
+    if (result.body != this->forecast_body_) {
+      this->forecast_body_ = result.body;
+      if (!this->store_.save(Slot::FORECAST, {"forecast", this->forecast_body_}))
+        ESP_LOGW(TAG, "Forecast not saved to flash");
+    }
+  } else if (result.status == 404) {
+    // Turned off, or no provider: not again until a hello says otherwise.
+    this->server_forecast_ = false;
+    ESP_LOGI(TAG, "Forecast not available (HTTP 404)");
+  } else {
+    // Too large, no position yet (409), the provider failed (502), a transport error: later.
+    this->forecast_next_ms_ = now + FORECAST_RETRY_MS;
+    ESP_LOGW(TAG, "Forecast not read (HTTP %d%s); trying again in %u min", result.status,
+             result.truncated ? ", too large" : "", (unsigned) (FORECAST_RETRY_MS / 60000));
+  }
 }
 
 void EsphelmRuntime::handle_history_(const HttpResult &result) {

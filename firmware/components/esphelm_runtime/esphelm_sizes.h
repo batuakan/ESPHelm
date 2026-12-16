@@ -80,6 +80,21 @@ inline constexpr int WEATHER_MIN_MAIN = 40;
 inline constexpr int WEATHER_MAIN_PERCENT = 40;
 inline constexpr int WEATHER_ICON_PERCENT = 45;
 
+// Forecast tile (ADR-0055): columns at least this wide (rows this tall when the tile is taller
+// than wide); the icon at least this many px, at most this % of a column; rows show the third
+// line from this width.
+inline constexpr int FORECAST_MIN_COLUMN = 56;
+inline constexpr int FORECAST_MIN_ROW = 32;
+inline constexpr int FORECAST_MIN_ICON = 20;
+inline constexpr int FORECAST_ICON_PERCENT = 60;
+inline constexpr int FORECAST_ROW_THIRD_WIDTH = 220;
+// Asked every REFRESH minutes, after RETRY when it failed; muted after STALE hours.
+inline constexpr int FORECAST_REFRESH_MINUTES = 60;
+inline constexpr int FORECAST_RETRY_MINUTES = 5;
+inline constexpr int FORECAST_STALE_HOURS = 12;
+inline constexpr int FORECAST_MAX_BODY = 4096;
+inline constexpr int FORECAST_MAX_DAYS = 7;
+
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;
 

@@ -749,6 +749,8 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::BATTERY;
   } else if (t != nullptr && std::strcmp(t, "weather") == 0) {
     tile.type = TileType::WEATHER;
+  } else if (t != nullptr && std::strcmp(t, "forecast") == 0) {
+    tile.type = TileType::FORECAST;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -801,6 +803,24 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     auto weather = std::make_shared<WeatherConfig>();
     check_weather(chk, obj, ptr, *weather);
     tile.weather = std::move(weather);
+    return;
+  }
+  if (tile.type == TileType::FORECAST) {
+    // ADR-0055: no paths; the plugin's answer feeds it.
+    static const char *const TEMPERATURE_UNITS[] = {"degC", "degF"};
+    static const char *const SHOWS[] = {"wind", "rain", "none"};
+    string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
+    long long days;
+    if (int_field(chk, obj, ptr, "days", false, 1, sizes::FORECAST_MAX_DAYS, days))
+      tile.forecast.days = static_cast<uint8_t>(days);
+    const int tu = enum_field(chk, obj, ptr, "temperatureUnit", false, TEMPERATURE_UNITS, 2);
+    tile.forecast.fahrenheit = tu == 1;
+    const int w = enum_field(chk, obj, ptr, "windUnit", false, FORECAST_WIND_UNITS, 4);
+    if (w >= 0)
+      tile.forecast.wind_unit = static_cast<uint8_t>(w);
+    const int show = enum_field(chk, obj, ptr, "show", false, SHOWS, 3);
+    if (show >= 0)
+      tile.forecast.show = static_cast<ForecastConfig::Show>(show);
     return;
   }
   if (tile.type == TileType::ALARMS) {

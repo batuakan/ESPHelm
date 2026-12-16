@@ -20,6 +20,7 @@
 #include "lvgl.h"
 #include "layout_client.h"
 #include "layout_model.h"
+#include "esphelm_forecast.h"
 #include "value_history.h"
 
 namespace esphome {
@@ -145,6 +146,9 @@ struct WidgetEnv {
   const AlarmBanner *alarms{nullptr};
   std::function<bool(const std::string &path)> ack_alarm;
   esphelm::wallclock::Tz time_zone;
+  /// The last forecast from the plugin (ADR-0055), read by forecast tiles. Live as long as the
+  /// runtime; null in builds that have none.
+  const esphelm::forecast::Store *forecast{nullptr};
 };
 
 class Widget {

@@ -41,7 +41,8 @@ enum class TileType : uint8_t {
   ENGINE,
   ALARMS,
   BATTERY,
-  WEATHER
+  WEATHER,
+  FORECAST
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -199,6 +200,17 @@ struct WeatherConfig {
   std::vector<DataItem> details;  // at most MAX_DETAILS
 };
 
+/// A forecast tile's settings (ADR-0055); its label is in Tile::data.label. Fed by the plugin.
+struct ForecastConfig {
+  enum class Show : uint8_t { WIND, RAIN, NONE };
+  uint8_t days{5};
+  bool fahrenheit{false};
+  uint8_t wind_unit{0};  // index in FORECAST_WIND_UNITS
+  Show show{Show::WIND};
+};
+/// A forecast tile's wind units (schema ForecastTile.windUnit), in ForecastConfig::wind_unit order.
+inline constexpr const char *FORECAST_WIND_UNITS[] = {"kn", "mps", "kmh", "mph"};
+
 struct Tile {
   TileType type;
   std::string id;
@@ -236,6 +248,8 @@ struct Tile {
   std::shared_ptr<const BatteryConfig> battery;
   // weather: everything here
   std::shared_ptr<const WeatherConfig> weather;
+  // forecast (data.label is its caption)
+  ForecastConfig forecast;
 };
 
 /// A grid page, the only page kind (the wind rose and the chart were page kinds; ADR-0010, ADR-0030).

@@ -9,6 +9,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { toForecast } from '../../packages/plugin/src/forecast.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const MODULES = join(REPO, 'packages/editor/src/preview/modules');
@@ -27,6 +28,7 @@ interface PreviewModule {
   _ep_frame(ms: number): number;
   _ep_set_footer(on: number): number;
   _ep_set_utc(seconds: number): void;
+  _ep_set_forecast(json: number, len: number): number;
   _free(ptr: number): void;
   stringToNewUTF8(s: string): number;
   UTF8ToString(ptr: number): string;
@@ -56,6 +58,8 @@ interface Case {
   values?: Record<string, unknown>;
   footer?: boolean;
   utc?: number;
+  /** The plugin's forecast answer (ADR-0055) for forecast tiles. */
+  forecast?: object;
 }
 
 /** The screen as RGBA after a second of ticks (throttled redraws land), as the e2e waits. */
@@ -77,6 +81,13 @@ async function render(c: Case): Promise<Uint8Array> {
     m._ep_set_value(a, b);
     m._free(a);
     m._free(b);
+  }
+  if (c.forecast) {
+    const f = JSON.stringify(c.forecast);
+    const fp = m.stringToNewUTF8(f);
+    const frc = m._ep_set_forecast(fp, Buffer.byteLength(f));
+    m._free(fp);
+    expect(frc, m.UTF8ToString(m._ep_error())).toBe(0);
   }
   let ptr = 0;
   for (let i = 0; i < 10; i++) ptr = m._ep_frame(100);
@@ -193,6 +204,47 @@ const MONO = {
   'electrical.batteries.house.current': -12.4,
 };
 const fixture = (name: string) => join(FIXTURES, name);
+// The days of the e2e weather stand-in (packages/plugin/scripts/sk-harness.ts): date, description,
+// low and high (°C), wind (m/s), from (°), rain (mm).
+const WEATHER_SIM_DAYS: [string, string, number, number, number, number, number][] = [
+  ['2030-01-07', 'Partly cloudy', 4, 9, 6, 225, 0],
+  ['2030-01-08', 'Light rain', 6, 10, 9, 200, 4.2],
+  ['2030-01-09', 'Heavy rain showers', 7, 11, 13, 180, 18],
+  ['2030-01-10', 'Overcast', 5, 8, 7, 270, 0.4],
+  ['2030-01-11', 'Clear sky', -2, 6, 4, 315, 0],
+  ['2030-01-12', 'Rain and thunder', 6, 12, 11, 190, 9],
+  ['2030-01-13', 'Fog', 3, 6, 2, 90, 0],
+  ['2030-01-14', 'Moderate snowfall', -4, 0, 8, 20, 6],
+];
+// The plugin's answer to the forecast tiles of the e2e (seven days asked).
+const SIM_FORECAST = toForecast(
+  WEATHER_SIM_DAYS.map(([date, description, low, high, wind, from, rain]) => ({
+    date: `${date}T00:00:00.000Z`,
+    description,
+    outside: {
+      minTemperature: low + 273.15,
+      maxTemperature: high + 273.15,
+      precipitationVolume: rain / 1000,
+    },
+    wind: { speedTrue: wind, directionTrue: (from * Math.PI) / 180, gust: wind * 1.5 },
+  })),
+  7,
+  new Date('2030-01-07T12:00:00Z'),
+);
+
+/** The e2e's week page: the forecast fixture with seven days of wind over five with rain. */
+function forecastWeek(): object {
+  const layout = JSON.parse(readFileSync(fixture('forecast.json'), 'utf8')) as {
+    pages: { grid: object; tiles: object[] }[];
+  };
+  layout.pages[0]!.grid = { cols: 1, rows: 2 };
+  layout.pages[0]!.tiles = [
+    { type: 'forecast', id: 'seven', x: 0, y: 0, w: 1, h: 1, label: 'Week', days: 7 },
+    { type: 'forecast', id: 'wet', x: 0, y: 1, w: 1, h: 1, label: 'Rain', show: 'rain' },
+  ];
+  return layout;
+}
+
 const monoLayout = JSON.parse(readFileSync(fixture('mono-400.json'), 'utf8')) as {
   pages: unknown[];
 };
@@ -210,6 +262,23 @@ const CASES: Case[] = [
       'environment.depth.belowTransducer': 12.4,
       'navigation.headingTrue': 4.2,
     },
+  },
+  // The forecast tile (ADR-0055): the e2e weather stand-in's days, as the plugin answers them.
+  {
+    golden: 'forecast-01-days',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('forecast.json'),
+    forecast: SIM_FORECAST,
+  },
+  // A page of seven days with the wind (arrows on their own line, speed to gust) over five with
+  // rain, as e2e_sdl.ts builds it.
+  {
+    golden: 'forecast-03-week',
+    module: 'color-480',
+    size: [480, 480],
+    layout: forecastWeek(),
+    forecast: SIM_FORECAST,
   },
   // The weather tile (ADR-0054): the next hour from a forecast plugin's paths, every row.
   {

@@ -145,6 +145,10 @@ class EsphelmRuntime : public Component {
   // History from the server (ADR-0049)
   void pump_history_(uint32_t now, bool ready);
   void handle_history_(const HttpResult &result);
+  /// The most days a forecast tile of the layout shows; 0 without one (ADR-0055).
+  int forecast_days_() const;
+  void pump_forecast_(uint32_t now, bool ready);
+  void handle_forecast_(const HttpResult &result);
   void update_status_();
   void show_status_(const std::string &headline, const std::string &detail, const std::string &qr = "");
   void send_hello_();
@@ -241,6 +245,13 @@ class EsphelmRuntime : public Component {
   uint32_t history_not_before_ms_{0};  // after a failure: once more after a pause
   bool history_retried_{false};
   uint16_t history_asked_{0}, history_filled_{0};
+  // The forecast (ADR-0055): asked for on the HTTP worker while the layout has a forecast tile
+  // and the plugin said it has a provider (hello); the last answer is kept in flash.
+  esphelm::forecast::Store forecast_;
+  std::string forecast_body_;  // the answer shown, as stored
+  bool server_forecast_{false};
+  bool forecast_in_flight_{false};
+  uint32_t forecast_next_ms_{0};
   Fonts fonts_;
   LayoutStore store_;
   LayoutClient client_;
