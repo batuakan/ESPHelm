@@ -92,6 +92,7 @@ void EsphelmRuntime::setup() {
   this->renderer_.set_fonts(this->fonts_);
   this->renderer_.set_navigation([this](int step) { this->pending_step_ += step; });
   this->renderer_.set_menu([this]() { this->menu_wanted_ = true; });
+  this->renderer_.set_pages([this]() { this->pages_wanted_ = true; });
   this->device_id_ = this->signalk_->get_device_id();
   this->version_path_ = "plugins.esphelm." + this->device_id_ + ".version";
   this->firmware_path_ = "plugins.esphelm." + this->device_id_ + ".firmware";
@@ -140,6 +141,7 @@ void EsphelmRuntime::setup() {
   this->test_setup_ = setup_test != nullptr ? setup_test : "";
 
   this->popup_.set_fonts(this->fonts_);
+  this->pages_.set_fonts(this->fonts_);
   this->popup_.set_history(&this->history_);
   this->panel_.set_fonts(this->fonts_);
   this->panel_.set_info([this](std::vector<InfoRow> &rows, bool network) { this->fill_info_(rows, network); });
@@ -313,6 +315,7 @@ void EsphelmRuntime::loop() {
   if (this->menu_wanted_) {
     this->menu_wanted_ = false;
     if (!this->panel_.is_open() && !this->asleep_) {
+      this->pages_.close();
       this->panel_.open(this->panel_state_(), this->alarms_.height());
       this->alarms_.raise();
     }
@@ -322,6 +325,20 @@ void EsphelmRuntime::loop() {
     if (this->theme_toggle_wanted_) {
       this->theme_toggle_wanted_ = false;
       this->toggle_theme_();
+    }
+    if (this->pages_wanted_) {
+      this->pages_wanted_ = false;
+      if (!this->asleep_ && !this->panel_.is_open() && !this->popup_.is_open() && this->layout_.pages.size() > 1) {
+        this->pages_.open(this->layout_, this->page_, this->theme_, this->alarms_.height());
+        this->alarms_.raise();
+      }
+    }
+    if (this->pages_.tick(this->theme_, this->alarms_.height()))
+      this->alarms_.raise();
+    int chosen = -1;
+    if (this->pages_.take_page(chosen)) {
+      ESP_LOGI(TAG, "Page list: page %d", chosen + 1);
+      this->show_page(static_cast<size_t>(chosen));
     }
     if (this->pending_step_ != 0) {
       const int target = static_cast<int>(this->page_) + this->pending_step_;
@@ -337,7 +354,8 @@ void EsphelmRuntime::loop() {
     if (this->footer_toggle_wanted_) {
       this->footer_toggle_wanted_ = false;
       // The page is built again without (or with) the footer; the panel and popup sit on top of it.
-      if (!this->panel_.is_open() && !this->popup_.is_open() && !this->layout_.pages.empty()) {
+      if (!this->panel_.is_open() && !this->popup_.is_open() && !this->pages_.is_open() &&
+          !this->layout_.pages.empty()) {
         this->renderer_.set_footer_visible(!this->renderer_.footer_visible());
         if (!this->build_page_(this->page_)) {
           // Out of memory: back to how it was.
@@ -637,6 +655,7 @@ bool EsphelmRuntime::apply_(const std::string &body, const std::string &etag, bo
         page = i;
     }
   }
+  this->pages_.close();  // it lists the old layout's pages
   this->layout_ = std::move(parsed.layout);
   // Zones the server is known to have apply at once; what the layout no longer shows is forgotten.
   this->meta_generation_++;
@@ -889,6 +908,7 @@ void EsphelmRuntime::check_sleep_(uint32_t now) {
 void EsphelmRuntime::sleep_() {
   this->asleep_ = true;
   this->panel_.close();  // waking shows the page
+  this->pages_.close();
   // A black cover on the system layer (above the alarm banner) catches the first touch, so
   // waking the screen never presses a button underneath.
   if (this->sleep_cover_ == nullptr) {
@@ -1364,6 +1384,7 @@ void EsphelmRuntime::rotate_(int degrees) {
       this->popup_.close();
     if (this->panel_.is_open())
       this->panel_.close();
+    this->pages_.close();
     // The editor previews this display at its turned size.
     this->hello_due_ = true;
     this->next_hello_ms_ = 0;
@@ -1719,6 +1740,14 @@ void EsphelmRuntime::tap(const std::string &tile_id, const std::string &part) {
     lv_display_trigger_activity(nullptr);
     return;
   }
+  if (tile_id == "@pages") {  // the footer's title (ADR-0056): open the page list, or its buttons
+    lv_display_trigger_activity(nullptr);
+    if (part.empty())
+      this->pages_wanted_ = true;
+    else
+      this->pages_.tap(part);
+    return;
+  }
   if (tile_id == "@menu") {  // the footer's menu button
     lv_display_trigger_activity(nullptr);  // as a touch would
     this->menu_wanted_ = true;
@@ -1736,8 +1765,9 @@ void EsphelmRuntime::tap(const std::string &tile_id, const std::string &part) {
       lv_display_trigger_activity(nullptr);
     return;
   }
-  if (this->popup_.is_open() || this->panel_.is_open()) {
-    ESP_LOGW(TAG, "tap: %s is under the %s", tile_id.c_str(), this->popup_.is_open() ? "history popup" : "settings");
+  if (this->popup_.is_open() || this->panel_.is_open() || this->pages_.is_open()) {
+    ESP_LOGW(TAG, "tap: %s is under the %s", tile_id.c_str(),
+             this->popup_.is_open() ? "history popup" : this->panel_.is_open() ? "settings" : "page list");
     return;
   }
   for (auto &w : this->widgets_) {
@@ -1765,6 +1795,7 @@ void EsphelmRuntime::clear_layout_() {
     this->wake_("no layout");
   this->popup_.close();
   this->panel_.close();
+  this->pages_.close();
   this->history_.clear();
   this->widgets_.clear();
   this->has_layout_ = false;
@@ -2311,6 +2342,7 @@ bool EsphelmRuntime::tick_firmware_(uint32_t now) {
     if (this->panel_.is_open())
       this->panel_.close();
     this->popup_.close();
+    this->pages_.close();
     const std::string url =
         this->base_url_() + "/devices/" + this->device_id_ + "/firmware?request=" + this->fw_offer_.request;
     if (this->ota_->start(url, this->signalk_->get_token(), this->fw_offer_.size, this->fw_offer_.md5))

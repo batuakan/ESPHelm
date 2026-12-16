@@ -1,7 +1,7 @@
 #pragma once
 // Builds LVGL objects for a layout inside the container the runtime owns: the visible page and a
 // footer with the page title, the settings menu button (ADR-0025) and, for layouts with several
-// pages, previous/next buttons.
+// pages, previous/next buttons and a title that opens the page list (ADR-0056).
 // Only the visible page exists at any time (memory stays flat on boards without PSRAM).
 // Main loop only (LVGL is not thread-safe and is driven by LvglComponent::loop()).
 
@@ -26,6 +26,8 @@ class Renderer {
   void set_navigation(std::function<void(int delta)> navigate) { this->navigate_ = std::move(navigate); }
   /// Called from the footer's menu button (main loop, inside LVGL event handling).
   void set_menu(std::function<void()> menu) { this->menu_ = std::move(menu); }
+  /// Called from the footer's title on layouts with several pages: the page list (ADR-0056).
+  void set_pages(std::function<void()> pages) { this->pages_ = std::move(pages); }
 
   /// Full-screen status text (no layout, waiting for approval, errors, ...), with the settings menu
   /// button in a corner when `menu` (touch screens), and a QR code above the text when `qr` is not
@@ -69,6 +71,7 @@ class Renderer {
   Fonts fonts_;
   std::function<void(int)> navigate_;
   std::function<void()> menu_;
+  std::function<void()> pages_;
   // LVGL keeps pointers to the grid descriptors, so they must outlive the page.
   std::vector<int32_t> col_dsc_;
   std::vector<int32_t> row_dsc_;

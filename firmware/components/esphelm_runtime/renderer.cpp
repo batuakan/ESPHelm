@@ -316,17 +316,38 @@ void Renderer::build_footer_(const esphelm::Layout &layout, size_t index, const 
   std::string title = page.title.empty() ? page.id : page.title;
   if (pages)
     title += "   " + std::to_string(index + 1) + "/" + std::to_string(layout.pages.size());
-  lv_obj_t *label = make_label(footer, this->fonts_.small, c.text, title);
   // One line, centred between "<" and the menu button (on a single page: on the screen).
   const int32_t pad = 8;  // the footer's
   const int32_t screen_w = lv_display_get_horizontal_resolution(lv_display_get_default());
   const int32_t left = btn_w + 8;
   const int32_t right = (pages ? 2 * btn_w + 16 : btn_w + 8) + (icon > 0 ? icon + 12 : 0);
   const int32_t space = std::max<int32_t>(btn_w, screen_w - 2 * pad - left - right);
+  lv_obj_t *parent = footer;
+  if (pages) {
+    // The title opens the page list (ADR-0056): an invisible target the height of the footer's
+    // buttons, so the footer looks as before.
+    parent = lv_obj_create(footer);
+    plain(parent);
+    lv_obj_set_size(parent, space, lv_pct(100));
+    lv_obj_align(parent, LV_ALIGN_LEFT_MID, left, 0);
+    lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(
+        parent,
+        [](lv_event_t *e) {
+          auto *self = static_cast<Renderer *>(lv_event_get_user_data(e));
+          if (self->pages_)
+            self->pages_();
+        },
+        LV_EVENT_CLICKED, this);
+  }
+  lv_obj_t *label = make_label(parent, this->fonts_.small, c.text, title);
   lv_obj_set_size(label, space, lv_font_get_line_height(this->fonts_.small));
   lv_label_set_long_mode(label, LV_LABEL_LONG_MODE_DOTS);
   lv_obj_set_style_text_align(label, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
-  lv_obj_align(label, LV_ALIGN_LEFT_MID, left, 0);
+  if (pages)
+    lv_obj_center(label);
+  else
+    lv_obj_align(label, LV_ALIGN_LEFT_MID, left, 0);
 }
 
 bool Renderer::show_page(const esphelm::Layout &layout, size_t index, const WidgetEnv &env,

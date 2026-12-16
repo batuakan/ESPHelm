@@ -41,6 +41,7 @@
 #include "esphelm_server_zones.h"
 #include "firmware_update.h"
 #include "history_popup.h"
+#include "page_list.h"
 #include "esphelm_history_series.h"
 #include "layout_client.h"
 #include "layout_model.h"
@@ -225,6 +226,7 @@ class EsphelmRuntime : public Component {
   // Value history (ADR-0018): recorded for every value tile of the layout, shown in the popup.
   esphelm::ValueHistory history_;
   HistoryPopup popup_;
+  PageList pages_;  // the footer title's list of pages (ADR-0056)
   std::string history_wanted_;  // a tile with history was tapped: open its popup in loop()
   // Zones from the server's metadata (ADR-0020), in SI, by path; in RAM only. The visible page's
   // paths are read one at a time, on the HTTP worker.
@@ -300,6 +302,7 @@ class EsphelmRuntime : public Component {
   bool next_page_wanted_{false};  // "@next": a hardware button, applied in loop()
   int pending_step_{0};  // footer button presses, applied in loop() (never inside LVGL events)
   bool theme_toggle_wanted_{false};  // test hook @theme: switch day/night in loop()
+  bool pages_wanted_{false};         // the footer's title: open the page list in loop()
   bool menu_wanted_{false};          // the footer's menu button: open the settings in loop()
   bool footer_toggle_wanted_{false};  // "@footer": a hardware button, hide or show the footer in loop()
   SettingsPanel panel_;
