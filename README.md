@@ -33,6 +33,7 @@ It connects directly to SignalK (and HomeAssistant) to show real-time vessel dat
  <img width="200px" src="/docs/images/display-center-zero-day.png">
  <img width="200px" src="/docs/images/display-clock-day.png">
  <img width="200px" src="/docs/images/display-clock-saver.png">
+ <img width="200px" src="/docs/images/display-page-list.png">
  <img width="200px" src="/docs/images/display-settings-day.png">
  <img width="200px" src="/docs/images/display-settings-info.png">
  <img width="200px" src="/docs/images/display-settings-network.png">
@@ -160,7 +161,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 
 ### Pages and layouts
 
-- **Pages:** as many as you like, with page buttons in the footer.
+- **Pages:** as many as you like, with page buttons in the footer; tap the page name for a list of them all.
 - **Templates** porting the original apps (wind, speeds, energy, engine, switchboard, autopilot, chart), and denser layouts for 720×720 displays.
 - **Sharing:** export a layout as a file and import it on any display, here or on another boat, with a list to replace the SignalK paths and charts that server doesn't have. Displays on one boat can copy another's layout, or link to it so both show one layout.
 - **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size.
@@ -202,7 +203,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 
 ## 👆 On the display
 
-- **Change page:** the **<** and **>** buttons in the footer.
+- **Change page:** the **<** and **>** buttons in the footer, or tap the page name in the footer and pick a page from the list.
 - **Settings:** the button with three bars in the footer (every layout has one) opens the settings panel, on its *Settings* tab.
   - **Brightness:** a slider for the theme shown (night is kept separately; Day and Dark share one).
   - **Theme:** *Day*, *Dark*, *Night*, or *Auto* (the layout's theme, or the sun's with automatic day/night). With automatic day/night on, Day or Dark is what comes back at sunrise; a choice of Night holds until the next sunrise or sunset.
@@ -262,7 +263,7 @@ The firmware also builds for your desktop (`firmware/esphelm_sdl.yaml`), which i
 npm test               # schema, plugin, editor and firmware parser tests (needs g++ and git)
 npm run typecheck
 npm run lint
-npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 145 golden screenshots
+npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 149 golden screenshots
 npm run e2e:editor     # the editor in Chrome
 npm run e2e -w signalk-esphelm   # the plugin against a real signalk-server
 ```

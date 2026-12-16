@@ -93,6 +93,7 @@ The device configs have no secrets (ADR-0026): `firmware/wifi.yaml` compiles in 
 | Layout rejected | "Layout rejected", with the first error code and pointer (only when nothing else is shown) |
 | Value not updated within `staleAfter` | `--`, dimmed (gauge and bar keep their last position, dimmed; wind pointers dim) |
 | Any layout | a footer with the page title and the settings menu button (ADR-0025); with more than one page also `<` and `>` (disabled at the ends) and "n/m" |
+| The footer's title, on a layout with several pages (ADR-0056) | the page list below the banner: one row per page, the shown one highlighted; a row shows that page, `X` closes it |
 | The footer's menu button (ADR-0025), or the status page's | the settings panel below the banner, in three tabs: *Settings* (brightness, Day / Dark / Night / Auto, *Screen off* with a screen timeout), *Network* (Wi-Fi and the SignalK server, ADR-0026) and *Info* (the display, SignalK, the layout and the clock); only its close button closes it |
 | Zones change in the server's metadata (ADR-0020) | within seconds (at most about a minute) the visible tiles use them, replacing their own; the page is rebuilt once, without a new layout |
 | A boot or a new layout, with a server that has history (ADR-0049) | graphs and history popups full at once: what the display hasn't recorded, and the gaps it recorded, are filled from the server's History API, angles too (ADR-0052); "History: N of M values filled from the server" in the log |
@@ -117,6 +118,7 @@ The device configs have no secrets (ADR-0026): `firmware/wifi.yaml` compiles in 
 ## Pages and the footer (ADR-0009, ADR-0025)
 - **Only the visible page exists.** Changing page deletes its LVGL objects and widgets and builds the next one, so memory stays at one page's worth (matters on C3/C6 without PSRAM).
 - Every layout has a footer (since ADR-0025; before, only layouts with more than one page): the page title, the settings menu button and, with several pages, `<`, `>` and "n/m". Its height is 2.2 × the small font's line height (52 px with the 480² fonts). Presses are applied from `loop()`, never inside the LVGL event, because rebuilding the page deletes the button that was pressed.
+- **The page list** (ADR-0056): on layouts with several pages, a tap on the footer's title opens `PageList` (`page_list.{h,cpp}`) on LVGL's top layer, below the alarm banner: *Pages* with a close button, then one row per page ("n  title", the shown page in the accent colour and scrolled into view), scrolling when they don't fit. A row shows its page and closes the list; `X` keeps the page. A new layout, the screen timeout, a rotation, a firmware update and the settings panel close it, and tiles under it can't be tapped. Test hook: `@pages` opens it, `@pages close` and `@pages page=<n>` (0-based) press its buttons.
 - The page index survives a layout update with the same layout id (clamped if pages were removed). A new layout id starts at page 1. A reboot starts at page 1.
 - There is no swiping; the legacy apps keep theirs.
 
@@ -272,6 +274,7 @@ Any refusal keeps the current layout on screen and is logged with its code. A la
 | History popup | about 25 LVGL objects while open (plus one button per wind rose value), none when closed; a 2 KB point buffer inside the runtime |
 | Alarm banner | a fixed table (16 entries with PSRAM, 8 without; under 200 B each) and six LVGL objects, created on the first alarm |
 | Footer | not counted above (built before the measurement starts); a few hundred bytes, now on every layout, with the menu button's three bars |
+| Page list (ADR-0056) | 4 LVGL objects plus 2 per page while open, and the titles copied; none when closed |
 | Settings panel (ADR-0025) | about 20 LVGL objects with the *Settings* tab, about 30 with *Info* (four per section), none when closed; the saved choices are one record of under 100 B in NVS |
 | Sound (ADR-0033) | the five tune strings (under 200 B) and a few words of state in the runtime, one LVGL input-device callback; the I2S speaker's buffer (100 ms at 16 kHz, 16 bit: 3.2 KB), the mixer's buffers and ESPHome's speaker and mixer tasks, only with `sound:` (the P4); I2S writes silence all the time |
 | Firmware updates (ADR-0036) | 6–7 KB of flash on every board; while an update runs, an 8 KB worker task, a 4 KB buffer, the HTTP client and four LVGL objects; nothing otherwise. The host build reads the whole image (its program, about 19 MB) |
@@ -337,6 +340,7 @@ The heap left on a C3 at runtime (after Wi-Fi and the 10 % LVGL buffer) hasn't b
 
   18. **display settings**: a layout with `startPage`, `autoTheme: sun` and a 10 s `screenTimeout` opens on its start page; `environment.sun` = dusk switches to night with the night brightness; the screen goes off after 10 s, an alarm switches it on, and so does a touch (`esphelm_tap_request @screen`); switching the theme on the display (`esphelm_tap_request @theme`) from night to day holds while the sun stays down and is handed back to `autoTheme` at sunrise
 
+  17a. **page list** (ADR-0056): a layout of nine pages; `@pages` opens the list (screenshots at 480, at 720 and on the mono build), `@pages page=7` shows page 8, a tile under the list isn't tapped, `X` keeps the page and a new layout closes the list
   17b. **settings panel** (ADR-0025): the footer's menu button (`@menu`) opens it on *Settings* (screenshots by day and at night, at 720 too), and `@settings tab-info` shows *Info* (by day, and at 720); `@settings tab-network` shows *Network* ("Set in the firmware" at 480; at 720 with `ESPHELM_TEST_SERVERS=fixed`: the server buttons, the list of two made-up servers, picking one, the *Forget server* question, *Cancel* and *Yes*); *Night* and the slider (`@settings night`, `@settings brightness=15`) are applied and saved, come back after a restart (the sun's first value doesn't undo them), and another night brightness from the editor replaces the display's; *Auto* hands the theme back; *Screen off* switches off at once; *Dark* (ADR-0034, screenshots of the panel and of the page with an alarm) keeps the day brightness, becomes the day side so dusk shows night and sunrise dark again, and the footer toggle goes dark to night and back to automatic (dark); a saved record that is not valid is ignored. `ESPHELM_TEST_INFO=fixed` writes "test" for the values that change by themselves
 
   19. **position tiles**: the four formats of one live position (two wide tiles, two single cells in a smaller font), then a value that isn't a position (`--`)
@@ -473,6 +477,9 @@ Flash with `~/venv/bin/esphome run firmware/esphelm_p4.yaml`, then check:
     - Without touching it, after 30 s the screen dims to a faint time and date that are readable up close and change each minute; the rest of the screen is black.
     - One touch wakes it at full brightness without pressing anything under your finger.
     - Unplug the network: the clocks keep running. Reboot without the network: they show "--" until a time arrives (no clock without a source).
+24b. **The page list (ADR-0056).** On a layout with several pages, tap the footer's title (the page name in the middle).
+    - A list of every page opens, with the page you're on highlighted. On a layout with more pages than fit, drag the list with a finger: it scrolls, and lifting the finger after a drag doesn't pick a page.
+    - Tap a page: it shows, and the footer reads its "n/m". Open the list again and tap **X**: you stay where you were.
 25. **The settings panel (ADR-0025).** On any layout (a one-page one too), the footer has a button with three bars on the right, left of **>**.
     - A tap opens the panel on its *Settings* tab, with *Info* beside it. Drag the brightness slider: the backlight follows while you drag. Let go, close the panel, and reboot: the brightness stays.
     - *Night* switches to the red theme at once and *Auto* back to the layout's (or the sun's). The night brightness slider is separate from the day one.
