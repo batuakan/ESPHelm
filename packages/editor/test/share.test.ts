@@ -134,6 +134,9 @@ describe('layoutPathRefs and replacePath', () => {
         'previousPointPath',
         'distancePath', // chart route (ADR-0037)
         'chargingModePath', // battery (ADR-0046)
+        'conditionPath',
+        'descriptionPath',
+        'windDirectionPath', // weather (ADR-0054)
         'autoThemePath',
         'clockPath', // settings
       ].sort(),

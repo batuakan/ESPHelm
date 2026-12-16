@@ -7,6 +7,10 @@ import {
   AUTOPILOT_DEFAULTS,
   ALARMS_DEFAULTS,
   batteryDefaults,
+  weatherForecastDefaults,
+  weatherSensorDefaults,
+  WEATHER_FORECAST_PATH,
+  type WeatherTile,
   type BatteryTile,
   CHART_DEFAULTS,
   ENGINE_DEFAULTS,
@@ -172,6 +176,7 @@ export function tilePaths(tile: Tile): string[] {
   }
   if (tile.type === 'engine') return [tile.path, ...Object.values(tile.slots).map((s) => s.path)];
   if (tile.type === 'battery') return batteryPaths(tile);
+  if (tile.type === 'weather') return weatherPaths(tile);
   if (tile.type !== 'wind_rose') return [tile.path];
   const cfg = { ...WIND_ROSE_DEFAULTS, ...tile.config };
   return [
@@ -248,6 +253,15 @@ function newTile(
           'type' | keyof Rect | 'id'
         >),
       };
+    case 'weather':
+      // A forecast plugin's paths when the server has them (openmeteo-signalk), else the boat's sensors.
+      return {
+        type,
+        ...place,
+        ...(structuredClone(
+          opts.weatherForecast ? weatherForecastDefaults() : weatherSensorDefaults(),
+        ) as Omit<WeatherTile, 'type' | keyof Rect | 'id'>),
+      };
     case 'chart':
       // The chart starts unset: the validator asks for one until it is picked.
       return { type, ...place, chart: '' };
@@ -266,6 +280,8 @@ function newTile(
 /** What a new tile can start from: the battery a battery tile shows (else "house"). */
 export interface AddTileOptions {
   batteryId?: string;
+  /** Weather: the server has a forecast under environment.forecast (hasWeatherForecast). */
+  weatherForecast?: boolean;
 }
 
 /**
@@ -305,7 +321,9 @@ export function addTile(
                       ? 'alarms'
                       : type === 'battery'
                         ? 'battery'
-                        : 'tile';
+                        : type === 'weather'
+                          ? 'weather'
+                          : 'tile';
   const id = nextId(usedIds(layout), prefix);
   const tile = newTile(type, id, cell, opts);
   const big =
@@ -313,7 +331,8 @@ export function addTile(
     type === 'autopilot' ||
     type === 'chart' ||
     type === 'engine' ||
-    type === 'alarms';
+    type === 'alarms' ||
+    type === 'weather';
   if (big && fits(page, { ...cell, w: 2, h: 2 })) {
     tile.w = 2;
     tile.h = 2;
@@ -642,6 +661,30 @@ export function isEngineCorner(slot: string): slot is EngineCornerName {
 
 // ---- battery tiles (ADR-0046) ----
 
+/** A weather tile's single values, in the drawer's order (its details are a list). */
+export const WEATHER_VALUES = ['temperature', 'low', 'high', 'wind', 'gust'] as const;
+export type WeatherValueName = (typeof WEATHER_VALUES)[number];
+/** A weather tile's text paths. */
+export const WEATHER_TEXT_PATHS = [
+  'conditionPath',
+  'descriptionPath',
+  'windDirectionPath',
+] as const;
+
+/** The paths a weather tile follows. */
+function weatherPaths(tile: WeatherTile): string[] {
+  return [
+    ...WEATHER_TEXT_PATHS.map((k) => tile[k]),
+    ...WEATHER_VALUES.map((n) => tile[n]?.path),
+    ...(tile.details ?? []).map((d) => d.path),
+  ].filter((p): p is string => !!p);
+}
+
+/** True when the server publishes a forecast the way openmeteo-signalk does. */
+export function hasWeatherForecast(paths: readonly string[]): boolean {
+  return paths.includes(`${WEATHER_FORECAST_PATH}.temperature`);
+}
+
 /** A battery tile's values besides its state of charge, in the drawer's order. */
 export const BATTERY_VALUES = ['voltage', 'current', 'power', 'timeRemaining', 'solar'] as const;
 export type BatteryValueName = (typeof BATTERY_VALUES)[number];
@@ -836,6 +879,17 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
             if (item) add(item.path, ...at, name, 'path');
           }
           if (t.chargingModePath) add(t.chargingModePath, ...at, 'chargingModePath');
+          return;
+        case 'weather':
+          for (const k of WEATHER_TEXT_PATHS) {
+            const p = t[k];
+            if (p) add(p, ...at, k);
+          }
+          for (const name of WEATHER_VALUES) {
+            const item = t[name];
+            if (item) add(item.path, ...at, name, 'path');
+          }
+          (t.details ?? []).forEach((d, i) => add(d.path, ...at, 'details', i, 'path'));
           return;
         default:
           return add(t.path, ...at, 'path');

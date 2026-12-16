@@ -29,6 +29,7 @@ export const COLOR_TILES = [
   'engine',
   'alarms',
   'battery',
+  'weather',
 ] as const;
 export const MONO_TILES = [
   'value',

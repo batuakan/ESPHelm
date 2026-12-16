@@ -54,6 +54,7 @@ import { CENTER_SLOTS, CORNER_SLOTS, headingTapeSettings, type SlotName } from '
 import type { ChartInfo } from '../api';
 import { ChartPreview } from './ChartPreview';
 import { BatteryPreview } from './BatteryPreview';
+import { WeatherPreview } from './WeatherPreview';
 import { EnginePreview } from './EnginePreview';
 import type { AutopilotTier, RoseTier } from '../sizing';
 
@@ -329,6 +330,8 @@ export function TilePreview(props: {
   night?: boolean;
   /** Battery only: the tile's size on the display, in pixels (its rows depend on it). */
   batteryBox?: { width: number; height: number };
+  /** Weather only: the tile's size on the display, in pixels (its rows depend on it). */
+  weatherBox?: { width: number; height: number };
 }) {
   const { values } = props;
   const tile = withServerZones(props.tile, props.serverZones);
@@ -364,6 +367,15 @@ export function TilePreview(props: {
         tile={tile}
         values={values}
         box={props.batteryBox ?? { width: 440, height: 200 }}
+        fontLines={props.fontLines}
+      />
+    );
+  if (tile.type === 'weather')
+    return (
+      <WeatherPreview
+        tile={tile}
+        values={values}
+        box={props.weatherBox ?? { width: 440, height: 440 }}
         fontLines={props.fontLines}
       />
     );

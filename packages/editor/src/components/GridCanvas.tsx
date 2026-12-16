@@ -231,7 +231,8 @@ export function GridCanvas(props: Props) {
                 tile.type === 'chart' ||
                 tile.type === 'engine' ||
                 tile.type === 'alarms' ||
-                tile.type === 'battery'
+                tile.type === 'battery' ||
+                tile.type === 'weather'
                   ? ''
                   : tile.type === 'clock'
                     ? [tile.label, tile.utc ? 'UTC' : ''].filter(Boolean).join(' ')
@@ -261,8 +262,12 @@ export function GridCanvas(props: Props) {
                 engineBox={tile.type === 'engine' ? (props.tileSize?.(tile) ?? { width: 480, height: 480 }) : undefined}
                 alarmsBox={tile.type === 'alarms' ? (props.tileSize?.(tile) ?? { width: 480, height: 240 }) : undefined}
                 batteryBox={tile.type === 'battery' ? (props.tileSize?.(tile) ?? { width: 440, height: 200 }) : undefined}
+                weatherBox={tile.type === 'weather' ? (props.tileSize?.(tile) ?? { width: 440, height: 440 }) : undefined}
                 fontLines={
-                  tile.type === 'engine' || tile.type === 'alarms' || tile.type === 'battery'
+                  tile.type === 'engine' ||
+                  tile.type === 'alarms' ||
+                  tile.type === 'battery' ||
+                  tile.type === 'weather'
                     ? props.fontLines
                     : undefined
                 }
