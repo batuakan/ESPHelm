@@ -287,6 +287,7 @@ async function main(): Promise<void> {
       autopilotSim: true,
       chartSim: true,
       historySim: true,
+      weatherSim: true,
     });
     // History from the server (ADR-0049) only where it is tested (9h2): elsewhere the provider
     // has nothing, so recorded values start empty as in every golden.
@@ -966,6 +967,133 @@ async function main(): Promise<void> {
     publish(BATTERY_VALUES);
     await sleep(1500);
     await fw.screenshot('98-battery-night', shots);
+
+    // 9b4. Weather tiles (ADR-0054): the next hour from a forecast plugin's paths (an OpenWeather
+    //      icon id) with every row, then a page of a WMO code, a group text and the boat's own
+    //      sensors; the temperature gone stale; a small tile; the night theme with rain at night.
+    const weather = fixture('valid/weather.json');
+    const putWeather = async (layout: unknown, n: number) => {
+      await json('PUT', '/plugins/esphelm/api/layouts/weather', admin, layout);
+      return fw.waitLog(/Showing fetched layout "weather" \(\d pages/, 15000, n);
+    };
+    await json('PUT', '/plugins/esphelm/api/layouts/weather', admin, weather);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'weather' });
+    check(
+      'weather: the layout renders',
+      await fw.waitLog(/Showing fetched layout "weather" \(2 pages/),
+    );
+    await sleep(1500); // subscribed
+    const WEATHER_VALUES = {
+      'environment.forecast.weather': 'Clouds',
+      'environment.forecast.weather.icon': '02d',
+      'environment.forecast.weather.code': 2,
+      'environment.forecast.description': 'partly cloudy',
+      'environment.forecast.temperature': 291.65,
+      'environment.forecast.temperature.feelslike': 289.15,
+      'environment.forecast.today.temperature.minimum': 285.15,
+      'environment.forecast.today.temperature.maximum': 293.15,
+      'environment.forecast.wind.speed': 7.2,
+      'environment.forecast.wind.direction': 3.93,
+      'environment.forecast.wind.gust': 11.3,
+      'environment.forecast.precipitation.probability': 0.2,
+      'environment.forecast.pressure': 101320,
+      'environment.forecast.today.weather.code': 63,
+      'environment.forecast.today.description': 'moderate rain',
+      'environment.forecast.today.wind.gust': 14.5,
+      'environment.outside.temperature': 290.15,
+      'environment.outside.pressure': 101250,
+      'environment.wind.speedTrue': 6.1,
+      'environment.wind.directionTrue': 4.2,
+    };
+    publish(WEATHER_VALUES);
+    await sleep(1500);
+    await fw.screenshot('weather-01-day', shots);
+    writeFileSync(join(fw.workDir, 'esphelm_page_request'), '1');
+    check('weather: page 2', await fw.waitLog(/Page 2\/2 "Outside"/));
+    await sleep(1000);
+    await fw.screenshot('weather-02-wmo', shots);
+    writeFileSync(join(fw.workDir, 'esphelm_page_request'), '0');
+    // The temperature stale after 3 s while the rest stays fresh (hourly values: 2 h).
+    const quick = structuredClone(weather);
+    (quick.pages[0]!.tiles[0] as { temperature: { staleAfter: number } }).temperature.staleAfter =
+      3;
+    check('weather: the stale layout renders', await putWeather(quick, 2));
+    await sleep(1500);
+    publish(WEATHER_VALUES);
+    await sleep(4500);
+    await fw.screenshot('weather-03-stale', shots);
+    // A 1x1 tile on a 3x3 grid: the icon and temperature, and the rows that fit.
+    const small = structuredClone(weather);
+    Object.assign(small.pages[0]!, { grid: { cols: 3, rows: 3 } });
+    Object.assign(small.pages[0]!.tiles[0]!, { w: 1, h: 1 });
+    check('weather: the small layout renders', await putWeather(small, 3));
+    await sleep(1500);
+    publish(WEATHER_VALUES);
+    await sleep(1500);
+    await fw.screenshot('weather-04-small', shots);
+    check('weather: the night layout renders', await putWeather({ ...weather, theme: 'night' }, 4));
+    await sleep(1500);
+    publish({
+      ...WEATHER_VALUES,
+      'environment.forecast.weather.icon': '10n',
+      'environment.forecast.description': 'light rain',
+    });
+    await sleep(1500);
+    await fw.screenshot('weather-05-night-rain', shots);
+
+    // 9b5. Forecast tiles (ADR-0055): the next days from the stand-in weather provider through the
+    //      plugin (fixed dates in 2030, and the display has no clock yet: weekdays, no "Today").
+    //      Five days in columns, three with rain in °F, seven in rows, two without a third line;
+    //      night; a page of seven days with the wind (arrows, gusts) over five with rain; then
+    //      a restart that can't reach the provider shows the answer kept in flash.
+    const forecastLayout = fixture('valid/forecast.json');
+    const putForecast = async (layout: unknown, n: number) => {
+      await json('PUT', '/plugins/esphelm/api/layouts/forecast', admin, layout);
+      return fw.waitLog(/Showing fetched layout "forecast" \(1 pages/, 15000, n);
+    };
+    await json('PUT', '/plugins/esphelm/api/layouts/forecast', admin, forecastLayout);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'forecast' });
+    check(
+      'forecast: the layout renders',
+      await fw.waitLog(/Showing fetched layout "forecast" \(1 pages/),
+    );
+    check('forecast: seven days from the plugin', await fw.waitLog(/Forecast: 7 days/, 15000));
+    await sleep(1500);
+    await fw.screenshot('forecast-01-days', shots);
+    check(
+      'forecast: the night layout renders',
+      await putForecast({ ...forecastLayout, theme: 'night' }, 2),
+    );
+    await sleep(2500);
+    await fw.screenshot('forecast-02-night', shots);
+    const week = structuredClone(forecastLayout);
+    Object.assign(week.pages[0]!, { grid: { cols: 1, rows: 2 } });
+    week.pages[0]!.tiles = [
+      { type: 'forecast', id: 'seven', x: 0, y: 0, w: 1, h: 1, label: 'Week', days: 7 },
+      { type: 'forecast', id: 'wet', x: 0, y: 1, w: 1, h: 1, label: 'Rain', show: 'rain' },
+    ];
+    check('forecast: a page of seven days renders', await putForecast(week, 3));
+    await sleep(2500);
+    await fw.screenshot('forecast-03-week', shots);
+    // Somewhere the provider fails, then a restart: the answer kept in flash is shown at boot and
+    // stays when the new question fails.
+    const lastPosition = (
+      await json('GET', '/signalk/v1/api/vessels/self/navigation/position', admin)
+    ).body.value as { latitude: number; longitude: number };
+    sk.weatherSim.mode('fail');
+    publish({ 'navigation.position': { latitude: 10.5, longitude: -61.4 } });
+    await sleep(500);
+    await fw.stop();
+    fw.start();
+    check('forecast: the kept answer at boot', await fw.waitLog(/Forecast: 7 days from flash/));
+    check(
+      'forecast: the provider failing keeps it',
+      await fw.waitLog(/Forecast not read \(HTTP 502\)/, 30000),
+    );
+    await sleep(1500);
+    await fw.screenshot('forecast-04-kept', shots);
+    sk.weatherSim.mode('ok');
+    publish({ 'navigation.position': lastPosition });
 
     // 9c. Display settings (ADR-0015): the start page, day/night by environment.sun, and the
     //     screen switching off without a touch (woken by an alarm and by a touch). The SDL

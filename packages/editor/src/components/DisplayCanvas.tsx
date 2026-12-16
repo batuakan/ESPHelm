@@ -1,6 +1,7 @@
 // The page as the display draws it (ADR-0048): the firmware's own drawing code, compiled to
 // WebAssembly, copied to a canvas at the display's pixel size. The editing grid lies over it.
 import { useEffect, useRef, useState } from 'react';
+import type { Forecast } from '@esphelm/schema';
 import { DisplayPreview, type Rect } from '../preview/displayPreview';
 
 /** Redraws a second while shown: values arrive a few times a second at most. */
@@ -26,6 +27,8 @@ interface Props {
   footer: boolean;
   /** The display has a speaker (hello capabilities.sound): the footer shows a mute. */
   sound: boolean;
+  /** What forecast tiles show (ADR-0055): the server's forecast, or the example. */
+  forecast?: Forecast;
   onState(state: CanvasState): void;
 }
 
@@ -35,7 +38,8 @@ const isJsdom = () => typeof navigator !== 'undefined' && navigator.userAgent.in
 export function DisplayCanvas(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [preview, setPreview] = useState<DisplayPreview | null>(null);
-  const { module, width, height, layout, page, paths, values, zones, footer, sound, onState } = props;
+  const { module, width, height, layout, page, paths, values, zones, footer, sound, forecast, onState } =
+    props;
   const onStateRef = useRef(onState);
   onStateRef.current = onState;
 
@@ -73,6 +77,7 @@ export function DisplayCanvas(props: Props) {
       preview.setSound(sound);
       preview.forget();
       preview.setZones(zones, paths);
+      if (forecast) preview.setForecast(forecast);
       const r = preview.setLayout(layout, page);
       if (!r.ok) {
         onStateRef.current({ kind: 'refused', error: r.error });
@@ -94,6 +99,10 @@ export function DisplayCanvas(props: Props) {
   useEffect(() => {
     preview?.setZones(zones, paths);
   }, [preview, zones, paths]);
+
+  useEffect(() => {
+    if (forecast) preview?.setForecast(forecast);
+  }, [preview, forecast]);
 
   useEffect(() => {
     if (!preview) return;

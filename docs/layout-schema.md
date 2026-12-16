@@ -85,6 +85,8 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `clock` | `label?`, `show?`, `hour12?`, `seconds?`, `dateFormat?`, `utc?` | the display's time and/or date, see below |
 | `engine` | DataItem + `min`, `max`, `zones?`, `slots` | a large RPM arc with three small gauges inside it, see below |
 | `battery` | DataItem + `zones?` (value zones), `history?`, `voltage?`, `current?`, `power?`, `timeRemaining?`, `solar?`, `chargingModePath?`, `invertCurrent?` | a battery filled to its state of charge, with what it is doing, see below |
+| `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
+| `forecast` | `label?`, `days?`, `temperatureUnit?`, `windUnit?`, `show?` | the next days from SignalK's Weather API through the plugin, a weekday, icon, high and low and the wind (arrow, speed and gust) or rain each; no paths, see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -349,6 +351,65 @@ A battery outline filled to the state of charge, the % beside it, and rows for t
   "chargingModePath": "electrical.chargers.main.chargingMode" }
 ```
 
+### Weather tiles
+The conditions as an icon beside the temperature, and under them text rows (ADR-0054), from SignalK paths: a forecast plugin such as openmeteo-signalk (`environment.forecast.*`), the boat's own sensors (`environment.outside.*`), or both. Colour displays only: the mono tile set doesn't list it in `hello.widgets` and shows its placeholder in its place.
+
+| Field | Notes |
+|---|---|
+| `label` | optional caption, e.g. "Next hour" |
+| `conditionPath` | the conditions, read as an OpenWeather icon id (`01d`..`50n`, `n` picks the night icon), a WMO code (an integer) or a group text (`Clear`, `Clouds`, `Rain`, `Drizzle`, `Thunderstorm`, `Snow`, `Mist`, `Fog`, `Haze`, any case); anything else shows no icon |
+| `descriptionPath` | text under the icon, e.g. "overcast": printable ASCII, the first letter capitalised, at most 24 characters |
+| `temperature` | DataItem, large beside the icon |
+| `low`, `high` | DataItems on one row, "L 3°  H 5°" (°C and °F shortened to °) |
+| `wind` | DataItem, the speed: "18 kn SW, gust 24" |
+| `windDirectionPath` | radians, where the wind comes from, shown as one of 16 compass points after the speed |
+| `gust` | DataItem at the end of the wind row (only with a wind speed) |
+| `details` | up to 3 DataItems, a row each with its label on the left (e.g. rain chance in %, pressure in hPa) |
+
+- **Every field is optional:** the tile shows what it is given (a wind-only tile is fine).
+- **Stale:** each DataItem has its own `staleAfter`. A forecast comes hourly, so the editor's preset sets 7200 s. The text paths go stale after the tile's longest `staleAfter`: the description and direction are then hidden and the icon drawn muted.
+- **Rows are the device's business** (`weatherRows()` with `WEATHER_FIT`, generated into `esphelm_sizes.h`):
+  - The rows use the smallest font.
+  - They are kept in priority order (wind, description, low and high, the details) while the icon and temperature keep at least 40 px and 40 % of the content height.
+  - The icon takes at most 45 % of the width.
+- **Text and icons** (`weatherIcon()`, `compassPoint()`, `weatherDescription()`, `weatherLowHigh()`, `weatherWind()` in `weather.ts`, mirrored by `esphelm_weather.h`, shared cases in `fixtures/weather.cases.json`):
+  - The 13 icons are Material Design Icons (Apache-2.0), flattened into `esphelm_weather_shapes.h`.
+- **Defaults:** the editor fills a new tile with `weatherForecastDefaults()` when the server has `environment.forecast.temperature`, else with `weatherSensorDefaults()`.
+
+```json
+{ "type": "weather", "id": "next-hour", "x": 0, "y": 0, "w": 2, "h": 2, "label": "Next hour",
+  "conditionPath": "environment.forecast.weather.icon", "descriptionPath": "environment.forecast.description",
+  "temperature": { "path": "environment.forecast.temperature", "unit": "degC", "decimals": 0, "staleAfter": 7200 },
+  "low": { "path": "environment.forecast.today.temperature.minimum", "unit": "degC", "decimals": 0, "staleAfter": 7200 },
+  "high": { "path": "environment.forecast.today.temperature.maximum", "unit": "degC", "decimals": 0, "staleAfter": 7200 },
+  "wind": { "path": "environment.forecast.wind.speed", "unit": "kn", "decimals": 0, "staleAfter": 7200 },
+  "windDirectionPath": "environment.forecast.wind.direction",
+  "details": [{ "path": "environment.forecast.precipitation.probability", "unit": "pct", "decimals": 0, "label": "Rain", "staleAfter": 7200 }] }
+```
+
+### Forecast tiles
+The next days (ADR-0055) from SignalK's Weather API (a provider plugin such as signalk-virtual-weather-sensors), which the plugin asks for the vessel's position and sends to the display in a compact shape (below). The tile follows no paths. Colour displays only.
+
+| Field | Notes |
+|---|---|
+| `label` | optional caption; the editor starts with "Weather forecast" |
+| `days` | 1 to 7, today first (absent: 5) |
+| `temperatureUnit` | `degC` or `degF` (absent: `degC`); the temperatures as "8°/3°", high first |
+| `show` | the line under the temperatures: `wind` (an arrow the way the wind blows, then the speed to the gust, "13-19 kn", by `forecastWind()`; the arrow's angle by `forecastArrowDegrees()`), `rain` (the day's precipitation, "2.4 mm") or `none` (absent: `wind`) |
+| `windUnit` | `kn`, `mps`, `kmh` or `mph` (absent: `kn`) |
+
+- **Layout is the device's business** (`forecastFit()` with `FORECAST_FIT`, generated into `esphelm_sizes.h`):
+  - Days sit in columns at least 56 px wide, or in rows at least 32 px tall when the tile is taller than wide. Days that don't fit are dropped from the end.
+  - A column shows the weekday, the icon (at most 60 % of its width), the temperatures and the third line. The third line goes before the icon would get under 20 px.
+  - Rows show the third line from 220 px wide.
+- **The weekday** is "Today" when the display knows its date, in the layout's `settings.timeZone` as clocks are (ADR-0024). Days before today (an answer kept from yesterday) are skipped.
+- **Text** (`forecastWeekday()`, `forecastTemps()`, `forecastRain()` in `forecast.ts`, mirrored by `esphelm_forecast.h`, shared cases in `fixtures/forecast.cases.json`).
+- **Without a forecast** (no provider, no position yet, never fetched) the tile says "No forecast". An answer older than 12 hours is drawn muted.
+
+```json
+{ "type": "forecast", "id": "week", "x": 0, "y": 0, "w": 3, "h": 1, "label": "Forecast", "days": 5, "show": "rain" }
+```
+
 ### Autopilot tiles
 Shows the autopilot state, target and heading, with course and mode buttons that send PUTs (classic SignalK autopilot paths, as the legacy app). Safety rules: ADR-0011.
 
@@ -493,7 +554,7 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 | `recovery?` | `skippedLayoutEtag`: a layout that crashed the display; refused until a changed one is sent (ADR-0013) |
 
 ### The plugin's answers
-- **The hello response** is `{ state, versionPath, layoutEtag, security, history }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); older plugins leave it out.
+- **The hello response** is `{ state, versionPath, layoutEtag, security, history, forecast }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); `forecast: true` that forecast tiles can ask for the forecast (ADR-0055). Older plugins leave them out.
 - **`HistoryBackfill`** (`history-backfill.schema.json`, `validateHistoryBackfill()`): the answer to `GET …/devices/:id/history/:key?windows=N`.
 
 | Field | Notes |
@@ -503,6 +564,15 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 
 - **Angles** (a unit that wraps, `historyIsAngle()`; ADR-0052): the plugin asks the provider for samples and sends each point's circular mean, with min and max unwrapped around it, so they may lie outside a turn. The display wraps the mean into the unit's range and moves min and max by the same whole turns (`backfillPointToDisplay()` mirrors it).
 - The display refuses the whole answer unless it's exactly this shape, with the asked key and N windows, finite JSON numbers, and at most `HISTORY.backfillMaxBody` (16 KiB). Cases shared with the firmware's parser are in `fixtures/history-backfill.cases.json`.
+
+- **`Forecast`** (`forecast.schema.json`, `validateForecast()`): the answer to `GET …/devices/:id/forecast?days=N` (ADR-0055).
+
+| Field | Notes |
+|---|---|
+| `updated` | when the plugin asked the provider, ISO 8601 |
+| `days` | at most 7, in date order. Each day: `date` (`YYYY-MM-DD`, the forecast's local day); optional `icon` (one of the 13 weather icon names, picked by the plugin from the description with `forecastIcon()`), `text` (the description through `weatherDescription()`), and `low`, `high` (K), `wind`, `gust` (m/s), `dir` (rad, where the wind comes from), `rain` (m) |
+
+- The display refuses the whole answer for anything else than this shape (an unknown icon, a number as text, text longer than 24 characters or not printable ASCII, more than 7 days, more than `FORECAST_FETCH.maxBody` (4 KiB)), and keeps the one it has. Fields it doesn't know are ignored. Cases shared with the firmware's parser are in `fixtures/forecast.cases.json`.
 
 ## 6. Examples
 See `packages/schema/fixtures/valid/`:

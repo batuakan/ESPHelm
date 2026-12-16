@@ -86,7 +86,7 @@ build_module() {
     "${cpp[@]}" "$out"/obj/*.o -o "$DEST/$name.js" \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=EsphelmPreview -sENVIRONMENT=web,node \
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=16MB \
-    -sEXPORTED_FUNCTIONS=_ep_init,_ep_info,_ep_set_layout,_ep_error,_ep_set_value,_ep_set_meta,_ep_frame,_ep_page_rect,_ep_set_footer,_ep_set_sound,_ep_set_utc,_malloc,_free \
+    -sEXPORTED_FUNCTIONS=_ep_init,_ep_info,_ep_set_layout,_ep_error,_ep_set_value,_ep_set_forecast,_ep_set_meta,_ep_frame,_ep_page_rect,_ep_set_footer,_ep_set_sound,_ep_set_utc,_malloc,_free \
     -sEXPORTED_RUNTIME_METHODS=UTF8ToString,stringToNewUTF8,HEAPU8,HEAP32
 }
 

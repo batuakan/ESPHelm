@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLUGIN_DIR, startSignalK, waitFor } from './sk-harness.js';
-import { validateHistoryBackfill } from '@esphelm/schema';
+import { validateForecast, validateHistoryBackfill } from '@esphelm/schema';
 
 const SCHEMA_FIXTURES = join(PLUGIN_DIR, '../schema/fixtures');
 const DEVICE_ID = '0b0b0b0b-1111-2222-0ba2-0000e2e00001';
@@ -25,7 +25,7 @@ const fixture = (rel: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(SCHEMA_FIXTURES, rel), 'utf8')) as Record<string, unknown>;
 
 async function main(): Promise<void> {
-  const sk = await startSignalK({ chartSim: true, historySim: true });
+  const sk = await startSignalK({ chartSim: true, historySim: true, weatherSim: true });
   try {
     console.log(`signalk-server ${sk.version} (${sk.bin}) on ${sk.base}\n`);
     const { json, admin } = sk;
@@ -606,6 +606,76 @@ async function main(): Promise<void> {
       r = await json('GET', `/plugins/esphelm/api/history?path=navigation.speedOverGround`, admin);
       check('and the editor route has none (204)', r.status === 204, `${r.status}`);
     }
+
+    // The forecast (ADR-0055): the stand-in weather provider's daily forecasts through the plugin,
+    // asked for the vessel's position with the display's own token.
+    const forecastPath = (days: number) =>
+      `/signalk/v1/api/esphelm/devices/${DEVICE_ID}/forecast?days=${days}`;
+    r = await json('GET', forecastPath(5), rw);
+    check(
+      'without a position the forecast answers 409 NO_POSITION',
+      r.status === 409 && r.body.error === 'NO_POSITION',
+      `${r.status} ${JSON.stringify(r.body)}`,
+    );
+    const { ws: positionWs } = await sk.stream(admin);
+    positionWs.send(
+      JSON.stringify({
+        context: 'vessels.self',
+        updates: [
+          {
+            values: [{ path: 'navigation.position', value: { latitude: 60.15, longitude: 24.95 } }],
+          },
+        ],
+      }),
+    );
+    for (let i = 0; i < 50; i++) {
+      const p = await json('GET', '/signalk/v1/api/vessels/self/navigation/position', admin);
+      if (p.status === 200) break;
+      await new Promise((res) => setTimeout(res, 100));
+    }
+    r = await json('POST', '/signalk/v1/api/esphelm/devices/hello', rw, hello);
+    check('hello says forecast true', r.body.forecast === true, JSON.stringify(r.body));
+    r = await json('GET', forecastPath(5), rw);
+    const days =
+      (r.body.days as { date: string; icon?: string; high?: number }[] | undefined) ?? [];
+    check(
+      'a device gets the next days, a day more than asked, with icons',
+      r.status === 200 &&
+        validateForecast(r.body).ok &&
+        days.length === 6 &&
+        days[0]!.date === '2030-01-07' &&
+        days[1]!.icon === 'rainy' &&
+        Math.abs((days[0]!.high ?? 0) - 282.15) < 0.01,
+      `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`,
+    );
+    const asked = JSON.parse(readFileSync(join(sk.config, 'weather-sim-position'), 'utf8')) as {
+      latitude: number;
+      longitude: number;
+    };
+    check(
+      "at the vessel's position",
+      asked.latitude === 60.15 && asked.longitude === 24.95,
+      JSON.stringify(asked),
+    );
+    r = await json('GET', forecastPath(7), rw);
+    check('seven days at most', r.status === 200 && (r.body.days as unknown[]).length === 7);
+    check('one provider answer shared', sk.weatherSim.count() === 1, `${sk.weatherSim.count()}`);
+    r = await json('GET', forecastPath(5), ro);
+    check('another device cannot read it', r.status === 403, `${r.status}`);
+    r = await json('GET', forecastPath(9), rw);
+    check('more than 7 days is refused (400)', r.status === 400, `${r.status}`);
+    r = await json('GET', '/plugins/esphelm/api/forecast?days=5', admin);
+    check(
+      'the editor gets the same forecast',
+      r.status === 200 && validateForecast(r.body).ok,
+      `${r.status}`,
+    );
+    r = await json('GET', '/plugins/esphelm/api/forecast?days=5', rw);
+    check(
+      'a display cannot use the editor route',
+      r.status === 401 || r.status === 403,
+      `${r.status}`,
+    );
   } finally {
     await sk.stop();
   }

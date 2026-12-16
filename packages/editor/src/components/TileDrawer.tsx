@@ -16,6 +16,10 @@ import {
   type ClockTile,
   AUTOPILOT_DEFAULTS,
   ALARMS_DEFAULTS,
+  FORECAST_DEFAULTS,
+  FORECAST_MAX_DAYS,
+  type ForecastShow,
+  type ForecastTile,
   CHART_DEFAULTS,
   LABEL_PATTERN,
   POSITION_DEFAULT_DECIMALS,
@@ -55,6 +59,8 @@ import {
   type PositionTile,
   type AlarmsTile,
   type BatteryTile,
+  type WeatherTile,
+  weatherForecastDefaults,
   type RoseHistoryKey,
   type Tile,
   type UnitId,
@@ -70,6 +76,9 @@ import { preferredUnit } from '../format';
 import {
   BATTERY_VALUES,
   batteryIds,
+  hasWeatherForecast,
+  WEATHER_VALUES,
+  type WeatherValueName,
   ENGINE_CORNERS,
   ENGINE_SLOTS,
   headingTapeSettings,
@@ -78,6 +87,7 @@ import {
   type SlotName,
 } from '../layoutOps';
 import { engineFit } from '../sizing';
+import { useServerForecast } from '../serverForecast';
 import { HistoryPreview, type PreviewSeries } from './HistoryPreview';
 import { withServerZones } from './Previews';
 
@@ -1277,6 +1287,107 @@ function AlarmsFields(props: Common & { tile: AlarmsTile; sizeHint?: string; onC
   );
 }
 
+const FORECAST_SHOWS: { key: ForecastShow; name: string }[] = [
+  { key: 'wind', name: 'Wind' },
+  { key: 'rain', name: 'Rain' },
+  { key: 'none', name: 'Nothing' },
+];
+const FORECAST_WIND_UNITS = ['kn', 'mps', 'kmh', 'mph'] as const;
+
+/** Forecast tiles (ADR-0055): days, units and the line under the temperatures; no paths. */
+function ForecastFields(
+  props: Common & { tile: ForecastTile; sizeHint?: string; onChange(patch: Patch): void },
+) {
+  const { tile, onChange } = props;
+  const { real } = useServerForecast();
+  const show = tile.show ?? FORECAST_DEFAULTS.show;
+  const days = tile.days ?? FORECAST_DEFAULTS.days;
+  const temperature = tile.temperatureUnit ?? FORECAST_DEFAULTS.temperatureUnit;
+  const wind = tile.windUnit ?? FORECAST_DEFAULTS.windUnit;
+  return (
+    <>
+      {props.sizeHint && <p className="hint size-hint">{props.sizeHint}</p>}
+      {!real && (
+        <p className="hint" data-testid="forecast-example">
+          The server has no forecast, so the preview shows an example. Forecast tiles need a weather
+          provider for SignalK's Weather API, such as the signalk-virtual-weather-sensors plugin, and
+          the vessel's position.
+        </p>
+      )}
+      <LabelField label={tile.label ?? ''} placeholder={FORECAST_DEFAULTS.label} onChange={onChange} />
+      <label className="field">
+        <span>Days</span>
+        <select
+          value={days}
+          onChange={(e) => {
+            const n = Number(e.target.value);
+            onChange({ days: n === FORECAST_DEFAULTS.days ? undefined : n });
+          }}
+          aria-label="Days"
+        >
+          {Array.from({ length: FORECAST_MAX_DAYS }, (_, i) => i + 1).map((n) => (
+            <option key={n} value={n}>
+              {n}
+            </option>
+          ))}
+        </select>
+        <small className="hint">Today first. Days that don't fit the tile are left out.</small>
+      </label>
+      <label className="field">
+        <span>Temperature</span>
+        <select
+          value={temperature}
+          onChange={(e) =>
+            onChange({
+              temperatureUnit:
+                e.target.value === FORECAST_DEFAULTS.temperatureUnit ? undefined : e.target.value,
+            })
+          }
+          aria-label="Temperature unit"
+        >
+          <option value="degC">{UNITS.degC.label}</option>
+          <option value="degF">{UNITS.degF.label}</option>
+        </select>
+      </label>
+      <fieldset className="settings-group" role="radiogroup" aria-label="Under the temperatures">
+        <legend>Under the temperatures</legend>
+        {FORECAST_SHOWS.map(({ key, name }) => (
+          <label key={key} className="check">
+            <input
+              type="radio"
+              name={`forecast-show-${tile.id}`}
+              checked={show === key}
+              onChange={() => onChange({ show: key === FORECAST_DEFAULTS.show ? undefined : key })}
+              aria-label={name}
+            />
+            {name}
+          </label>
+        ))}
+      </fieldset>
+      {show === 'wind' && (
+        <label className="field">
+          <span>Wind</span>
+          <select
+            value={wind}
+            onChange={(e) =>
+              onChange({
+                windUnit: e.target.value === FORECAST_DEFAULTS.windUnit ? undefined : e.target.value,
+              })
+            }
+            aria-label="Wind unit"
+          >
+            {FORECAST_WIND_UNITS.map((u) => (
+              <option key={u} value={u}>
+                {UNITS[u].label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+    </>
+  );
+}
+
 function ClockFields(props: Common & { tile: ClockTile; onChange(patch: Patch): void }) {
   const { tile, onChange } = props;
   const show = tile.show ?? CLOCK_DEFAULTS.show;
@@ -1840,6 +1951,153 @@ function BatteryFields(
   );
 }
 
+const WEATHER_VALUE_TITLES: Record<WeatherValueName, string> = {
+  temperature: 'Temperature',
+  low: "Today's low",
+  high: "Today's high",
+  wind: 'Wind',
+  gust: 'Gust',
+};
+const WEATHER_VALUE_HINTS: Record<WeatherValueName, string> = {
+  temperature: 'Large, beside the icon.',
+  low: 'On one row with the high: "L 3°  H 5°".',
+  high: 'On one row with the low.',
+  wind: 'The wind row: "18 kn SW, gust 24".',
+  gust: 'At the end of the wind row, shown only with a wind speed.',
+};
+
+/** Weather tiles (ADR-0054): the condition and description paths, its values and up to three details. */
+function WeatherFields(
+  props: Common & {
+    tile: WeatherTile;
+    sizeHint?: string;
+    onChange(patch: Patch): void;
+  },
+) {
+  const { tile, onChange } = props;
+  const forecast = hasWeatherForecast(props.paths.map((p) => p.path));
+  const details = tile.details ?? [];
+  const text = (
+    key: 'conditionPath' | 'descriptionPath' | 'windDirectionPath',
+    title: string,
+    placeholder: string,
+    hint: string,
+  ) => (
+    <details className="slot-section" data-testid={`weather-${key}`}>
+      <summary>
+        {title}
+        <span className="now">{tile[key] ?? 'not shown'}</span>
+      </summary>
+      <PathPicker
+        path={tile[key] ?? ''}
+        paths={props.paths}
+        values={props.values}
+        label={`${title} path`}
+        placeholder={placeholder}
+        onPick={(path) => onChange({ [key]: path || undefined })}
+      />
+      <small className="hint">{hint}</small>
+    </details>
+  );
+  return (
+    <>
+      {props.sizeHint && <p className="hint size-hint">{props.sizeHint}</p>}
+      {forecast && (
+        <button
+          className="small"
+          onClick={() => onChange(structuredClone(weatherForecastDefaults()) as unknown as Patch)}
+        >
+          Use the forecast (environment.forecast)
+        </button>
+      )}
+      <LabelField label={tile.label ?? ''} placeholder="Weather" onChange={onChange} />
+      {text(
+        'conditionPath',
+        'Conditions',
+        'e.g. environment.forecast.weather.icon',
+        'An OpenWeather icon id ("04n"), a WMO code or a group such as "Clouds": shown as an icon.',
+      )}
+      {text(
+        'descriptionPath',
+        'Description',
+        'e.g. environment.forecast.description',
+        'Text under the icon, such as "overcast".',
+      )}
+      {WEATHER_VALUES.map((name) => {
+        const item = tile[name];
+        return (
+          <details key={name} className="slot-section" data-testid={`weather-${name}`}>
+            <summary>
+              {WEATHER_VALUE_TITLES[name]}
+              <span className="now">{item ? item.path || 'no path yet' : 'not shown'}</span>
+            </summary>
+            <small className="hint">{WEATHER_VALUE_HINTS[name]}</small>
+            {item ? (
+              <>
+                <DataItemFields
+                  item={item}
+                  paths={props.paths}
+                  values={props.values}
+                  showFormat
+                  onChange={(patch) => onChange({ [name]: { ...item, ...patch } })}
+                />
+                <button className="small" onClick={() => onChange({ [name]: undefined })}>
+                  Don't show {WEATHER_VALUE_TITLES[name].toLowerCase()}
+                </button>
+              </>
+            ) : (
+              <button className="small" onClick={() => onChange({ [name]: { path: '' } })}>
+                Show {WEATHER_VALUE_TITLES[name].toLowerCase()}
+              </button>
+            )}
+          </details>
+        );
+      })}
+      {text(
+        'windDirectionPath',
+        'Wind direction',
+        'e.g. environment.forecast.wind.direction',
+        'Radians, where the wind comes from: shown as a compass point ("SW") after the speed.',
+      )}
+      <details className="slot-section" data-testid="weather-details">
+        <summary>
+          More values
+          <span className="now">{details.length > 0 ? `${details.length} of 3` : 'none'}</span>
+        </summary>
+        <small className="hint">Up to three rows with their label, such as rain chance or pressure.</small>
+        {details.map((d, i) => (
+          <fieldset key={i} className="weather-detail">
+            <legend>Row {i + 1}</legend>
+            <DataItemFields
+              item={d}
+              paths={props.paths}
+              values={props.values}
+              showFormat
+              onChange={(patch) =>
+                onChange({ details: details.map((x, k) => (k === i ? { ...x, ...patch } : x)) })
+              }
+            />
+            <button
+              className="small"
+              onClick={() => {
+                const next = details.filter((_, k) => k !== i);
+                onChange({ details: next.length > 0 ? next : undefined });
+              }}
+            >
+              Remove row {i + 1}
+            </button>
+          </fieldset>
+        ))}
+        {details.length < 3 && (
+          <button className="small" onClick={() => onChange({ details: [...details, { path: '' }] })}>
+            Add a row
+          </button>
+        )}
+      </details>
+    </>
+  );
+}
+
 export function TileDrawer(
   props: Common & {
     /** Any tile but a chart (ChartDrawer). */
@@ -1878,6 +2136,10 @@ export function TileDrawer(
         ? tile.label || 'Alarms'
         : tile.type === 'battery'
         ? tile.label || 'Battery'
+        : tile.type === 'weather'
+        ? tile.label || 'Weather'
+        : tile.type === 'forecast'
+        ? tile.label || 'Weather forecast'
         : tile.label ||
           (tile.type === 'position' ? 'Position' : tile.type === 'clock' ? 'Clock' : tile.id);
   return (
@@ -1926,6 +2188,24 @@ export function TileDrawer(
           onChange={onChange}
           onBattery={(id) => props.onBattery?.(id)}
           onValue={(name, patch) => props.onBatteryValue?.(name, patch)}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'weather' ? (
+        <WeatherFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          sizeHint={props.sizeHint}
+          onChange={onChange}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'forecast' ? (
+        <ForecastFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          sizeHint={props.sizeHint}
+          onChange={onChange}
           onClose={props.onClose}
         />
       ) : tile.type === 'clock' ? (

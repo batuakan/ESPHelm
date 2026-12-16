@@ -3780,6 +3780,681 @@
                         }
                       },
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "weather"
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                          "errorCode": "INVALID_ID",
+                          "description": "Lowercase ASCII identifier: a-z, 0-9, \"_\" and \"-\", starting with a letter or digit."
+                        },
+                        "x": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "w": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "h": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                          "errorCode": "INVALID_LABEL",
+                          "description": "Printable ASCII plus the degree sign (U+00B0)."
+                        },
+                        "conditionPath": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "descriptionPath": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "temperature": {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "mps",
+                                "kn",
+                                "kmh",
+                                "mph",
+                                "rad",
+                                "deg",
+                                "deg180",
+                                "radps",
+                                "degps",
+                                "degpm",
+                                "K",
+                                "degC",
+                                "degF",
+                                "ratio",
+                                "pct",
+                                "Hz",
+                                "rpm",
+                                "m",
+                                "km",
+                                "nmi",
+                                "ft",
+                                "fathom",
+                                "m3",
+                                "L",
+                                "gal",
+                                "m3ps",
+                                "Lpm",
+                                "Lph",
+                                "galph",
+                                "Pa",
+                                "hPa",
+                                "mbar",
+                                "bar",
+                                "psi",
+                                "coulomb",
+                                "Ah",
+                                "J",
+                                "kWh",
+                                "W",
+                                "kW",
+                                "V",
+                                "A",
+                                "mA",
+                                "s",
+                                "min",
+                                "h"
+                              ],
+                              "errorCode": "UNKNOWN_UNIT",
+                              "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                              "errorCode": "INVALID_LABEL",
+                              "description": "Printable ASCII plus the degree sign (U+00B0)."
+                            },
+                            "staleAfter": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Seconds without an update before the value is shown as stale."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "low": {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "mps",
+                                "kn",
+                                "kmh",
+                                "mph",
+                                "rad",
+                                "deg",
+                                "deg180",
+                                "radps",
+                                "degps",
+                                "degpm",
+                                "K",
+                                "degC",
+                                "degF",
+                                "ratio",
+                                "pct",
+                                "Hz",
+                                "rpm",
+                                "m",
+                                "km",
+                                "nmi",
+                                "ft",
+                                "fathom",
+                                "m3",
+                                "L",
+                                "gal",
+                                "m3ps",
+                                "Lpm",
+                                "Lph",
+                                "galph",
+                                "Pa",
+                                "hPa",
+                                "mbar",
+                                "bar",
+                                "psi",
+                                "coulomb",
+                                "Ah",
+                                "J",
+                                "kWh",
+                                "W",
+                                "kW",
+                                "V",
+                                "A",
+                                "mA",
+                                "s",
+                                "min",
+                                "h"
+                              ],
+                              "errorCode": "UNKNOWN_UNIT",
+                              "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                              "errorCode": "INVALID_LABEL",
+                              "description": "Printable ASCII plus the degree sign (U+00B0)."
+                            },
+                            "staleAfter": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Seconds without an update before the value is shown as stale."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "high": {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "mps",
+                                "kn",
+                                "kmh",
+                                "mph",
+                                "rad",
+                                "deg",
+                                "deg180",
+                                "radps",
+                                "degps",
+                                "degpm",
+                                "K",
+                                "degC",
+                                "degF",
+                                "ratio",
+                                "pct",
+                                "Hz",
+                                "rpm",
+                                "m",
+                                "km",
+                                "nmi",
+                                "ft",
+                                "fathom",
+                                "m3",
+                                "L",
+                                "gal",
+                                "m3ps",
+                                "Lpm",
+                                "Lph",
+                                "galph",
+                                "Pa",
+                                "hPa",
+                                "mbar",
+                                "bar",
+                                "psi",
+                                "coulomb",
+                                "Ah",
+                                "J",
+                                "kWh",
+                                "W",
+                                "kW",
+                                "V",
+                                "A",
+                                "mA",
+                                "s",
+                                "min",
+                                "h"
+                              ],
+                              "errorCode": "UNKNOWN_UNIT",
+                              "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                              "errorCode": "INVALID_LABEL",
+                              "description": "Printable ASCII plus the degree sign (U+00B0)."
+                            },
+                            "staleAfter": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Seconds without an update before the value is shown as stale."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "wind": {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "mps",
+                                "kn",
+                                "kmh",
+                                "mph",
+                                "rad",
+                                "deg",
+                                "deg180",
+                                "radps",
+                                "degps",
+                                "degpm",
+                                "K",
+                                "degC",
+                                "degF",
+                                "ratio",
+                                "pct",
+                                "Hz",
+                                "rpm",
+                                "m",
+                                "km",
+                                "nmi",
+                                "ft",
+                                "fathom",
+                                "m3",
+                                "L",
+                                "gal",
+                                "m3ps",
+                                "Lpm",
+                                "Lph",
+                                "galph",
+                                "Pa",
+                                "hPa",
+                                "mbar",
+                                "bar",
+                                "psi",
+                                "coulomb",
+                                "Ah",
+                                "J",
+                                "kWh",
+                                "W",
+                                "kW",
+                                "V",
+                                "A",
+                                "mA",
+                                "s",
+                                "min",
+                                "h"
+                              ],
+                              "errorCode": "UNKNOWN_UNIT",
+                              "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                              "errorCode": "INVALID_LABEL",
+                              "description": "Printable ASCII plus the degree sign (U+00B0)."
+                            },
+                            "staleAfter": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Seconds without an update before the value is shown as stale."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "windDirectionPath": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "gust": {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "mps",
+                                "kn",
+                                "kmh",
+                                "mph",
+                                "rad",
+                                "deg",
+                                "deg180",
+                                "radps",
+                                "degps",
+                                "degpm",
+                                "K",
+                                "degC",
+                                "degF",
+                                "ratio",
+                                "pct",
+                                "Hz",
+                                "rpm",
+                                "m",
+                                "km",
+                                "nmi",
+                                "ft",
+                                "fathom",
+                                "m3",
+                                "L",
+                                "gal",
+                                "m3ps",
+                                "Lpm",
+                                "Lph",
+                                "galph",
+                                "Pa",
+                                "hPa",
+                                "mbar",
+                                "bar",
+                                "psi",
+                                "coulomb",
+                                "Ah",
+                                "J",
+                                "kWh",
+                                "W",
+                                "kW",
+                                "V",
+                                "A",
+                                "mA",
+                                "s",
+                                "min",
+                                "h"
+                              ],
+                              "errorCode": "UNKNOWN_UNIT",
+                              "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                              "errorCode": "INVALID_LABEL",
+                              "description": "Printable ASCII plus the degree sign (U+00B0)."
+                            },
+                            "staleAfter": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Seconds without an update before the value is shown as stale."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "details": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "path"
+                            ],
+                            "properties": {
+                              "path": {
+                                "type": "string",
+                                "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                                "errorCode": "INVALID_PATH",
+                                "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                              },
+                              "unit": {
+                                "type": "string",
+                                "enum": [
+                                  "mps",
+                                  "kn",
+                                  "kmh",
+                                  "mph",
+                                  "rad",
+                                  "deg",
+                                  "deg180",
+                                  "radps",
+                                  "degps",
+                                  "degpm",
+                                  "K",
+                                  "degC",
+                                  "degF",
+                                  "ratio",
+                                  "pct",
+                                  "Hz",
+                                  "rpm",
+                                  "m",
+                                  "km",
+                                  "nmi",
+                                  "ft",
+                                  "fathom",
+                                  "m3",
+                                  "L",
+                                  "gal",
+                                  "m3ps",
+                                  "Lpm",
+                                  "Lph",
+                                  "galph",
+                                  "Pa",
+                                  "hPa",
+                                  "mbar",
+                                  "bar",
+                                  "psi",
+                                  "coulomb",
+                                  "Ah",
+                                  "J",
+                                  "kWh",
+                                  "W",
+                                  "kW",
+                                  "V",
+                                  "A",
+                                  "mA",
+                                  "s",
+                                  "min",
+                                  "h"
+                                ],
+                                "errorCode": "UNKNOWN_UNIT",
+                                "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                              },
+                              "decimals": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 6
+                              },
+                              "label": {
+                                "type": "string",
+                                "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                                "errorCode": "INVALID_LABEL",
+                                "description": "Printable ASCII plus the degree sign (U+00B0)."
+                              },
+                              "staleAfter": {
+                                "type": "number",
+                                "exclusiveMinimum": 0,
+                                "description": "Seconds without an update before the value is shown as stale."
+                              }
+                            },
+                            "additionalProperties": false
+                          },
+                          "maxItems": 3
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "forecast"
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                          "errorCode": "INVALID_ID",
+                          "description": "Lowercase ASCII identifier: a-z, 0-9, \"_\" and \"-\", starting with a letter or digit."
+                        },
+                        "x": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "w": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "h": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                          "errorCode": "INVALID_LABEL",
+                          "description": "Printable ASCII plus the degree sign (U+00B0)."
+                        },
+                        "days": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 7,
+                          "description": "How many days, today first. Absent: 5."
+                        },
+                        "temperatureUnit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "degC"
+                            },
+                            {
+                              "type": "string",
+                              "const": "degF"
+                            }
+                          ],
+                          "description": "Absent: degC."
+                        },
+                        "windUnit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "kn"
+                            },
+                            {
+                              "type": "string",
+                              "const": "mps"
+                            },
+                            {
+                              "type": "string",
+                              "const": "kmh"
+                            },
+                            {
+                              "type": "string",
+                              "const": "mph"
+                            }
+                          ],
+                          "description": "Absent: kn."
+                        },
+                        "show": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "wind"
+                            },
+                            {
+                              "type": "string",
+                              "const": "rain"
+                            },
+                            {
+                              "type": "string",
+                              "const": "none"
+                            }
+                          ],
+                          "description": "Absent: wind."
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   ]
                 },

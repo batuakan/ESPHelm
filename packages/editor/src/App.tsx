@@ -13,6 +13,8 @@ import {
   DEFAULT_DIGIT_FONT_LINE_HEIGHTS,
   DEFAULT_FONT_LINE_HEIGHTS,
   ALARMS_FIT,
+  weatherRows,
+  type WeatherTile,
   CHART_DEFAULTS,
   CHART_FIT,
   GRAPH_FIT,
@@ -29,6 +31,7 @@ import {
   type TileType,
 } from '@esphelm/schema';
 import { ServerHistoryContext, useServerHistoryStore } from './serverHistory';
+import { ServerForecastContext, useServerForecastStore } from './serverForecast';
 import { ApiError, createApi, orderDevices, type Api, type ChartInfo, type Device, type PathInfo } from './api';
 import type { SignalkDevice } from './access';
 import { formatValue } from './format';
@@ -60,6 +63,7 @@ import {
   updateSlot,
   updateEngineSlot,
   batteryIds,
+  hasWeatherForecast,
   setBattery,
   updateBatteryValue,
   updateTile,
@@ -321,6 +325,12 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
   }, [theme]);
 
   const validation = useMemo(() => (layout ? validateLayout(layout) : null), [layout]);
+  // The forecast for forecast tile previews (ADR-0055), asked while the layout has one.
+  const hasForecast = useMemo(
+    () => !!layout?.pages.some((p) => p.tiles.some((t) => t.type === 'forecast')),
+    [layout],
+  );
+  const serverForecast = useServerForecastStore(api, hasForecast);
   const problems = validation?.errors ?? [];
   const problemTargets = useMemo(
     () => problems.map((p) => ({ problem: p, target: layout ? targetForPointer(layout, p.pointer) : undefined })),
@@ -349,10 +359,12 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     if (!layout) return;
     const r = addTile(layout, index, type, at, {
       batteryId: batteryIds(paths.map((p) => p.path))[0],
+      weatherForecast: hasWeatherForecast(paths.map((p) => p.path)),
     });
     if (!r) return edit(null, 'No free cell there. Make the grid bigger or move a tile.');
     // A first clock gets this computer's time zone, so it shows what the clock on the wall does.
-    edit(type === 'clock' ? withBrowserTimeZone(r.layout) : r.layout);
+    // Clocks and forecasts ("Today") need the time zone; the browser's is the best first guess.
+    edit(type === 'clock' || type === 'forecast' ? withBrowserTimeZone(r.layout) : r.layout);
     setSelection({ id: r.id });
   };
 
@@ -616,6 +628,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
 
   return (
     <ServerHistoryContext.Provider value={serverHistory}>
+    <ServerForecastContext.Provider value={serverForecast}>
     <div className={`app ${drawerOpen ? 'has-drawer' : ''}`}>
       <header className="topbar">
         <h1>ESPHelm</h1>
@@ -899,6 +912,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
                     zones={serverZones}
                     footer={device?.hello.capabilities.touch !== false}
                     sound={device?.hello.capabilities.sound === true}
+                    forecast={serverForecast.forecast}
                     onState={setCanvasState}
                   />
                   {overCanvas && renderGrid(overCanvas)}
@@ -990,7 +1004,9 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
                   ? graphHint(tileBox(tile), !!device)
                   : tile.type === 'alarms'
                     ? alarmsHint(tileBox(tile), !!device, fontLines)
-                    : undefined
+                    : tile.type === 'weather'
+                      ? weatherHint(tile, tileBox(tile), !!device, fontLines)
+                      : undefined
           }
           openSlot={selection?.slot}
           theme={layout.theme}
@@ -1011,6 +1027,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
         />
       )}
     </div>
+    </ServerForecastContext.Provider>
     </ServerHistoryContext.Provider>
   );
 }
@@ -1039,6 +1056,32 @@ function alarmsHint(box: { width: number; height: number }, known: boolean, font
     ? 'with an ACK on each'
     : `without ACK buttons (${ALARMS_FIT.ackWidth} px wide or more adds them; the banner's ACK still works)`;
   return `About ${box.width}×${box.height} px ${where}: ${rows}, ${ack}.`;
+}
+
+/** Which of a weather tile's rows the display keeps at this size (weatherRows(), ADR-0054). */
+function weatherHint(
+  tile: WeatherTile,
+  box: { width: number; height: number },
+  known: boolean,
+  fontLines: readonly number[],
+): string {
+  const where = known ? 'on this display' : 'on a 480×480 display';
+  const rows =
+    (tile.wind ? 1 : 0) +
+    (tile.descriptionPath ? 1 : 0) +
+    (tile.low || tile.high ? 1 : 0) +
+    (tile.details?.length ?? 0);
+  const line = Math.min(...fontLines) + 2;
+  const kept = weatherRows(box.height, line, tile.label ? line : 0, rows);
+  const text =
+    rows === 0
+      ? 'the icon and temperature'
+      : kept === rows
+        ? `every row (${rows})`
+        : kept === 0
+          ? 'the icon and temperature only; a taller tile adds its rows'
+          : `${kept} of its ${rows} rows; a taller tile shows the rest`;
+  return `About ${box.width}×${box.height} px ${where}: ${text}.`;
 }
 
 function autopilotHint(box: { width: number; height: number }, known: boolean): string {

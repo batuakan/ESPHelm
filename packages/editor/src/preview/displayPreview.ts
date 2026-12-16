@@ -64,6 +64,7 @@ interface Exports {
   _ep_error(): number;
   _ep_set_value(path: number, json: number): number;
   _ep_set_meta(path: number, json: number): number;
+  _ep_set_forecast(json: number, len: number): number;
   _ep_frame(ms: number): number;
   _ep_page_rect(): number;
   _ep_set_footer(on: number): number;
@@ -93,6 +94,7 @@ export class DisplayPreview {
   private height = 0;
   private sent = new Map<string, string>();
   private meta = new Map<string, string>();
+  private forecast = '';
 
   private constructor(private readonly m: Exports) {}
 
@@ -161,6 +163,16 @@ export class DisplayPreview {
     }
   }
 
+  /** What forecast tiles show (ADR-0055), as the plugin sends it; sent again only when it changed. */
+  setForecast(forecast: unknown): void {
+    const json = JSON.stringify(forecast);
+    if (json === this.forecast) return;
+    this.forecast = json;
+    const p = this.m.stringToNewUTF8(json);
+    this.m._ep_set_forecast(p, new TextEncoder().encode(json).length);
+    this.m._free(p);
+  }
+
   /** Move the clock on by `ms` and draw; the screen as RGBA, valid until the next call. */
   frame(ms: number): Uint8ClampedArray {
     const ptr = this.m._ep_frame(ms);
@@ -178,6 +190,7 @@ export class DisplayPreview {
   forget(): void {
     this.sent.clear();
     this.meta.clear();
+    this.forecast = '';
   }
 
   private call2(fn: '_ep_set_value' | '_ep_set_meta', a: string, b: string): void {

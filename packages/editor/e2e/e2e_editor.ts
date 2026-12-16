@@ -795,6 +795,21 @@ async function main(): Promise<void> {
       batteryShown,
     );
     await shot(page, '07f-desktop-night-battery');
+    // A forecast tile (ADR-0055): this server has no weather provider, so the drawer says so and
+    // the preview draws the example week, as many days as fit. Deleted again before saving.
+    await page
+      .getByRole('region', { name: 'Tiles' })
+      .getByRole('button', { name: /^Weather forecast/ })
+      .click();
+    const forecastDrawer = page.getByRole('complementary', { name: 'Tile settings' });
+    await forecastDrawer.getByTestId('forecast-example').waitFor();
+    const forecastDays = await page.locator('[data-testid^="forecast-day-"]').count();
+    check(
+      'a forecast tile previews an example week and says the server has none',
+      forecastDays >= 2,
+      `${forecastDays} days`,
+    );
+    await forecastDrawer.getByRole('button', { name: 'Delete tile' }).click();
     await page.getByText('No problems').waitFor();
     await save.click();
     await page.getByRole('status').filter({ hasText: 'Sent to' }).waitFor();
@@ -881,9 +896,13 @@ async function main(): Promise<void> {
       `/signalk/v1/api/esphelm/devices/${DEVICE_ID}/layout`,
       deviceToken,
     );
+    // The forecast tile added above brought the browser's time zone (as a clock does); the zone
+    // is checked with the clock below.
+    const sentSettings = { ...(withSettings.body.settings as Record<string, unknown>) };
+    delete sentSettings.timeZone;
     check(
       'the display gets its settings',
-      JSON.stringify(withSettings.body.settings) ===
+      JSON.stringify(sentSettings) ===
         JSON.stringify({
           startPage: helmId,
           autoTheme: 'sun',

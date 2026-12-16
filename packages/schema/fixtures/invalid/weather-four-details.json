@@ -1,0 +1,53 @@
+{
+  "description": "A weather tile has at most three detail rows",
+  "expect": [
+    {
+      "code": "INVALID_VALUE",
+      "pointer": "/pages/0/tiles/0/details"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "p",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "weather",
+            "id": "w",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "conditionPath": "environment.forecast.weather.icon",
+            "details": [
+              {
+                "path": "environment.outside.pressure",
+                "unit": "hPa"
+              },
+              {
+                "path": "environment.outside.pressure",
+                "unit": "hPa"
+              },
+              {
+                "path": "environment.outside.pressure",
+                "unit": "hPa"
+              },
+              {
+                "path": "environment.outside.pressure",
+                "unit": "hPa"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

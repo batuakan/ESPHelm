@@ -35,6 +35,7 @@
 #include "esphome/components/esphelm_runtime/esphelm_history_series.h"
 #include "esphome/components/esphelm_runtime/esphelm_mono.h"
 #include "esphome/components/esphelm_runtime/esphelm_server_zones.h"
+#include "esphome/components/esphelm_runtime/forecast_parse.h"
 #include "esphome/components/esphelm_runtime/layout_parser.h"
 #include "esphome/components/esphelm_runtime/renderer.h"
 #include "esphome/components/esphelm_runtime/value_history.h"
@@ -71,6 +72,7 @@ struct Preview {
   esphelm_runtime::Renderer renderer;
   esphelm_runtime::Fonts fonts;
   PreviewAlarms alarms;
+  esphelm::forecast::Store forecast;  // the plugin's forecast answer (ADR-0055), ep_set_forecast
   esphelm::ValueHistory history;
   esphelm::Layout layout;
   bool has_layout{false};
@@ -140,6 +142,7 @@ bool build_page() {
   env.time_zone = g->layout.settings.time_zone;
   env.open_history = [](const std::string &) {};
   env.alarms = &g->alarms;
+  env.forecast = &g->forecast;
   env.ack_alarm = [](const std::string &) { return false; };
   // The footer's crossed-out speaker (ADR-0047), as EsphelmRuntime::apply_sound_() sets it.
   g->renderer.set_muted(g->sound && g->layout.settings.sound_mute);
@@ -246,6 +249,18 @@ EMSCRIPTEN_KEEPALIVE int ep_set_value(const char *path, const char *json) {
     g->alarms.on_value(path, doc.as<ArduinoJson::JsonVariantConst>());
   g->values[path] = std::move(doc);
   esphome::send_values(g_now);
+  return 0;
+}
+
+/// The forecast tiles' answer (ADR-0055), as the display reads it from the plugin; 1 if refused.
+EMSCRIPTEN_KEEPALIVE int ep_set_forecast(const char *json, int len) {
+  esphelm::forecast::Data data;
+  const char *why = "";
+  if (!esphelm::forecast::parse(json, static_cast<size_t>(len), data, why)) {
+    g->error = why;
+    return 1;
+  }
+  g->forecast.set(data);
   return 0;
 }
 

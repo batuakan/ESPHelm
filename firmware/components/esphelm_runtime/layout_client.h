@@ -19,7 +19,7 @@
 namespace esphome {
 namespace esphelm_runtime {
 
-enum class RequestKind : uint8_t { HELLO, LAYOUT, TILE, ACK, META, FW_RESULT, ROUTE, HISTORY };
+enum class RequestKind : uint8_t { HELLO, LAYOUT, TILE, ACK, META, FW_RESULT, ROUTE, HISTORY, FORECAST };
 
 /// Frees a large body: in PSRAM on the ESP32 (ordinary new/malloc there is internal RAM only,
 /// CONFIG_SPIRAM_USE_CAPS_ALLOC).

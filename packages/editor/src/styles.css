@@ -2372,3 +2372,25 @@ button.link {
 .canvas-mode .over-canvas .tile:is(.tile-type-chart, .tile-type-graph) > * {
   visibility: visible;
 }
+
+/* Weather tile preview (ADR-0054): the display's drawing, in its pixels. */
+.tile-graphic.weather-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.weather-preview svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.weather-preview text {
+  dominant-baseline: central;
+  font-family: 'ESPHelm Display', Roboto, system-ui, sans-serif;
+}
+.weather-text {
+  fill: var(--tile-text);
+}
+.weather-muted {
+  fill: var(--tile-muted);
+}

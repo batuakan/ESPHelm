@@ -1,0 +1,467 @@
+{
+  "description": "Weather tile (ADR-0054): weatherIcon(), compassPoint(), weatherDescription(), weatherLowHigh(), weatherWind() and weatherRows() in src/weather.ts and esphelm_weather.h must both reproduce these.",
+  "icons": [
+    {
+      "value": "01d",
+      "expected": "sunny"
+    },
+    {
+      "value": "01n",
+      "expected": "night"
+    },
+    {
+      "value": "02d",
+      "expected": "partly_cloudy"
+    },
+    {
+      "value": "02n",
+      "expected": "night_partly_cloudy"
+    },
+    {
+      "value": "03d",
+      "expected": "cloudy"
+    },
+    {
+      "value": "04n",
+      "expected": "cloudy"
+    },
+    {
+      "value": "09d",
+      "expected": "pouring"
+    },
+    {
+      "value": "10n",
+      "expected": "rainy"
+    },
+    {
+      "value": "11d",
+      "expected": "lightning_rainy"
+    },
+    {
+      "value": "13n",
+      "expected": "snowy"
+    },
+    {
+      "value": "50d",
+      "expected": "fog"
+    },
+    {
+      "value": "05d",
+      "expected": null
+    },
+    {
+      "value": "01x",
+      "expected": null
+    },
+    {
+      "value": "1d",
+      "expected": null
+    },
+    {
+      "value": "04N",
+      "expected": "cloudy"
+    },
+    {
+      "value": " 10d ",
+      "expected": "rainy"
+    },
+    {
+      "value": 0,
+      "expected": "sunny"
+    },
+    {
+      "value": 1,
+      "expected": "partly_cloudy"
+    },
+    {
+      "value": 2,
+      "expected": "partly_cloudy"
+    },
+    {
+      "value": 3,
+      "expected": "cloudy"
+    },
+    {
+      "value": 45,
+      "expected": "fog"
+    },
+    {
+      "value": 48,
+      "expected": "fog"
+    },
+    {
+      "value": 51,
+      "expected": "rainy"
+    },
+    {
+      "value": 53,
+      "expected": "rainy"
+    },
+    {
+      "value": 56,
+      "expected": "snowy_rainy"
+    },
+    {
+      "value": 61,
+      "expected": "rainy"
+    },
+    {
+      "value": 65,
+      "expected": "pouring"
+    },
+    {
+      "value": 66,
+      "expected": "snowy_rainy"
+    },
+    {
+      "value": 71,
+      "expected": "snowy"
+    },
+    {
+      "value": 77,
+      "expected": "snowy"
+    },
+    {
+      "value": 80,
+      "expected": "rainy"
+    },
+    {
+      "value": 82,
+      "expected": "pouring"
+    },
+    {
+      "value": 85,
+      "expected": "snowy"
+    },
+    {
+      "value": 95,
+      "expected": "lightning_rainy"
+    },
+    {
+      "value": 96,
+      "expected": "hail"
+    },
+    {
+      "value": 99,
+      "expected": "hail"
+    },
+    {
+      "value": 4,
+      "expected": null
+    },
+    {
+      "value": 100,
+      "expected": null
+    },
+    {
+      "value": -1,
+      "expected": null
+    },
+    {
+      "value": 2.5,
+      "expected": null
+    },
+    {
+      "value": "Clear",
+      "expected": "sunny"
+    },
+    {
+      "value": "clouds",
+      "expected": "cloudy"
+    },
+    {
+      "value": "RAIN",
+      "expected": "rainy"
+    },
+    {
+      "value": "Drizzle",
+      "expected": "rainy"
+    },
+    {
+      "value": "Thunderstorm",
+      "expected": "lightning_rainy"
+    },
+    {
+      "value": "snow",
+      "expected": "snowy"
+    },
+    {
+      "value": "Mist",
+      "expected": "fog"
+    },
+    {
+      "value": "fog",
+      "expected": "fog"
+    },
+    {
+      "value": "Haze",
+      "expected": "fog"
+    },
+    {
+      "value": "Tornado",
+      "expected": null
+    },
+    {
+      "value": "",
+      "expected": null
+    },
+    {
+      "value": null,
+      "expected": null
+    },
+    {
+      "value": true,
+      "expected": null
+    }
+  ],
+  "compass": [
+    {
+      "rad": 0,
+      "expected": "N"
+    },
+    {
+      "rad": 0.1,
+      "expected": "N"
+    },
+    {
+      "rad": 0.19,
+      "expected": "N"
+    },
+    {
+      "rad": 0.2,
+      "expected": "NNE"
+    },
+    {
+      "rad": 1.5707963267948966,
+      "expected": "E"
+    },
+    {
+      "rad": 3.141592653589793,
+      "expected": "S"
+    },
+    {
+      "rad": 4.71238898038469,
+      "expected": "W"
+    },
+    {
+      "rad": 6.283185307179586,
+      "expected": "N"
+    },
+    {
+      "rad": -0.1,
+      "expected": "N"
+    },
+    {
+      "rad": -1.5707963267948966,
+      "expected": "W"
+    },
+    {
+      "rad": 2.6878070480712677,
+      "expected": "SSE"
+    },
+    {
+      "rad": 7,
+      "expected": "NE"
+    },
+    {
+      "rad": 100,
+      "expected": "NNW"
+    },
+    {
+      "rad": null,
+      "expected": ""
+    },
+    {
+      "rad": "x",
+      "expected": ""
+    }
+  ],
+  "descriptions": [
+    {
+      "text": "overcast",
+      "expected": "Overcast"
+    },
+    {
+      "text": "moderate drizzle",
+      "expected": "Moderate drizzle"
+    },
+    {
+      "text": "  clear sky ",
+      "expected": "Clear sky"
+    },
+    {
+      "text": "Thunderstorm with slight hail and heavy rain",
+      "expected": "Thunderstorm with slight"
+    },
+    {
+      "text": "snow ° fall",
+      "expected": "Snow  fall"
+    },
+    {
+      "text": "été",
+      "expected": "T"
+    },
+    {
+      "text": " ",
+      "expected": ""
+    },
+    {
+      "text": "",
+      "expected": ""
+    },
+    {
+      "text": null,
+      "expected": ""
+    },
+    {
+      "text": 42,
+      "expected": ""
+    }
+  ],
+  "lowHigh": [
+    {
+      "low": "3",
+      "high": "5",
+      "unit": "°C",
+      "expected": "L 3°  H 5°"
+    },
+    {
+      "low": "3",
+      "high": "",
+      "unit": "°C",
+      "expected": "L 3°"
+    },
+    {
+      "low": "",
+      "high": "5",
+      "unit": "°F",
+      "expected": "H 5°"
+    },
+    {
+      "low": "",
+      "high": "",
+      "unit": "",
+      "expected": ""
+    },
+    {
+      "low": "276",
+      "high": "278",
+      "unit": "K",
+      "expected": "L 276 K  H 278 K"
+    },
+    {
+      "low": "-2",
+      "high": "4",
+      "unit": "°C",
+      "expected": "L -2°  H 4°"
+    },
+    {
+      "low": "10",
+      "high": "12",
+      "unit": "",
+      "expected": "L 10  H 12"
+    }
+  ],
+  "wind": [
+    {
+      "speed": "18",
+      "unit": "kn",
+      "point": "SW",
+      "gust": "24",
+      "expected": "18 kn SW, gust 24"
+    },
+    {
+      "speed": "18",
+      "unit": "kn",
+      "point": "",
+      "gust": "",
+      "expected": "18 kn"
+    },
+    {
+      "speed": "5",
+      "unit": "m/s",
+      "point": "NNE",
+      "gust": "",
+      "expected": "5 m/s NNE"
+    },
+    {
+      "speed": "",
+      "unit": "kn",
+      "point": "SW",
+      "gust": "24",
+      "expected": ""
+    },
+    {
+      "speed": "7",
+      "unit": "",
+      "point": "E",
+      "gust": "9",
+      "expected": "7 E, gust 9"
+    }
+  ],
+  "rows": [
+    {
+      "height": 400,
+      "line": 20,
+      "header": 0,
+      "rows": 6,
+      "expected": 6
+    },
+    {
+      "height": 400,
+      "line": 20,
+      "header": 20,
+      "rows": 6,
+      "expected": 6
+    },
+    {
+      "height": 100,
+      "line": 20,
+      "header": 0,
+      "rows": 4,
+      "expected": 3
+    },
+    {
+      "height": 100,
+      "line": 20,
+      "header": 20,
+      "rows": 4,
+      "expected": 2
+    },
+    {
+      "height": 200,
+      "line": 24,
+      "header": 24,
+      "rows": 6,
+      "expected": 4
+    },
+    {
+      "height": 60,
+      "line": 20,
+      "header": 0,
+      "rows": 3,
+      "expected": 1
+    },
+    {
+      "height": 40,
+      "line": 20,
+      "header": 0,
+      "rows": 2,
+      "expected": 0
+    },
+    {
+      "height": 180,
+      "line": 30,
+      "header": 30,
+      "rows": 6,
+      "expected": 2
+    },
+    {
+      "height": 300,
+      "line": 20,
+      "header": 0,
+      "rows": 0,
+      "expected": 0
+    }
+  ]
+}

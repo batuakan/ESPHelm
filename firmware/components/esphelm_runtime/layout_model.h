@@ -40,7 +40,9 @@ enum class TileType : uint8_t {
   CHART,
   ENGINE,
   ALARMS,
-  BATTERY
+  BATTERY,
+  WEATHER,
+  FORECAST
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -189,6 +191,26 @@ struct BatteryConfig {
 inline constexpr const char *BATTERY_VALUE_NAMES[BatteryConfig::VALUES] = {"voltage", "current", "power",
                                                                            "timeRemaining", "solar"};
 
+/// A weather tile's paths and values (ADR-0054); its label is in Tile::data.label.
+struct WeatherConfig {
+  static constexpr int MAX_DETAILS = 3;
+  std::string condition_path, description_path, wind_direction_path;  // empty: none
+  bool has_temperature{false}, has_low{false}, has_high{false}, has_wind{false}, has_gust{false};
+  DataItem temperature, low, high, wind, gust;
+  std::vector<DataItem> details;  // at most MAX_DETAILS
+};
+
+/// A forecast tile's settings (ADR-0055); its label is in Tile::data.label. Fed by the plugin.
+struct ForecastConfig {
+  enum class Show : uint8_t { WIND, RAIN, NONE };
+  uint8_t days{5};
+  bool fahrenheit{false};
+  uint8_t wind_unit{0};  // index in FORECAST_WIND_UNITS
+  Show show{Show::WIND};
+};
+/// A forecast tile's wind units (schema ForecastTile.windUnit), in ForecastConfig::wind_unit order.
+inline constexpr const char *FORECAST_WIND_UNITS[] = {"kn", "mps", "kmh", "mph"};
+
 struct Tile {
   TileType type;
   std::string id;
@@ -224,6 +246,10 @@ struct Tile {
   std::shared_ptr<const EngineConfig> engine;
   // battery: the state of charge in data and zones; the rest here
   std::shared_ptr<const BatteryConfig> battery;
+  // weather: everything here
+  std::shared_ptr<const WeatherConfig> weather;
+  // forecast (data.label is its caption)
+  ForecastConfig forecast;
 };
 
 /// A grid page, the only page kind (the wind rose and the chart were page kinds; ADR-0010, ADR-0030).

@@ -1,0 +1,82 @@
+{
+  "type": "object",
+  "required": [
+    "updated",
+    "days"
+  ],
+  "properties": {
+    "updated": {
+      "type": "string",
+      "description": "When the provider was asked, ISO 8601 UTC."
+    },
+    "days": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "date"
+        ],
+        "properties": {
+          "date": {
+            "type": "string",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+            "description": "The day (YYYY-MM-DD), as the provider dates it: the forecast's local day."
+          },
+          "icon": {
+            "type": "string",
+            "enum": [
+              "sunny",
+              "night",
+              "partly_cloudy",
+              "night_partly_cloudy",
+              "cloudy",
+              "fog",
+              "rainy",
+              "pouring",
+              "snowy",
+              "snowy_rainy",
+              "hail",
+              "lightning",
+              "lightning_rainy"
+            ],
+            "description": "Picked by the plugin from the provider's description (forecastIcon)."
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 24,
+            "pattern": "^[\\x20-\\x7E]*$",
+            "description": "The provider's description, through weatherDescription()."
+          },
+          "low": {
+            "type": "number",
+            "description": "Lowest temperature, K."
+          },
+          "high": {
+            "type": "number",
+            "description": "Highest temperature, K."
+          },
+          "wind": {
+            "type": "number",
+            "description": "Wind speed, m/s."
+          },
+          "gust": {
+            "type": "number",
+            "description": "Gusts, m/s."
+          },
+          "dir": {
+            "type": "number",
+            "description": "Where the wind comes from, rad true."
+          },
+          "rain": {
+            "type": "number",
+            "description": "Precipitation over the day, m."
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 7,
+      "description": "Today first, then the following days."
+    }
+  },
+  "additionalProperties": false
+}

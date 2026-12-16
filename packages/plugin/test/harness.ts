@@ -11,6 +11,7 @@ import type { PluginHost } from '../src/host.js';
 import { Service } from '../src/service.js';
 import type { RouteSource } from '../src/routes.js';
 import type { HistorySource } from '../src/history.js';
+import type { WeatherSource } from '../src/forecast.js';
 import type { ChartSource } from '../src/tiles.js';
 
 const SCHEMA_FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../schema/fixtures');
@@ -43,6 +44,8 @@ export interface Harness {
   publish(delta: Delta): void;
   /** Current value of a self path in the fake data model. */
   value(path: string): unknown;
+  /** Set (or with undefined, remove) a self path in the fake data model. */
+  setSelf(path: string, value: unknown): void;
   /** fetch with an optional principal (as signalk-server's http_authorize would set it). */
   call(
     method: string,
@@ -60,6 +63,12 @@ export const NO_HISTORY: HistorySource = {
   values: () => Promise.reject(new Error('no history provider')),
 };
 
+/** A server without a weather provider. */
+export const NO_WEATHER: WeatherSource = {
+  available: () => Promise.resolve(false),
+  daily: () => Promise.reject(new Error('no weather provider')),
+};
+
 /**
  * The real routers in an Express app shaped like signalk-server's: JSON body parsing,
  * device API under /signalk/v1/api, editor API under /plugins/esphelm, plus a fake host.
@@ -71,6 +80,8 @@ export async function startHarness(
     routes?: RouteSource;
     /** The History API (ADR-0049); absent: a server without a history provider. */
     history?: HistorySource;
+    /** The Weather API (ADR-0055); absent: a server without a weather provider. */
+    weather?: WeatherSource;
     releasesUrl?: string;
     fetch?: typeof fetch;
     /** Demo displays (ADR-0041); off unless asked for, as Service.start() has them. */
@@ -140,6 +151,7 @@ export async function startHarness(
     ...(opts.routes ? { routes: opts.routes } : {}),
     // Never the real server's History API on localhost.
     history: opts.history ?? NO_HISTORY,
+    weather: opts.weather ?? NO_WEATHER,
     ...(opts.releasesUrl ? { releasesUrl: opts.releasesUrl } : {}),
     ...(opts.fetch ? { fetch: opts.fetch } : {}),
   });
@@ -171,6 +183,10 @@ export async function startHarness(
     security,
     publish: ingest,
     value: (path) => skData[path]?.value,
+    setSelf: (path, value) => {
+      if (value === undefined) delete skData[path];
+      else skData[path] = { value, timestamp: '2026-10-24T12:00:04.000Z' };
+    },
     call: (method, path, o = {}) =>
       fetch(base + path, {
         method,

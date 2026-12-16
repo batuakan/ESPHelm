@@ -851,6 +851,183 @@ export function batteryDefaults(id: string) {
  */
 export const BATTERY_FIT = { linePercent: 15, lineWidths: 8, minBody: 40 } as const;
 
+/**
+ * Weather (ADR-0054): the conditions as an icon, the temperature, today's low and high, the wind
+ * and up to three more values, from SignalK paths (a forecast plugin such as openmeteo-signalk, or
+ * the boat's own sensors). `conditionPath` is read as an OpenWeather icon id ("04n"), a WMO code
+ * or a group text ("Clouds"); weather.ts maps it to an icon and writes the text, the firmware
+ * mirrors it. Every field is optional: a tile shows what it is given.
+ */
+export const WeatherTile = Type.Object(
+  {
+    type: Type.Literal('weather'),
+    ...Placement,
+    label: Type.Optional(Label),
+    conditionPath: Type.Optional(SkPath),
+    descriptionPath: Type.Optional(SkPath),
+    temperature: Type.Optional(DataItem),
+    low: Type.Optional(DataItem),
+    high: Type.Optional(DataItem),
+    wind: Type.Optional(DataItem),
+    // radians, where the wind comes from; shown as one of 16 compass points beside the wind speed
+    windDirectionPath: Type.Optional(SkPath),
+    gust: Type.Optional(DataItem),
+    details: Type.Optional(Type.Array(DataItem, { maxItems: 3 })),
+  },
+  { additionalProperties: false },
+);
+
+/** Where openmeteo-signalk publishes the next hour's forecast, and today's. */
+export const WEATHER_FORECAST_PATH = 'environment.forecast';
+
+/**
+ * The fields a new weather tile gets from a forecast published under `base` the way
+ * openmeteo-signalk does (ADR-0054). Its values come hourly, so each stays fresh for two hours.
+ */
+export function weatherForecastDefaults(base: string = WEATHER_FORECAST_PATH) {
+  const hourly = 7200;
+  return {
+    label: 'Weather',
+    conditionPath: `${base}.weather.icon`,
+    descriptionPath: `${base}.description`,
+    temperature: { path: `${base}.temperature`, unit: 'degC', decimals: 0, staleAfter: hourly },
+    low: {
+      path: `${base}.today.temperature.minimum`,
+      unit: 'degC',
+      decimals: 0,
+      staleAfter: hourly,
+    },
+    high: {
+      path: `${base}.today.temperature.maximum`,
+      unit: 'degC',
+      decimals: 0,
+      staleAfter: hourly,
+    },
+    wind: { path: `${base}.wind.speed`, unit: 'kn', decimals: 0, staleAfter: hourly },
+    windDirectionPath: `${base}.wind.direction`,
+    gust: { path: `${base}.wind.gust`, unit: 'kn', decimals: 0, staleAfter: hourly },
+    details: [
+      {
+        path: `${base}.precipitation.probability`,
+        unit: 'pct',
+        decimals: 0,
+        label: 'Rain',
+        staleAfter: hourly,
+      },
+      {
+        path: `${base}.pressure`,
+        unit: 'hPa',
+        decimals: 0,
+        label: 'Pressure',
+        staleAfter: hourly,
+      },
+    ],
+  } as const satisfies Omit<Type.Static<typeof WeatherTile>, 'type' | 'id' | 'x' | 'y' | 'w' | 'h'>;
+}
+
+/** The fields a new weather tile gets from the boat's own sensors (no forecast on the server). */
+export function weatherSensorDefaults() {
+  return {
+    label: 'Weather',
+    temperature: { path: 'environment.outside.temperature', unit: 'degC', decimals: 0 },
+    wind: { path: 'environment.wind.speedTrue', unit: 'kn', decimals: 0 },
+    windDirectionPath: 'environment.wind.directionTrue',
+    details: [
+      { path: 'environment.outside.pressure', unit: 'hPa', decimals: 0, label: 'Pressure' },
+    ],
+  } as const satisfies Omit<Type.Static<typeof WeatherTile>, 'type' | 'id' | 'x' | 'y' | 'w' | 'h'>;
+}
+
+/**
+ * How a weather tile shares its content height (ADR-0054), in device pixels: the icon and
+ * temperature take what the text rows leave, at least `minMain` and `mainPercent` % of the height;
+ * rows are dropped (the details from the last, then low and high, the description, the wind)
+ * until it does. The icon is at most `iconPercent` % of the width. Generated into esphelm_sizes.h;
+ * weather.ts weatherRows().
+ */
+export const WEATHER_FIT = { minMain: 40, mainPercent: 40, iconPercent: 45 } as const;
+
+/** The most days a forecast tile shows (ADR-0055). */
+export const FORECAST_MAX_DAYS = 7;
+
+/** The line under each day's temperatures (ADR-0055). */
+export const ForecastShow = Type.Union([
+  Type.Literal('wind'),
+  Type.Literal('rain'),
+  Type.Literal('none'),
+]);
+export type ForecastShow = Type.Static<typeof ForecastShow>;
+
+/**
+ * Forecast (ADR-0055): the next days from SignalK's Weather API (a provider plugin such as
+ * signalk-virtual-weather-sensors), asked by the plugin for the vessel's position and sent to the
+ * display in forecast.ts's compact shape. Each day: weekday, icon, high and low, and the wind or
+ * the rain. Follows no paths; the display keeps the last answer for offline use.
+ */
+export const ForecastTile = Type.Object(
+  {
+    type: Type.Literal('forecast'),
+    ...Placement,
+    label: Type.Optional(Label),
+    days: Type.Optional(
+      Type.Integer({
+        minimum: 1,
+        maximum: FORECAST_MAX_DAYS,
+        description: 'How many days, today first. Absent: 5.',
+      }),
+    ),
+    temperatureUnit: Type.Optional(
+      Type.Union([Type.Literal('degC'), Type.Literal('degF')], { description: 'Absent: degC.' }),
+    ),
+    windUnit: Type.Optional(
+      Type.Union(
+        [Type.Literal('kn'), Type.Literal('mps'), Type.Literal('kmh'), Type.Literal('mph')],
+        { description: 'Absent: kn.' },
+      ),
+    ),
+    show: Type.Optional(Type.Union(ForecastShow.anyOf, { description: 'Absent: wind.' })),
+  },
+  { additionalProperties: false },
+);
+
+/** Defaults for omitted forecast tile fields. */
+export const FORECAST_DEFAULTS = {
+  label: 'Weather forecast',
+  days: 5,
+  temperatureUnit: 'degC',
+  windUnit: 'kn',
+  show: 'wind',
+} as const;
+
+/**
+ * How a forecast tile lays out its days (ADR-0055), in device pixels: in columns at least
+ * `minColumn` wide when the tile is wider than tall, else in rows at least `minRow` tall; days
+ * that don't fit are dropped from the end. A column's icon is at most `iconPercent` % of its width
+ * and is dropped below `minIcon`; the third line (wind or rain) goes before the icon would. Rows
+ * show the third line from `rowThirdWidth`. Generated into esphelm_sizes.h; forecast.ts
+ * forecastFit().
+ */
+export const FORECAST_FIT = {
+  minColumn: 56,
+  minRow: 32,
+  minIcon: 20,
+  iconPercent: 60,
+  rowThirdWidth: 220,
+} as const;
+
+/**
+ * How the display asks for the forecast (ADR-0055): every `refreshMinutes`, again after
+ * `retryMinutes` when it failed; an answer older than `staleHours` is drawn muted; answers above
+ * `maxBody` bytes are refused. Generated into esphelm_sizes.h.
+ */
+export const FORECAST_FETCH = {
+  refreshMinutes: 60,
+  retryMinutes: 5,
+  staleHours: 12,
+  maxBody: 4096,
+  maxDays: FORECAST_MAX_DAYS,
+} as const;
+
 /** Every grid tile type, keyed by its `type` value. Used by the validator to dispatch. */
 export const TILE_TYPES = {
   value: ValueTile,
@@ -867,6 +1044,8 @@ export const TILE_TYPES = {
   engine: EngineTile,
   alarms: AlarmsTile,
   battery: BatteryTile,
+  weather: WeatherTile,
+  forecast: ForecastTile,
 } as const;
 export type TileType = keyof typeof TILE_TYPES;
 
@@ -891,6 +1070,8 @@ export const Tile = Type.Union([
   EngineTile,
   AlarmsTile,
   BatteryTile,
+  WeatherTile,
+  ForecastTile,
 ]);
 export type ValueTile = Type.Static<typeof ValueTile>;
 export type GaugeTile = Type.Static<typeof GaugeTile>;
@@ -906,4 +1087,6 @@ export type ChartTile = Type.Static<typeof ChartTile>;
 export type EngineTile = Type.Static<typeof EngineTile>;
 export type AlarmsTile = Type.Static<typeof AlarmsTile>;
 export type BatteryTile = Type.Static<typeof BatteryTile>;
+export type WeatherTile = Type.Static<typeof WeatherTile>;
+export type ForecastTile = Type.Static<typeof ForecastTile>;
 export type Tile = Type.Static<typeof Tile>;
