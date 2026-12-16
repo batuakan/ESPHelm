@@ -207,6 +207,7 @@ function renderSizesHeader(
   engine: { slots: number; labels: number; minorTickPx: number },
   alarms: { rowHeight: number; ackWidth: number },
   battery: { linePercent: number; lineWidths: number; minBody: number },
+  weather: { minMain: number; mainPercent: number; iconPercent: number },
   font: { referenceLine: number },
 ): string {
   return [
@@ -286,6 +287,12 @@ function renderSizesHeader(
     `inline constexpr int BATTERY_LINE_WIDTHS = ${battery.lineWidths};`,
     `inline constexpr int BATTERY_MIN_BODY = ${battery.minBody};`,
     '',
+    '// Weather tile (ADR-0054): the icon and temperature keep at least this many px and this % of',
+    '// the height before a text row is dropped; the icon takes at most this % of the width.',
+    `inline constexpr int WEATHER_MIN_MAIN = ${weather.minMain};`,
+    `inline constexpr int WEATHER_MAIN_PERCENT = ${weather.mainPercent};`,
+    `inline constexpr int WEATHER_ICON_PERCENT = ${weather.iconPercent};`,
+    '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
     '',
@@ -293,6 +300,55 @@ function renderSizesHeader(
     '}  // namespace esphelm',
     '',
   ].join('\n');
+}
+
+/**
+ * The weather icons (ADR-0054) as contours in a 0..1 box, in the engine icons' types so
+ * esphelm_icon_raster.h fills them, and the icon numbers esphelm_weather.h maps conditions to.
+ */
+function renderWeatherShapesHeader(
+  names: readonly string[],
+  icons: Record<string, number[][]>,
+): string {
+  const lines: string[] = [
+    `// ${GENERATED_NOTE}`,
+    '// Weather tile icons (ADR-0054) from src/weather.ts: Material Design Icons (Apache-2.0),',
+    '// flattened to closed contours in a 0..1 box (y down), filled with the nonzero rule.',
+    '#pragma once',
+    '',
+    '#include <cstdint>',
+    '',
+    '#include "esphelm_engine_shapes.h"',
+    '',
+    'namespace esphelm {',
+    'namespace weather_shapes {',
+    '',
+    'using engine_shapes::Contour;',
+    'using engine_shapes::Icon;',
+    '',
+    `/// In the order of WEATHER_ICON_NAMES; NONE draws nothing.`,
+    `enum WeatherIcon : int8_t { NONE = -1, ${names.map((n, i) => `${n.toUpperCase()} = ${i}`).join(', ')} };`,
+    `inline constexpr const char *NAMES[] = {${names.map((n) => JSON.stringify(n)).join(', ')}};`,
+    '',
+  ];
+  for (const name of names) {
+    const contours = icons[name] ?? [];
+    const id = name.toUpperCase();
+    contours.forEach((c, i) => {
+      lines.push(`inline constexpr float ${id}_${i}[] = {${c.map(cf).join(', ')}};`);
+    });
+    const entries = contours.map((c, i) => `{${id}_${i}, ${c.length / 2}}`);
+    lines.push(`inline constexpr Contour ${id}_CONTOURS[] = {${entries.join(', ')}};`, '');
+  }
+  lines.push(
+    `inline constexpr Icon ICONS[] = {${names.map((n) => `{${n.toUpperCase()}_CONTOURS, ${icons[n]?.length ?? 0}}`).join(', ')}};`,
+    `inline constexpr int ICON_COUNT = ${names.length};`,
+    '',
+    '}  // namespace weather_shapes',
+    '}  // namespace esphelm',
+    '',
+  );
+  return lines.join('\n');
 }
 
 /** A float for C++: always with a decimal point and the f suffix. */
@@ -487,9 +543,12 @@ export async function renderAll(): Promise<Record<string, string>> {
     ENGINE_ICON_NAMES,
     ALARMS_FIT,
     BATTERY_FIT,
+    WEATHER_FIT,
     FONT_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
+  const { WEATHER_ICON_NAMES, WEATHER_ICONS } = await import('../src/weather.js');
+  const weatherShapes = renderWeatherShapesHeader(WEATHER_ICON_NAMES, WEATHER_ICONS);
   const engineShapes = renderEngineShapesHeader(
     ENGINE_ARCS,
     ENGINE_GEOMETRY,
@@ -516,6 +575,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       ENGINE_FIT,
       ALARMS_FIT,
       BATTERY_FIT,
+      WEATHER_FIT,
       FONT_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
@@ -531,10 +591,13 @@ export async function renderAll(): Promise<Record<string, string>> {
       ENGINE_FIT,
       ALARMS_FIT,
       BATTERY_FIT,
+      WEATHER_FIT,
       FONT_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
     '../../firmware/components/esphelm_runtime/esphelm_engine_shapes.h': engineShapes,
+    'generated/esphelm_weather_shapes.h': weatherShapes,
+    '../../firmware/components/esphelm_runtime/esphelm_weather_shapes.h': weatherShapes,
     'schema/layout.schema.json': renderJsonSchema(Layout),
     'schema/hello.schema.json': renderJsonSchema(Hello),
     'schema/history-backfill.schema.json': renderJsonSchema(HistoryBackfill),

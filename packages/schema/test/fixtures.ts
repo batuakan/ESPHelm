@@ -242,6 +242,20 @@ export const BATTERY_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'battery.cases.json'), 'utf8'),
 ) as BatteryCases;
 
+/** Weather tile cases (ADR-0054), shared by weather.test.ts and weather.cpp.test.ts. */
+export interface WeatherCases {
+  icons: { value: unknown; expected: string | null }[];
+  compass: { rad: unknown; expected: string }[];
+  descriptions: { text: unknown; expected: string }[];
+  lowHigh: { low: string; high: string; unit: string; expected: string }[];
+  wind: { speed: string; unit: string; point: string; gust: string; expected: string }[];
+  rows: { height: number; line: number; header: number; rows: number; expected: number }[];
+}
+
+export const WEATHER_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'weather.cases.json'), 'utf8'),
+) as WeatherCases;
+
 /** History response cases (ADR-0049), shared by the TS validator and C++ parser tests. */
 export interface HistoryBackfillCase {
   note: string;

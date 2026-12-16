@@ -74,6 +74,12 @@ inline constexpr int BATTERY_LINE_PERCENT = 15;
 inline constexpr int BATTERY_LINE_WIDTHS = 8;
 inline constexpr int BATTERY_MIN_BODY = 40;
 
+// Weather tile (ADR-0054): the icon and temperature keep at least this many px and this % of
+// the height before a text row is dropped; the icon takes at most this % of the width.
+inline constexpr int WEATHER_MIN_MAIN = 40;
+inline constexpr int WEATHER_MAIN_PERCENT = 40;
+inline constexpr int WEATHER_ICON_PERCENT = 45;
+
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;
 

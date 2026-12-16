@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "weather-minimal",
+  "name": "Weather minimal",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "p",
+      "title": "Sky",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "weather",
+          "id": "sky",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "conditionPath": "environment.forecast.weather.icon"
+        }
+      ]
+    }
+  ]
+}

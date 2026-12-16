@@ -1,0 +1,162 @@
+{
+  "version": 1,
+  "id": "weather",
+  "name": "Weather",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "forecast",
+      "title": "Forecast",
+      "grid": {
+        "cols": 2,
+        "rows": 2
+      },
+      "tiles": [
+        {
+          "type": "weather",
+          "id": "next-hour",
+          "x": 0,
+          "y": 0,
+          "w": 2,
+          "h": 2,
+          "label": "Next hour",
+          "conditionPath": "environment.forecast.weather.icon",
+          "descriptionPath": "environment.forecast.description",
+          "temperature": {
+            "path": "environment.forecast.temperature",
+            "unit": "degC",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "low": {
+            "path": "environment.forecast.today.temperature.minimum",
+            "unit": "degC",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "high": {
+            "path": "environment.forecast.today.temperature.maximum",
+            "unit": "degC",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "wind": {
+            "path": "environment.forecast.wind.speed",
+            "unit": "kn",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "windDirectionPath": "environment.forecast.wind.direction",
+          "gust": {
+            "path": "environment.forecast.wind.gust",
+            "unit": "kn",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "details": [
+            {
+              "path": "environment.forecast.precipitation.probability",
+              "unit": "pct",
+              "decimals": 0,
+              "label": "Rain",
+              "staleAfter": 7200
+            },
+            {
+              "path": "environment.forecast.pressure",
+              "unit": "hPa",
+              "decimals": 0,
+              "label": "Pressure",
+              "staleAfter": 7200
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "grid",
+      "id": "outside",
+      "title": "Outside",
+      "grid": {
+        "cols": 2,
+        "rows": 2
+      },
+      "tiles": [
+        {
+          "type": "weather",
+          "id": "sensors",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "label": "Outside",
+          "temperature": {
+            "path": "environment.outside.temperature",
+            "unit": "degC",
+            "decimals": 0
+          },
+          "wind": {
+            "path": "environment.wind.speedTrue",
+            "unit": "kn",
+            "decimals": 0
+          },
+          "windDirectionPath": "environment.wind.directionTrue",
+          "details": [
+            {
+              "path": "environment.outside.pressure",
+              "unit": "hPa",
+              "decimals": 0,
+              "label": "Pressure"
+            }
+          ]
+        },
+        {
+          "type": "weather",
+          "id": "today",
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "label": "Today",
+          "conditionPath": "environment.forecast.today.weather.code",
+          "descriptionPath": "environment.forecast.today.description",
+          "low": {
+            "path": "environment.forecast.today.temperature.minimum",
+            "unit": "degC",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "high": {
+            "path": "environment.forecast.today.temperature.maximum",
+            "unit": "degC",
+            "decimals": 0,
+            "staleAfter": 7200
+          },
+          "gust": {
+            "path": "environment.forecast.today.wind.gust",
+            "unit": "kn",
+            "decimals": 0,
+            "staleAfter": 7200
+          }
+        },
+        {
+          "type": "weather",
+          "id": "sky",
+          "x": 0,
+          "y": 1,
+          "w": 2,
+          "h": 1,
+          "label": "Sky",
+          "conditionPath": "environment.forecast.weather",
+          "temperature": {
+            "path": "environment.forecast.temperature.feelslike",
+            "unit": "degF",
+            "decimals": 0,
+            "label": "Feels like",
+            "staleAfter": 7200
+          }
+        }
+      ]
+    }
+  ]
+}
