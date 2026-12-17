@@ -1936,6 +1936,9 @@ async function main(): Promise<void> {
         fw.count(/History of hdg: \d+ points from the server/) === 1,
     );
     publish(graphPage);
+    // 99b is taken a fixed time after this publish: the outage's dip and the curves then sit at
+    // the same place on the graphs whatever the server's restart and the refill took.
+    const filledAt = Date.now();
     await sleep(1500);
     await fw.screenshot('99-history-backfilled', shots);
     // The values were published once, so the points since are gaps by now (stale): the server
@@ -1956,6 +1959,13 @@ async function main(): Promise<void> {
         refillsBefore + 1,
       ),
     );
+    const REFILLED_SHOT_MS = 60000;
+    const refilledIn = Date.now() - filledAt;
+    check(
+      `history: refilled within ${REFILLED_SHOT_MS / 1000} s of the first fill (${Math.round(refilledIn / 1000)} s)`,
+      refilledIn < REFILLED_SHOT_MS,
+    );
+    await sleep(Math.max(0, REFILLED_SHOT_MS - refilledIn));
     publish(graphPage);
     await sleep(1500);
     await fw.screenshot('99b-history-refilled', shots);
