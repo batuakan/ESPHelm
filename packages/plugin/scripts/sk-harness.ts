@@ -220,12 +220,15 @@ module.exports = (app) => ({
 
 /**
  * A stand-in for a history provider plugin (SignalK's History API, ADR-0049): every path in
- * CURVES has a row per `resolution` seconds, its value a function of the row's age (so the same
- * curve comes back whenever it is asked); other paths have no rows. The file `history-sim-mode`
- * in the config dir switches it: "ok" (default), "empty" (no rows at all) or "fail" (every query
- * throws). Requests are counted in `history-sim-count`.
+ * CURVES has a row per `resolution` seconds, its value a function of the row's age; other paths
+ * have no rows. The age counts back from one instant, the time of the first answer with rows
+ * (kept in `history-sim-anchor`, so a server restart keeps it; setting the mode forgets it): the
+ * first fill has its newest rows at age 0, and a later query (a refill after an outage) continues
+ * that same curve, whenever it comes. The file `history-sim-mode` in the config dir switches it:
+ * "ok" (default), "empty" (no rows at all) or "fail" (every query throws). Requests are counted
+ * in `history-sim-count`.
  */
-const HISTORY_SIM_PLUGIN = (modeFile: string, countFile: string) => `
+const HISTORY_SIM_PLUGIN = (modeFile: string, countFile: string, anchorFile: string) => `
 const fs = require('fs');
 // SI values: speeds in m/s, depth in m, pressure in Pa, temperature in K, angles in rad.
 const turn = (a) => a - 2 * Math.PI * Math.floor(a / (2 * Math.PI));
@@ -242,6 +245,12 @@ const CURVES = {
 };
 const mode = () => { try { return fs.readFileSync(${JSON.stringify(modeFile)}, 'utf8').trim(); } catch { return 'ok'; } };
 const count = () => { let n = 0; try { n = Number(fs.readFileSync(${JSON.stringify(countFile)}, 'utf8')) || 0; } catch {} fs.writeFileSync(${JSON.stringify(countFile)}, String(n + 1)); };
+const anchor = () => {
+  try { const a = Number(fs.readFileSync(${JSON.stringify(anchorFile)}, 'utf8')); if (a > 0) return a; } catch {}
+  const a = Date.now();
+  fs.writeFileSync(${JSON.stringify(anchorFile)}, String(a));
+  return a;
+};
 const ms = (instant) => instant ? Number(instant.epochMilliseconds) : undefined;
 module.exports = (app) => ({
   id: 'esphelm-history-sim',
@@ -258,8 +267,9 @@ module.exports = (app) => ({
         const from = ms(query.from) ?? to - durMs;
         const step = Math.max(1, query.resolution || 60) * 1000;
         const data = [];
+        const at = m === 'empty' ? to : anchor();
         for (let t = from + step / 2; m !== 'empty' && t < to; t += step) {
-          const age = (to - t) / 1000;
+          const age = (at - t) / 1000;
           const row = [new Date(t).toISOString()];
           for (const spec of query.pathSpecs) {
             const f = CURVES[spec.path];
@@ -455,7 +465,11 @@ export async function startSignalK(
     );
     writeFileSync(
       join(sim, 'index.js'),
-      HISTORY_SIM_PLUGIN(join(config, 'history-sim-mode'), join(config, 'history-sim-count')),
+      HISTORY_SIM_PLUGIN(
+        join(config, 'history-sim-mode'),
+        join(config, 'history-sim-count'),
+        join(config, 'history-sim-anchor'),
+      ),
     );
     writeFileSync(
       join(config, 'plugin-config-data', 'esphelm-history-sim.json'),
@@ -620,7 +634,10 @@ export async function startSignalK(
     config,
     log: () => log,
     historySim: {
-      mode: (m) => writeFileSync(join(config, 'history-sim-mode'), m),
+      mode: (m) => {
+        writeFileSync(join(config, 'history-sim-mode'), m);
+        rmSync(join(config, 'history-sim-anchor'), { force: true });
+      },
       count: () => {
         try {
           return Number(readFileSync(join(config, 'history-sim-count'), 'utf8')) || 0;
