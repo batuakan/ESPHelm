@@ -13,6 +13,7 @@ on:
 permissions:
   contents: write # the release tags
   id-token: write # npm trusted publishing
+  actions: write # starts plugin-ci on the published commit
 
 concurrency:
   group: npm-release
@@ -65,6 +66,7 @@ jobs:
             exit 1
           fi
       - name: Publish the versions npm doesn't have
+        id: publish
         run: |
           # Each package lists CHANGELOG.md in "files"; the copies are gitignored.
           for ws in packages/schema packages/plugin; do cp CHANGELOG.md "$ws/"; done
@@ -87,3 +89,23 @@ jobs:
             published=$((published + 1))
           done
           [ "$published" -gt 0 ] || echo "Nothing new to publish" >> "$GITHUB_STEP_SUMMARY"
+          echo "count=$published" >> "$GITHUB_OUTPUT"
+      # plugin-ci installs the plugin from npm, so it skips commits whose schema npm lacks (a release's
+      # merge to main). Run it here, on the published commit, once npm serves every version it needs:
+      # the SignalK plugin registry looks for that run. A failure here doesn't undo the publish.
+      - name: Start plugin-ci on the published commit
+        if: steps.publish.outputs.count != '0'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for ws in packages/schema packages/plugin; do
+            name=$(node -p "require('./$ws/package.json').name")
+            version=$(node -p "require('./$ws/package.json').version")
+            for i in $(seq 1 30); do
+              npm view "$name@$version" version >/dev/null 2>&1 && break
+              [ "$i" -eq 30 ] && { echo "::error::npm doesn't serve $name@$version after 5 minutes"; exit 1; }
+              sleep 10
+            done
+          done
+          gh workflow run plugin-ci.yml --ref "$GITHUB_REF_NAME"
+          echo "Started plugin-ci on $GITHUB_REF_NAME ($(git rev-parse --short HEAD))" >> "$GITHUB_STEP_SUMMARY"
