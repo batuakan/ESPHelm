@@ -3,6 +3,11 @@
 # tests on Linux x64 and arm64 with Node 22, 24 and 26. The SignalK plugin registry looks for this
 # run on the commit npm published from and shows its results on the App Store's Indicators tab;
 # without one it takes 10 points off the plugin's score.
+#
+# The install takes the plugin's dependencies from npm, so a commit whose plugin names a
+# @esphelm/schema version npm doesn't have yet (a release PR, its merge to main) can't pass:
+# the run is skipped there. npm.yml starts this workflow on the `release` branch once it has
+# published, so the published commit gets its run (docs/plugin-api.md, Publishing to npm).
 name: plugin-ci
 
 on:
@@ -15,7 +20,26 @@ permissions:
   contents: read
 
 jobs:
+  schema-on-npm:
+    runs-on: ubuntu-24.04
+    outputs:
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: check
+        run: |
+          version=$(node -p "require('./packages/plugin/package.json').dependencies['@esphelm/schema']")
+          if npm view "@esphelm/schema@$version" version >/dev/null 2>&1; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "published=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::@esphelm/schema@$version is not on npm yet; plugin-ci runs once npm.yml has published it"
+            echo "Skipped: @esphelm/schema@$version is not on npm yet. npm.yml runs plugin-ci after publishing." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
   plugin-ci:
+    needs: schema-on-npm
+    if: needs.schema-on-npm.outputs.published == 'true'
     uses: SignalK/signalk-server/.github/workflows/plugin-ci.yml@master
     with:
       working-directory: packages/plugin
