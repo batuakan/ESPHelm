@@ -35,7 +35,7 @@ Body: a `Hello` (`packages/schema`, `docs/layout-schema.md` §5). First contact 
 
 | Status | Body |
 |---|---|
-| 200 | `{ state, versionPath, layoutEtag, security, history, forecast }`. `layoutEtag` is the ETag of the layout the device should show, or `null`. `history` is true when the device may ask for its recorded values (the setting `historyBackfill` is on and the server lists a history provider; ADR-0049). `forecast` is true when forecast tiles may ask for the forecast (the setting `weatherForecast` is on and the server lists a weather provider; ADR-0055). |
+| 200 | `{ state, versionPath, layoutEtag, security, history, forecast, tide }`. `layoutEtag` is the ETag of the layout the device should show, or `null`. `history` is true when the device may ask for its recorded values (the setting `historyBackfill` is on and the server lists a history provider; ADR-0049). `forecast` is true when forecast tiles may ask for the forecast (the setting `weatherForecast` is on and the server lists a weather provider; ADR-0055). `tide` is true when tide tiles may ask for the tide (the setting `tides` is on and signalk-tides' Tides API answers; ADR-0057). |
 | 400 | `{ error: "INVALID_HELLO", errors: [{ pointer, code, message }] }` |
 | 401/403 | see Authentication |
 | 503 | `{ error: "NOT_STARTED" }`: plugin installed but not running |
@@ -83,6 +83,22 @@ The next days for forecast tiles (ADR-0055), from SignalK's Weather API. Needs t
 
 Plugin setting **`weatherForecast`** (default on) turns it off.
 
+### `GET /signalk/v1/api/esphelm/devices/:id/tide`
+The tide for tide tiles (ADR-0057), from the **signalk-tides** plugin's Tides API. Needs the device's own token, like `/layout`, and a hello first.
+- **How it's made:** the plugin asks `/signalk/v2/api/tides/stations/vessel/default/timeline` and `…/extremes` (`units=meters`, over HTTP on localhost with the device's token, 10 s timeout) from an hour before its grid starts for 62 hours. signalk-tides picks the station (the one set in its settings, else the nearest to the vessel) and redirects there. The plugin resamples the timeline onto a grid of 15 minutes from 12 hours before now to 48 hours after (241 levels, rounded to the millimetre) and keeps the highs and lows in it.
+- **Now** is `navigation.datetime` when it was updated in the last 5 minutes, else the server's clock, so the plugin's window matches the display's clock (ADR-0024).
+- It keeps one answer for 30 minutes (asked again sooner when the vessel's time jumps by a minute or more); a failed one is not kept.
+
+| Status | Body |
+|---|---|
+| 200 | `Tide`: `{ updated, station?, datum?, start, step, levels, extremes: [{ time, level, high }] }`, heights in metres (`docs/layout-schema.md` §5), `Cache-Control: no-store` |
+| 404 | `NOT_REGISTERED` (no hello yet), `NO_TIDES` (no signalk-tides, or the setting is off), `NO_STATION` (no tide station within 100 km of the vessel) |
+| 409 | `NO_POSITION`: signalk-tides has no vessel position yet |
+| 502 / 504 | `TIDE_FAILED` (the Tides API failed or had nothing for now) / `TIDE_TIMEOUT` |
+| 401/403/503 | as above |
+
+Plugin setting **`tides`** (default on) turns it off.
+
 ### `GET /signalk/v1/api/esphelm/tiles/:chart/:z/:x/:y`
 A chart tile for chart pages (ADR-0012). Needs a device token like the other device routes.
 
@@ -116,6 +132,8 @@ The editor gets the same body from `GET /plugins/esphelm/api/routes/:id` for its
 The editor gets a path's history from `GET /plugins/esphelm/api/history?path=<path>&unit=<unit>` for its graph and history previews (ADR-0052): a `HistoryBackfill` with `key` the path and all three windows, made as for a device (angles by `unit`), with the editor's `Authorization` or session cookie passed on to the History API. 204 without history (no provider, or `historyBackfill` off; not a 404, which browsers log as an error), 400 `INVALID_QUERY`, 502/504 as for devices.
 
 The editor gets the forecast from `GET /plugins/esphelm/api/forecast?days=N` for its forecast tile previews (ADR-0055): the same `Forecast`, with the editor's `Authorization` or session cookie passed on. 204 without a provider or a position (the editor then previews an example week), 400 `INVALID_DAYS`, 502/504 as for devices.
+
+The editor gets the tide from `GET /plugins/esphelm/api/tide` for its tide tile previews (ADR-0057): the same `Tide`, with the editor's `Authorization` or session cookie passed on. 204 without signalk-tides, a position or a station near (the editor then previews an example tide), 502/504 as for devices.
 
 ### `POST /signalk/v1/api/esphelm/notifications/ack`
 Acknowledges an alarm from a display (ADR-0014). Body `{ "path": "notifications.…" }`. Needs a read/write device token.

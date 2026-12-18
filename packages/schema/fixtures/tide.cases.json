@@ -1,0 +1,652 @@
+{
+  "description": "Tide tile (ADR-0057): the maths, text and layout of tide.ts and esphelm_tide.h, and answers both accept or refuse. series and extremes are shared by levelAt, next, rising and range; times are Unix seconds. keel, keelShown and keelText: the keel on the curve (ADR-0058).",
+  "series": {
+    "start": 1894010400,
+    "step": 900,
+    "levels": [
+      1,
+      1.5,
+      2,
+      2.2,
+      1.8,
+      1.2,
+      0.6,
+      0.3,
+      0.4,
+      0.9
+    ]
+  },
+  "extremes": [
+    {
+      "time": 1894013100,
+      "level": 2.21,
+      "high": true
+    },
+    {
+      "time": 1894017300,
+      "level": 0.28,
+      "high": false
+    }
+  ],
+  "levelAt": [
+    {
+      "t": 1894010399,
+      "expected": null
+    },
+    {
+      "t": 1894010400,
+      "expected": 1
+    },
+    {
+      "t": 1894010850,
+      "expected": 1.25
+    },
+    {
+      "t": 1894011300,
+      "expected": 1.5
+    },
+    {
+      "t": 1894012400,
+      "expected": 2.0444444444444443
+    },
+    {
+      "t": 1894018500,
+      "expected": 0.9
+    },
+    {
+      "t": 1894018501,
+      "expected": null
+    }
+  ],
+  "next": [
+    {
+      "t": 1894010300,
+      "high": 1894013100,
+      "low": 1894017300
+    },
+    {
+      "t": 1894013100,
+      "high": null,
+      "low": 1894017300
+    },
+    {
+      "t": 1894013400,
+      "high": null,
+      "low": 1894017300
+    },
+    {
+      "t": 1894017300,
+      "high": null,
+      "low": null
+    },
+    {
+      "t": 1894017400,
+      "high": null,
+      "low": null
+    }
+  ],
+  "rising": [
+    {
+      "t": 1894010400,
+      "expected": true
+    },
+    {
+      "t": 1894013400,
+      "expected": false
+    },
+    {
+      "t": 1894017400,
+      "expected": true
+    },
+    {
+      "t": 1894017900,
+      "expected": null
+    }
+  ],
+  "range": [
+    {
+      "from": 1894010400,
+      "to": 1894018500,
+      "expected": {
+        "lo": 0.08700000000000002,
+        "hi": 2.403
+      }
+    },
+    {
+      "from": 1894011300,
+      "to": 1894012200,
+      "expected": {
+        "lo": 1.45,
+        "hi": 2.05
+      }
+    },
+    {
+      "from": 1894001400,
+      "to": 1894010850,
+      "expected": {
+        "lo": 0.95,
+        "hi": 1.3
+      }
+    },
+    {
+      "from": 1894019400,
+      "to": 1894020300,
+      "expected": null
+    },
+    {
+      "from": 1894014000,
+      "to": 1894014000,
+      "expected": {
+        "lo": 1.75,
+        "hi": 1.85
+      }
+    },
+    {
+      "from": 1894010400,
+      "to": 1894018500,
+      "keel": -1,
+      "expected": {
+        "lo": -1.321,
+        "hi": 2.531
+      }
+    },
+    {
+      "from": 1894010400,
+      "to": 1894018500,
+      "keel": 1,
+      "expected": {
+        "lo": 0.08700000000000002,
+        "hi": 2.403
+      }
+    }
+  ],
+  "fit": [
+    {
+      "width": 464,
+      "height": 300,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 259,
+        "rows": 1,
+        "oneRow": true,
+        "long": true,
+        "labels": true
+      }
+    },
+    {
+      "width": 464,
+      "height": 140,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 99,
+        "rows": 1,
+        "oneRow": true,
+        "long": true,
+        "labels": true
+      }
+    },
+    {
+      "width": 228,
+      "height": 140,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 80,
+        "rows": 2,
+        "oneRow": false,
+        "long": true,
+        "labels": false
+      }
+    },
+    {
+      "width": 228,
+      "height": 80,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 0,
+        "rows": 2,
+        "oneRow": false,
+        "long": true,
+        "labels": false
+      }
+    },
+    {
+      "width": 140,
+      "height": 140,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 80,
+        "rows": 2,
+        "oneRow": false,
+        "long": false,
+        "labels": false
+      }
+    },
+    {
+      "width": 100,
+      "height": 60,
+      "line": 14,
+      "header": 18,
+      "expected": {
+        "plot": 0,
+        "rows": 2,
+        "oneRow": false,
+        "long": false,
+        "labels": false
+      }
+    },
+    {
+      "width": 300,
+      "height": 120,
+      "line": 19,
+      "header": 0,
+      "expected": {
+        "plot": 101,
+        "rows": 1,
+        "oneRow": true,
+        "long": true,
+        "labels": true
+      }
+    },
+    {
+      "width": 704,
+      "height": 440,
+      "line": 28,
+      "header": 32,
+      "expected": {
+        "plot": 380,
+        "rows": 1,
+        "oneRow": true,
+        "long": true,
+        "labels": true
+      }
+    },
+    {
+      "width": 180,
+      "height": 30,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 0,
+        "rows": 0,
+        "oneRow": false,
+        "long": false,
+        "labels": false
+      }
+    },
+    {
+      "width": 240,
+      "height": 50,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 0,
+        "rows": 1,
+        "oneRow": false,
+        "long": false,
+        "labels": false
+      }
+    },
+    {
+      "width": 320,
+      "height": 50,
+      "line": 19,
+      "header": 22,
+      "expected": {
+        "plot": 0,
+        "rows": 1,
+        "oneRow": false,
+        "long": true,
+        "labels": false
+      }
+    }
+  ],
+  "height": [
+    {
+      "m": 1.43,
+      "unit": "m",
+      "expected": "1.4 m"
+    },
+    {
+      "m": 1.43,
+      "unit": "ft",
+      "expected": "4.7 ft"
+    },
+    {
+      "m": -0.21,
+      "unit": "m",
+      "expected": "-0.2 m"
+    },
+    {
+      "m": 0,
+      "unit": "ft",
+      "expected": "0.0 ft"
+    },
+    {
+      "m": 12.96,
+      "unit": "m",
+      "expected": "13.0 m"
+    },
+    {
+      "m": null,
+      "unit": "m",
+      "expected": "--"
+    }
+  ],
+  "time": [
+    {
+      "utc": 1894026720,
+      "offset": 0,
+      "hour12": false,
+      "expected": "14:32"
+    },
+    {
+      "utc": 1894026720,
+      "offset": 3600,
+      "hour12": false,
+      "expected": "15:32"
+    },
+    {
+      "utc": 1894026720,
+      "offset": 0,
+      "hour12": true,
+      "expected": "2:32 PM"
+    },
+    {
+      "utc": 1893974400,
+      "offset": -18000,
+      "hour12": true,
+      "expected": "7:00 PM"
+    },
+    {
+      "utc": 1894060800,
+      "offset": 0,
+      "hour12": true,
+      "expected": "12:00 AM"
+    }
+  ],
+  "extremeText": [
+    {
+      "high": true,
+      "time": "14:32",
+      "height": "2.1 m",
+      "long": true,
+      "expected": "High 14:32 2.1 m"
+    },
+    {
+      "high": false,
+      "time": "20:45",
+      "height": "0.3 m",
+      "long": true,
+      "expected": "Low 20:45 0.3 m"
+    },
+    {
+      "high": true,
+      "time": "2:32 PM",
+      "height": "6.9 ft",
+      "long": false,
+      "expected": "H 2:32 PM"
+    },
+    {
+      "high": false,
+      "time": "08:05",
+      "height": "--",
+      "long": false,
+      "expected": "L 08:05"
+    }
+  ],
+  "answers": [
+    {
+      "note": "a full answer: 241 levels, ten extremes",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[2.7,2.69,2.662,2.615,2.55,2.468,2.371,2.26,2.137,2.004,1.862,1.715,1.564,1.413,1.263,1.116,0.976,0.844,0.723,0.613,0.519,0.439,0.377,0.333,0.307,0.3,0.313,0.344,0.394,0.461,0.545,0.645,0.758,0.883,1.017,1.16,1.307,1.458,1.61,1.76,1.905,2.044,2.175,2.295,2.402,2.494,2.571,2.631,2.672,2.695,2.699,2.684,2.65,2.597,2.527,2.441,2.339,2.224,2.098,1.962,1.818,1.67,1.519,1.368,1.218,1.073,0.935,0.806,0.688,0.583,0.493,0.419,0.362,0.323,0.303,0.302,0.32,0.357,0.412,0.485,0.574,0.677,0.794,0.922,1.059,1.204,1.352,1.504,1.655,1.804,1.948,2.085,2.212,2.328,2.431,2.519,2.591,2.645,2.681,2.698,2.697,2.676,2.636,2.578,2.503,2.412,2.306,2.187,2.058,1.919,1.774,1.625,1.473,1.322,1.174,1.031,0.896,0.77,0.655,0.555,0.469,0.4,0.348,0.315,0.301,0.305,0.329,0.372,0.432,0.51,0.603,0.711,0.831,0.962,1.102,1.248,1.398,1.549,1.7,1.848,1.99,2.124,2.248,2.361,2.459,2.542,2.609,2.658,2.688,2.7,2.692,2.666,2.62,2.557,2.477,2.381,2.272,2.15,2.017,1.877,1.73,1.58,1.428,1.277,1.131,0.99,0.857,0.734,0.624,0.527,0.447,0.382,0.336,0.309,0.3,0.311,0.34,0.388,0.454,0.536,0.634,0.746,0.87,1.003,1.145,1.293,1.443,1.595,1.745,1.891,2.031,2.162,2.283,2.392,2.486,2.564,2.626,2.669,2.694,2.7,2.686,2.654,2.603,2.535,2.45,2.35,2.236,2.111,1.976,1.833,1.685,1.534,1.383,1.233,1.088,0.949,0.819,0.7,0.593,0.501,0.425,0.367,0.326,0.304,0.301,0.317,0.353,0.406,0.477,0.564,0.666,0.782,0.909,1.045,1.189,1.337,1.489,1.64,1.789,1.934,2.071],\"extremes\":[{\"time\":\"2030-01-07T00:25:00Z\",\"level\":2.7,\"high\":true},{\"time\":\"2030-01-07T06:37:00Z\",\"level\":0.3,\"high\":false},{\"time\":\"2030-01-07T12:50:00Z\",\"level\":2.7,\"high\":true},{\"time\":\"2030-01-07T19:02:00Z\",\"level\":0.3,\"high\":false},{\"time\":\"2030-01-08T01:15:00Z\",\"level\":2.7,\"high\":true},{\"time\":\"2030-01-08T07:27:00Z\",\"level\":0.3,\"high\":false},{\"time\":\"2030-01-08T13:40:00Z\",\"level\":2.7,\"high\":true},{\"time\":\"2030-01-08T19:52:00Z\",\"level\":0.3,\"high\":false},{\"time\":\"2030-01-09T02:05:00Z\",\"level\":2.7,\"high\":true},{\"time\":\"2030-01-09T08:17:00Z\",\"level\":0.3,\"high\":false}]}",
+      "ok": true,
+      "levels": 241,
+      "extremes": 10
+    },
+    {
+      "note": "no station, datum or extremes",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[]}",
+      "ok": true,
+      "levels": 5,
+      "extremes": 0
+    },
+    {
+      "note": "not JSON",
+      "raw": "{\"updated\":",
+      "ok": false
+    },
+    {
+      "note": "not an object",
+      "raw": "[1,2]",
+      "ok": false
+    },
+    {
+      "note": "no start",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "start not a time",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"yesterday\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "no updated",
+      "raw": "{\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "step under a minute",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":30,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "step not a whole number",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900.5,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "one level only",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "too many levels",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "a level as text",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,\"1.5\"],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "an extreme without high",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21}]}",
+      "ok": false
+    },
+    {
+      "note": "an extreme at no time",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"soon\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "too many extremes",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true},{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "a station not ASCII",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"\\u00cele d'Yeu\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "a station too long",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"xxxxxxxxxxxxxxxxxxxxxxxxx\",\"datum\":\"LAT\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    },
+    {
+      "note": "a datum too long",
+      "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"ABCDEFGHI\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
+      "ok": false
+    }
+  ],
+  "keel": [
+    {
+      "note": "deep: never shallow",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": 3,
+      "expected": {
+        "level": -1.75,
+        "least": 2.0300000000000002,
+        "dry": null
+      }
+    },
+    {
+      "note": "just clears the low",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": 1,
+      "expected": {
+        "level": 0.25,
+        "least": 0.030000000000000027,
+        "dry": null
+      }
+    },
+    {
+      "note": "touches bottom before the low",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": 0.8,
+      "expected": {
+        "level": 0.44999999999999996,
+        "least": -0.16999999999999993,
+        "dry": 1894016250
+      }
+    },
+    {
+      "note": "aground already",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": -0.1,
+      "expected": {
+        "level": 1.35,
+        "least": -1.07,
+        "dry": 1894010850
+      }
+    },
+    {
+      "note": "a short window: least water now",
+      "now": 1894010850,
+      "to": 1894014000,
+      "underKeel": 1,
+      "expected": {
+        "level": 0.25,
+        "least": 1,
+        "dry": null
+      }
+    },
+    {
+      "note": "the extreme between levels is the least",
+      "now": 1894016900,
+      "to": 1894018500,
+      "underKeel": 0.1,
+      "expected": {
+        "level": 0.22222222222222224,
+        "least": 0.05777777777777779,
+        "dry": null
+      }
+    },
+    {
+      "note": "now outside the levels",
+      "now": 1894010340,
+      "to": 1894018500,
+      "underKeel": 1,
+      "expected": null
+    }
+  ],
+  "keelShown": [
+    {
+      "least": 0.030000000000000027,
+      "shallow": 2,
+      "speed": null,
+      "expected": true
+    },
+    {
+      "least": 0.030000000000000027,
+      "shallow": 2,
+      "speed": 0.4,
+      "expected": true
+    },
+    {
+      "least": 0.030000000000000027,
+      "shallow": 2,
+      "speed": 0.6,
+      "expected": false
+    },
+    {
+      "least": 2.0300000000000002,
+      "shallow": 2,
+      "speed": null,
+      "expected": false
+    },
+    {
+      "least": 2.0300000000000002,
+      "shallow": 3,
+      "speed": 0,
+      "expected": true
+    }
+  ],
+  "keelText": [
+    {
+      "least": 0.030000000000000027,
+      "dry": null,
+      "now": 1894010850,
+      "offset": 0,
+      "hour12": false,
+      "unit": "m",
+      "expected": "Least 0.0 m"
+    },
+    {
+      "least": 0.030000000000000027,
+      "dry": null,
+      "now": 1894010850,
+      "offset": 0,
+      "hour12": false,
+      "unit": "ft",
+      "expected": "Least 0.1 ft"
+    },
+    {
+      "least": -0.16999999999999993,
+      "dry": 1894016250,
+      "now": 1894010850,
+      "offset": 3600,
+      "hour12": false,
+      "unit": "m",
+      "expected": "Aground 12:37"
+    },
+    {
+      "least": -0.16999999999999993,
+      "dry": 1894016250,
+      "now": 1894010850,
+      "offset": 3600,
+      "hour12": true,
+      "unit": "m",
+      "expected": "Aground 12:37 PM"
+    },
+    {
+      "least": -1.07,
+      "dry": 1894010850,
+      "now": 1894010850,
+      "offset": 0,
+      "hour12": false,
+      "unit": "m",
+      "expected": "Aground now"
+    }
+  ]
+}

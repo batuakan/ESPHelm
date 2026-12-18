@@ -80,6 +80,7 @@ describe('POST hello', () => {
       security: 'enabled',
       history: false,
       forecast: false,
+      tide: false,
     });
     expect(lastVersion(h.deltas, ID)).toBeNull();
   });

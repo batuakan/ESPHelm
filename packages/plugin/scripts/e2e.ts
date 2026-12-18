@@ -9,7 +9,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { PLUGIN_DIR, startSignalK, waitFor } from './sk-harness.js';
-import { validateForecast, validateHistoryBackfill } from '@esphelm/schema';
+import { validateForecast, validateHistoryBackfill, validateTide } from '@esphelm/schema';
 
 const SCHEMA_FIXTURES = join(PLUGIN_DIR, '../schema/fixtures');
 const DEVICE_ID = '0b0b0b0b-1111-2222-0ba2-0000e2e00001';
@@ -25,7 +25,12 @@ const fixture = (rel: string): Record<string, unknown> =>
   JSON.parse(readFileSync(join(SCHEMA_FIXTURES, rel), 'utf8')) as Record<string, unknown>;
 
 async function main(): Promise<void> {
-  const sk = await startSignalK({ chartSim: true, historySim: true, weatherSim: true });
+  const sk = await startSignalK({
+    chartSim: true,
+    historySim: true,
+    weatherSim: true,
+    tideSim: true,
+  });
   try {
     console.log(`signalk-server ${sk.version} (${sk.bin}) on ${sk.base}\n`);
     const { json, admin } = sk;
@@ -676,6 +681,91 @@ async function main(): Promise<void> {
       r.status === 401 || r.status === 403,
       `${r.status}`,
     );
+
+    // The tide (ADR-0057): the signalk-tides stand-in's predictions through the plugin, with the
+    // display's own token, resampled onto 15 minutes from 12 h back to 48 h ahead.
+    const tidePath = `/signalk/v1/api/esphelm/devices/${DEVICE_ID}/tide`;
+    r = await json('POST', '/signalk/v1/api/esphelm/devices/hello', rw, hello);
+    check('hello says tide true', r.body.tide === true, JSON.stringify(r.body));
+    r = await json('GET', tidePath, rw);
+    const tide = r.body as {
+      station?: string;
+      datum?: string;
+      step?: number;
+      levels?: number[];
+      extremes?: { high: boolean }[];
+    };
+    check(
+      'a device gets the tide: 241 levels, the station and its highs and lows',
+      r.status === 200 &&
+        validateTide(r.body).ok &&
+        tide.station === 'Test Harbour' &&
+        tide.datum === 'LAT' &&
+        tide.step === 900 &&
+        tide.levels?.length === 241 &&
+        (tide.extremes ?? []).some((e) => e.high) &&
+        (tide.extremes ?? []).some((e) => !e.high),
+      `${r.status} ${JSON.stringify(r.body).slice(0, 300)}`,
+    );
+    const tideAsked = sk.tideSim.count();
+    r = await json('GET', tidePath, rw);
+    check(
+      'one answer kept for a while',
+      r.status === 200 && sk.tideSim.count() === tideAsked,
+      `${sk.tideSim.count()}`,
+    );
+    r = await json('GET', tidePath, ro);
+    check('another device cannot read the tide', r.status === 403, `${r.status}`);
+    r = await json('GET', '/plugins/esphelm/api/tide', admin);
+    check(
+      'the editor gets the same tide',
+      r.status === 200 && validateTide(r.body).ok,
+      `${r.status}`,
+    );
+    r = await json('GET', '/plugins/esphelm/api/tide', rw);
+    check(
+      'a display cannot use the editor tide route',
+      r.status === 401 || r.status === 403,
+      `${r.status}`,
+    );
+    // The vessel's time a day on (navigation.datetime) is asked again: no station near, then no
+    // position, as signalk-tides answers them.
+    const vesselTime = async (iso: string) => {
+      positionWs.send(
+        JSON.stringify({
+          context: 'vessels.self',
+          updates: [{ values: [{ path: 'navigation.datetime', value: iso }] }],
+        }),
+      );
+      for (let i = 0; i < 50; i++) {
+        const p = await json(
+          'GET',
+          '/signalk/v1/api/vessels/self/navigation/datetime/value',
+          admin,
+        );
+        if ((p.body as unknown) === iso) break;
+        await new Promise((res) => setTimeout(res, 100));
+      }
+    };
+    sk.tideSim.mode('nostation');
+    await vesselTime(new Date(Date.now() + 86400_000).toISOString());
+    r = await json('GET', tidePath, rw);
+    check(
+      'no station near the vessel answers 404 NO_STATION',
+      r.status === 404 && r.body.error === 'NO_STATION',
+      `${r.status} ${JSON.stringify(r.body)}`,
+    );
+    r = await json('GET', '/plugins/esphelm/api/tide', admin);
+    check('and the editor route has none (204)', r.status === 204, `${r.status}`);
+    sk.tideSim.mode('noposition');
+    await vesselTime(new Date(Date.now() + 2 * 86400_000).toISOString());
+    r = await json('GET', tidePath, rw);
+    check(
+      'no position answers 409 NO_POSITION',
+      r.status === 409 && r.body.error === 'NO_POSITION',
+      `${r.status} ${JSON.stringify(r.body)}`,
+    );
+    sk.tideSim.mode('ok');
   } finally {
     await sk.stop();
   }

@@ -65,6 +65,7 @@ interface Exports {
   _ep_set_value(path: number, json: number): number;
   _ep_set_meta(path: number, json: number): number;
   _ep_set_forecast(json: number, len: number): number;
+  _ep_set_tide(json: number, len: number): number;
   _ep_frame(ms: number): number;
   _ep_page_rect(): number;
   _ep_set_footer(on: number): number;
@@ -95,6 +96,7 @@ export class DisplayPreview {
   private sent = new Map<string, string>();
   private meta = new Map<string, string>();
   private forecast = '';
+  private tide = '';
 
   private constructor(private readonly m: Exports) {}
 
@@ -173,6 +175,16 @@ export class DisplayPreview {
     this.m._free(p);
   }
 
+  /** What tide tiles show (ADR-0057), as the plugin sends it; sent again only when it changed. */
+  setTide(tide: unknown): void {
+    const json = JSON.stringify(tide);
+    if (json === this.tide) return;
+    this.tide = json;
+    const p = this.m.stringToNewUTF8(json);
+    this.m._ep_set_tide(p, new TextEncoder().encode(json).length);
+    this.m._free(p);
+  }
+
   /** Move the clock on by `ms` and draw; the screen as RGBA, valid until the next call. */
   frame(ms: number): Uint8ClampedArray {
     const ptr = this.m._ep_frame(ms);
@@ -191,6 +203,7 @@ export class DisplayPreview {
     this.sent.clear();
     this.meta.clear();
     this.forecast = '';
+    this.tide = '';
   }
 
   private call2(fn: '_ep_set_value' | '_ep_set_meta', a: string, b: string): void {

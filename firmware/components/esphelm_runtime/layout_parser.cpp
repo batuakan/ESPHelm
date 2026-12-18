@@ -751,6 +751,8 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::WEATHER;
   } else if (t != nullptr && std::strcmp(t, "forecast") == 0) {
     tile.type = TileType::FORECAST;
+  } else if (t != nullptr && std::strcmp(t, "tide") == 0) {
+    tile.type = TileType::TIDE;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -821,6 +823,24 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     const int show = enum_field(chk, obj, ptr, "show", false, SHOWS, 3);
     if (show >= 0)
       tile.forecast.show = static_cast<ForecastConfig::Show>(show);
+    return;
+  }
+  if (tile.type == TileType::TIDE) {
+    // ADR-0057: no paths; the plugin's answer feeds it.
+    static const char *const UNITS[] = {"m", "ft"};
+    string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
+    tile.tide.feet = enum_field(chk, obj, ptr, "unit", false, UNITS, 2) == 1;
+    bool_field(chk, obj, ptr, "hour12", tile.tide.hour12);
+    // ADR-0058: the keel, from the depth under it.
+    string_field(chk, obj, ptr, "depth", false, StrKind::PATH, tile.tide.depth_path);
+    string_field(chk, obj, ptr, "speed", false, StrKind::PATH, tile.tide.speed_path);
+    double shallow;
+    if (number_field(chk, obj, ptr, "shallow", false, shallow)) {
+      if (!(shallow > 0 && shallow <= 100))
+        chk.add(ptr + "/shallow", "OUT_OF_RANGE");
+      else
+        tile.tide.shallow = shallow;
+    }
     return;
   }
   if (tile.type == TileType::ALARMS) {

@@ -286,6 +286,53 @@ export const FORECAST_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'forecast.cases.json'), 'utf8'),
 ) as ForecastCases;
 
+/** Tide tile cases (ADR-0057), shared by tide.ts and esphelm_tide.h / tide_parse.h tests. */
+export interface TideCases {
+  series: { start: number; step: number; levels: number[] };
+  extremes: { time: number; level: number; high: boolean }[];
+  levelAt: { t: number; expected: number | null }[];
+  next: { t: number; high: number | null; low: number | null }[];
+  rising: { t: number; expected: boolean | null }[];
+  range: {
+    from: number;
+    to: number;
+    keel?: number;
+    expected: { lo: number; hi: number } | null;
+  }[];
+  keel: {
+    note: string;
+    now: number;
+    to: number;
+    underKeel: number;
+    expected: { level: number; least: number; dry: number | null } | null;
+  }[];
+  keelShown: { least: number; shallow: number; speed: number | null; expected: boolean }[];
+  keelText: {
+    least: number;
+    dry: number | null;
+    now: number;
+    offset: number;
+    hour12: boolean;
+    unit: 'm' | 'ft';
+    expected: string;
+  }[];
+  fit: {
+    width: number;
+    height: number;
+    line: number;
+    header: number;
+    expected: { plot: number; rows: number; oneRow: boolean; long: boolean; labels: boolean };
+  }[];
+  height: { m: number | null; unit: 'm' | 'ft'; expected: string }[];
+  time: { utc: number; offset: number; hour12: boolean; expected: string }[];
+  extremeText: { high: boolean; time: string; height: string; long: boolean; expected: string }[];
+  answers: { note: string; raw: string; ok: boolean; levels?: number; extremes?: number }[];
+}
+
+export const TIDE_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'tide.cases.json'), 'utf8'),
+) as TideCases;
+
 /** History response cases (ADR-0049), shared by the TS validator and C++ parser tests. */
 export interface HistoryBackfillCase {
   note: string;

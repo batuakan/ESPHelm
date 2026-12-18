@@ -42,7 +42,8 @@ enum class TileType : uint8_t {
   ALARMS,
   BATTERY,
   WEATHER,
-  FORECAST
+  FORECAST,
+  TIDE
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -211,6 +212,16 @@ struct ForecastConfig {
 /// A forecast tile's wind units (schema ForecastTile.windUnit), in ForecastConfig::wind_unit order.
 inline constexpr const char *FORECAST_WIND_UNITS[] = {"kn", "mps", "kmh", "mph"};
 
+/// A tide tile's settings (ADR-0057); its label is in Tile::data.label. Fed by the plugin.
+struct TideConfig {
+  bool feet{false};    // heights in ft, else m
+  bool hour12{false};  // 12-hour times with AM/PM
+  // The keel on the curve (ADR-0058): the water under the keel, the speed over ground (empty: not
+  // checked), and the least water ahead under which the keel shows, m.
+  std::string depth_path, speed_path;
+  double shallow{sizes::TIDE_KEEL_SHALLOW};
+};
+
 struct Tile {
   TileType type;
   std::string id;
@@ -250,6 +261,8 @@ struct Tile {
   std::shared_ptr<const WeatherConfig> weather;
   // forecast (data.label is its caption)
   ForecastConfig forecast;
+  // tide (data.label is its caption)
+  TideConfig tide;
 };
 
 /// A grid page, the only page kind (the wind rose and the chart were page kinds; ADR-0010, ADR-0030).

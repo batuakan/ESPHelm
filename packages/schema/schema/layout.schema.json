@@ -4455,6 +4455,87 @@
                         }
                       },
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "tide"
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                          "errorCode": "INVALID_ID",
+                          "description": "Lowercase ASCII identifier: a-z, 0-9, \"_\" and \"-\", starting with a letter or digit."
+                        },
+                        "x": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "w": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "h": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                          "errorCode": "INVALID_LABEL",
+                          "description": "Printable ASCII plus the degree sign (U+00B0)."
+                        },
+                        "unit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "m"
+                            },
+                            {
+                              "type": "string",
+                              "const": "ft"
+                            }
+                          ],
+                          "description": "Heights. Absent: m."
+                        },
+                        "hour12": {
+                          "type": "boolean",
+                          "description": "12-hour times with AM/PM. Absent: 24-hour."
+                        },
+                        "depth": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "speed": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "shallow": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100,
+                          "description": "m: the keel shows when the least water under it in the hours ahead would be under this. Absent: 2."
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   ]
                 },

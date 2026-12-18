@@ -20,6 +20,10 @@ import {
   FORECAST_MAX_DAYS,
   type ForecastShow,
   type ForecastTile,
+  TIDE_DEFAULTS,
+  TIDE_KEEL,
+  TIDE_WINDOW,
+  type TideTile,
   CHART_DEFAULTS,
   LABEL_PATTERN,
   POSITION_DEFAULT_DECIMALS,
@@ -88,6 +92,7 @@ import {
 } from '../layoutOps';
 import { engineFit } from '../sizing';
 import { useServerForecast } from '../serverForecast';
+import { useServerTide } from '../serverTide';
 import { HistoryPreview, type PreviewSeries } from './HistoryPreview';
 import { withServerZones } from './Previews';
 
@@ -1388,6 +1393,137 @@ function ForecastFields(
   );
 }
 
+/** Tide tiles (ADR-0057): label, height unit and 12-hour times; no paths. */
+function TideFields(
+  props: Common & { tile: TideTile; sizeHint?: string; onChange(patch: Patch): void },
+) {
+  const { tile, onChange } = props;
+  const { tide, real } = useServerTide();
+  const unit = tile.unit ?? TIDE_DEFAULTS.unit;
+  return (
+    <>
+      {props.sizeHint && <p className="hint size-hint">{props.sizeHint}</p>}
+      {real ? (
+        <p className="hint" data-testid="tide-station">
+          {`Station: ${tide.station ?? 'unnamed'}${tide.datum ? `, heights above ${tide.datum}` : ''}.`}
+        </p>
+      ) : (
+        <p className="hint" data-testid="tide-example">
+          The server has no tide, so the preview shows an example. Tide tiles need the signalk-tides
+          plugin, the vessel's position and a tide station within 100 km of it.
+        </p>
+      )}
+      <LabelField label={tile.label ?? ''} placeholder={TIDE_DEFAULTS.label} onChange={onChange} />
+      <label className="field">
+        <span>Height</span>
+        <select
+          value={unit}
+          onChange={(e) =>
+            onChange({ unit: e.target.value === TIDE_DEFAULTS.unit ? undefined : e.target.value })
+          }
+          aria-label="Height unit"
+        >
+          <option value="m">m</option>
+          <option value="ft">ft</option>
+        </select>
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={tile.hour12 ?? false}
+          onChange={(e) => onChange({ hour12: e.target.checked || undefined })}
+          aria-label="12-hour times"
+        />
+        12-hour times (AM/PM)
+      </label>
+      <SeabedFields {...props} />
+    </>
+  );
+}
+
+/** Metres in the tile's unit and back, for the shallow limit. */
+const FEET_PER_METRE = 3.280839895013123;
+
+/** The keel on the curve (ADR-0058): its depth and speed paths and the shallow limit. */
+function SeabedFields(
+  props: Common & { tile: TideTile; onChange(patch: Patch): void },
+) {
+  const { tile, onChange } = props;
+  const unit = tile.unit ?? TIDE_DEFAULTS.unit;
+  const per = unit === 'ft' ? FEET_PER_METRE : 1;
+  const shallow = tile.shallow ?? TIDE_KEEL.shallow;
+  return (
+    <details className="slot-section" data-testid="tide-seabed" open={!!tile.depth}>
+      <summary>
+        Seabed
+        <span className="now">{tile.depth ? 'in shallow water' : 'not shown'}</span>
+      </summary>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={!!tile.depth}
+          onChange={(e) =>
+            onChange(
+              e.target.checked
+                ? { depth: TIDE_KEEL.depthPath, speed: TIDE_KEEL.speedPath }
+                : { depth: undefined, speed: undefined, shallow: undefined },
+            )
+          }
+          aria-label="Show the seabed"
+        />
+        Show the keel and the seabed on the curve in shallow water
+      </label>
+      {tile.depth && (
+        <>
+          <PathPicker
+            path={tile.depth}
+            paths={props.paths}
+            values={props.values}
+            label="Depth under the keel path"
+            placeholder={TIDE_KEEL.depthPath}
+            onPick={(path) => onChange({ depth: path || TIDE_KEEL.depthPath })}
+          />
+          <PathPicker
+            path={tile.speed ?? ''}
+            paths={props.paths}
+            values={props.values}
+            label="Speed over ground path"
+            placeholder={TIDE_KEEL.speedPath}
+            onPick={(path) => onChange({ speed: path || undefined })}
+          />
+          {tile.speed && (
+            <button className="small" onClick={() => onChange({ speed: undefined })}>
+              Don't check the speed
+            </button>
+          )}
+          <label className="field">
+            <span>Shallow below ({unit})</span>
+            <input
+              type="number"
+              min={0.1}
+              step={0.1}
+              value={Number((shallow * per).toFixed(1))}
+              onChange={(e) => {
+                const v = Number(e.target.value) / per;
+                if (!(v > 0 && v <= 100)) return;
+                const m = Math.round(v * 100) / 100;
+                onChange({ shallow: m === TIDE_KEEL.shallow ? undefined : m });
+              }}
+              aria-label="Shallow below"
+            />
+          </label>
+          <small className="hint">
+            The keel's line and the seabed under it show when the least water under the keel in the
+            next {TIDE_WINDOW.aheadHours} h would be under this, while the boat is still (
+            {tile.speed ? 'under 1 kn' : 'the speed is not checked'}). The tide is predicted and the
+            weather can change it by tens of centimetres: a guide, not a guarantee.
+          </small>
+        </>
+      )}
+    </details>
+  );
+}
+
 function ClockFields(props: Common & { tile: ClockTile; onChange(patch: Patch): void }) {
   const { tile, onChange } = props;
   const show = tile.show ?? CLOCK_DEFAULTS.show;
@@ -2140,6 +2276,8 @@ export function TileDrawer(
         ? tile.label || 'Weather'
         : tile.type === 'forecast'
         ? tile.label || 'Weather forecast'
+        : tile.type === 'tide'
+        ? tile.label || 'Tide'
         : tile.label ||
           (tile.type === 'position' ? 'Position' : tile.type === 'clock' ? 'Clock' : tile.id);
   return (
@@ -2201,6 +2339,15 @@ export function TileDrawer(
         />
       ) : tile.type === 'forecast' ? (
         <ForecastFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          sizeHint={props.sizeHint}
+          onChange={onChange}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'tide' ? (
+        <TideFields
           tile={tile}
           paths={props.paths}
           values={props.values}

@@ -1,0 +1,35 @@
+{
+  "description": "A tide tile shows heights in m or ft",
+  "expect": [
+    {
+      "code": "INVALID_VALUE",
+      "pointer": "/pages/0/tiles/0/unit"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "p",
+        "grid": {
+          "cols": 3,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "tide",
+            "id": "t",
+            "x": 0,
+            "y": 0,
+            "w": 3,
+            "h": 1,
+            "unit": "fathom"
+          }
+        ]
+      }
+    ]
+  }
+}

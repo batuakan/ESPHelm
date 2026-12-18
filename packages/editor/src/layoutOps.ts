@@ -8,6 +8,7 @@ import {
   ALARMS_DEFAULTS,
   batteryDefaults,
   FORECAST_DEFAULTS,
+  TIDE_DEFAULTS,
   weatherForecastDefaults,
   weatherSensorDefaults,
   WEATHER_FORECAST_PATH,
@@ -169,6 +170,9 @@ export function tilePaths(tile: Tile): string[] {
   if (tile.type === 'position') return [tile.path ?? POSITION_DEFAULTS.path];
   if (tile.type === 'clock') return []; // the display's own clock
   if (tile.type === 'forecast') return []; // the plugin's forecast (ADR-0055)
+  // The plugin's tide (ADR-0057); the tile follows only its keel's depth and speed (ADR-0058).
+  if (tile.type === 'tide')
+    return tile.depth ? [tile.depth, ...(tile.speed ? [tile.speed] : [])] : [];
   // The display reads the alarm banner's table; the preview follows the notifications under it.
   if (tile.type === 'alarms') return [`${tile.prefix ?? ALARMS_DEFAULTS.prefix}.*`];
   if (tile.type === 'chart') return chartPaths(tile);
@@ -266,6 +270,8 @@ function newTile(
       };
     case 'forecast':
       return { type, ...place, label: FORECAST_DEFAULTS.label };
+    case 'tide':
+      return { type, ...place, label: TIDE_DEFAULTS.label };
     case 'chart':
       // The chart starts unset: the validator asks for one until it is picked.
       return { type, ...place, chart: '' };
@@ -291,7 +297,7 @@ export interface AddTileOptions {
 /**
  * Add a tile to page `index` at `at` (or the first free cell). Tiles are 1x1, except wind
  * roses, autopilots, charts, engines, alarms and weather, which take 2x2, forecasts, which take
- * 3x1 (else 2x1), and positions, graphs, heading tapes and batteries, which take 2x1, when that
+ * 3x1 (else 2x1), and positions, graphs, heading tapes, batteries and tides, which take 2x1, when that
  * fits there.
  */
 export function addTile(
@@ -330,7 +336,9 @@ export function addTile(
                           ? 'weather'
                           : type === 'forecast'
                             ? 'forecast'
-                            : 'tile';
+                            : type === 'tide'
+                              ? 'tide'
+                              : 'tile';
   const id = nextId(usedIds(layout), prefix);
   const tile = newTile(type, id, cell, opts);
   const big =
@@ -350,7 +358,8 @@ export function addTile(
       type === 'graph' ||
       type === 'heading_tape' ||
       type === 'battery' ||
-      type === 'forecast') &&
+      type === 'forecast' ||
+      type === 'tide') &&
     fits(page, { ...cell, w: 2, h: 1 })
   ) {
     tile.w = 2; // two text lines, a time axis, a compass strip or a battery read better wide
@@ -852,6 +861,11 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
           return; // the display's own clock (settings.clockPath below)
         case 'forecast':
           return; // the plugin asks the Weather API for the vessel's position (ADR-0055)
+        case 'tide':
+          // The plugin asks signalk-tides for the vessel's station (ADR-0057); the keel (ADR-0058).
+          if (t.depth) add(t.depth, ...at, 'depth');
+          if (t.speed) add(t.speed, ...at, 'speed');
+          return;
         case 'alarms':
           return; // every notification under its prefix, not one path
         case 'chart': {

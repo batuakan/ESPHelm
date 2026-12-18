@@ -1,5 +1,6 @@
 import { Ajv, type ErrorObject, type ValidateFunction } from 'ajv';
 import { Forecast } from './forecast.js';
+import { Tide } from './tide.js';
 import { Hello } from './hello.js';
 import { HistoryBackfill } from './historyBackfill.js';
 import { Layout } from './layout.js';
@@ -93,6 +94,7 @@ const validators = {
   hello: ajv.compile(Hello),
   historyBackfill: ajv.compile(HistoryBackfill),
   forecast: ajv.compile(Forecast),
+  tide: ajv.compile(Tide),
 };
 
 function mapAjvErrors(errors: ErrorObject[] | null | undefined, base: string): ValidationError[] {
@@ -338,6 +340,14 @@ export function validateForecast(input: unknown): ValidationResult<Forecast> {
     return { ok: false, errors: mapAjvErrors(validators.forecast.errors, '') };
   }
   return { ok: true, value: input as Forecast, errors: [] };
+}
+
+/** Validate a tide answer from the plugin (ADR-0057). */
+export function validateTide(input: unknown): ValidationResult<Tide> {
+  if (!validators.tide(input)) {
+    return { ok: false, errors: mapAjvErrors(validators.tide.errors, '') };
+  }
+  return { ok: true, value: input as Tide, errors: [] };
 }
 
 /** A scale's range and its zones: min below max, each zone from below to and inside the range. */

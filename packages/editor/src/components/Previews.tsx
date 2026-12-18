@@ -56,6 +56,7 @@ import { ChartPreview } from './ChartPreview';
 import { BatteryPreview } from './BatteryPreview';
 import { WeatherPreview } from './WeatherPreview';
 import { ForecastPreview } from './ForecastPreview';
+import { TidePreview } from './TidePreview';
 import { EnginePreview } from './EnginePreview';
 import type { AutopilotTier, RoseTier } from '../sizing';
 
@@ -335,6 +336,8 @@ export function TilePreview(props: {
   weatherBox?: { width: number; height: number };
   /** Forecast only: the tile's size on the display, in pixels (its days depend on it). */
   forecastBox?: { width: number; height: number };
+  /** Tide only: the tile's size on the display, in pixels (its curve and rows depend on it). */
+  tideBox?: { width: number; height: number };
 }) {
   const { values } = props;
   const tile = withServerZones(props.tile, props.serverZones);
@@ -387,6 +390,16 @@ export function TilePreview(props: {
       <ForecastPreview
         tile={tile}
         box={props.forecastBox ?? { width: 440, height: 160 }}
+        fontLines={props.fontLines}
+        timeZone={props.timeZone}
+      />
+    );
+  if (tile.type === 'tide')
+    return (
+      <TidePreview
+        tile={tile}
+        values={values}
+        box={props.tideBox ?? { width: 440, height: 200 }}
         fontLines={props.fontLines}
         timeZone={props.timeZone}
       />

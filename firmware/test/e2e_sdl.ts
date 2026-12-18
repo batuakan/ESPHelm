@@ -288,6 +288,7 @@ async function main(): Promise<void> {
       chartSim: true,
       historySim: true,
       weatherSim: true,
+      tideSim: true,
     });
     // History from the server (ADR-0049) only where it is tested (9h2): elsewhere the provider
     // has nothing, so recorded values start empty as in every golden.
@@ -1181,6 +1182,96 @@ async function main(): Promise<void> {
     writeFileSync(join(fw.workDir, 'esphelm_tap_request'), 'trim-v');
     await sleep(1000);
     check('page list: tiles answer again', fw.count(/is under the page list/) === 1);
+
+    // 9b7. Tide tiles (ADR-0057): the tide from the signalk-tides stand-in through the plugin, at
+    //      a vessel time fixed by navigation.datetime (the plugin's window and the display's now,
+    //      the clock frozen there, so every run draws the same curve). A wide tile with the times
+    //      of the highs and lows, a single cell, and one in feet and 12-hour time; night; then a
+    //      restart where signalk-tides fails shows the answer kept in flash, and a station that
+    //      can't be found is asked for again later. Its answer seeds the offline 720 render (12h3).
+    //      The plugin keeps an answer for half an hour unless the vessel's time jumps: the later
+    //      steps move it on a few minutes so signalk-tides is asked again.
+    const TIDE_TIME = '2030-01-07T10:00:00.000Z';
+    await fw.stop();
+    fw.start({ ESPHELM_TEST_CLOCK: 'frozen' });
+    await fw.waitLog(/Sending hello/, 15000);
+    publish({ 'navigation.datetime': TIDE_TIME });
+    const tideLayout = fixture('valid/tide.json');
+    const putTide = async (layout: unknown, n: number) => {
+      await json('PUT', '/plugins/esphelm/api/layouts/tide', admin, layout);
+      return fw.waitLog(/Showing fetched layout "tide" \(1 pages/, 15000, n);
+    };
+    await json('PUT', '/plugins/esphelm/api/layouts/tide', admin, tideLayout);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'tide' });
+    check('tide: the layout renders', await fw.waitLog(/Showing fetched layout "tide" \(1 pages/));
+    check('tide: the plugin has signalk-tides', fw.count(/Tide from the server: available/) > 0);
+    await sleep(1000); // following navigation.datetime now
+    publish({ 'navigation.datetime': TIDE_TIME });
+    check(
+      'tide: the clock from navigation.datetime',
+      await fw.waitLog(/Clock set from navigation\.datetime: 2030-01-07 10:00:00 UTC/),
+    );
+    check(
+      'tide: 241 levels from the plugin',
+      await fw.waitLog(/Tide: 241 levels, \d+ highs and lows/, 15000),
+    );
+    const tideAnswer = (await json('GET', '/plugins/esphelm/api/tide', admin)).body;
+    check(
+      'tide: the editor gets the same answer',
+      (tideAnswer as { start?: string }).start === '2030-01-06T22:00:00.000Z',
+      JSON.stringify(tideAnswer).slice(0, 200),
+    );
+    await sleep(1500);
+    await fw.screenshot('tide-01-day', shots);
+    check('tide: the night layout renders', await putTide({ ...tideLayout, theme: 'night' }, 2));
+    await sleep(2500);
+    await fw.screenshot('tide-02-night', shots);
+    // 9b7a. The keel on the curve (ADR-0058): two tides in full width at the same time, one with
+    //       2.6 m under the keel (it clears the low: "Least"), one with 1.2 m (it would touch
+    //       bottom before the low: "Aground"), the boat still. The speed and the depths go in one
+    //       delta: the server's cached speed is from under way (3.2 m/s), which hides the keel.
+    const keelLayout = fixture('valid/tide-keel.json');
+    check('tide: the keel layout renders', await putTide(keelLayout, 3));
+    await sleep(1000);
+    publish({
+      'navigation.speedOverGround': 0.1,
+      'environment.depth.belowKeel': 2.6,
+      'environment.depth.testShallow': 1.2,
+    });
+    await sleep(2500);
+    await fw.screenshot('tide-06-keel', shots);
+    // Back to the night layout: the restart below shows it from flash (tide-03-kept).
+    check('tide: the night layout again', await putTide({ ...tideLayout, theme: 'night' }, 4));
+    await sleep(1000);
+    sk.tideSim.mode('fail');
+    publish({ 'navigation.datetime': '2030-01-07T10:05:00.000Z' });
+    await sleep(500);
+    await fw.stop();
+    fw.start({ ESPHELM_TEST_CLOCK: 'frozen' });
+    check('tide: the kept answer at boot', await fw.waitLog(/Tide: 241 levels from flash/));
+    check(
+      'tide: signalk-tides failing keeps it',
+      await fw.waitLog(/Tide not read \(HTTP 502\); trying again in 10 min/, 30000),
+    );
+    check(
+      'tide: the clock from navigation.datetime again',
+      await fw.waitLog(/Clock set from navigation\.datetime: 2030-01-07 10:05:00 UTC/),
+    );
+    await sleep(1500);
+    await fw.screenshot('tide-03-kept', shots);
+    sk.tideSim.mode('nostation');
+    publish({ 'navigation.datetime': '2030-01-07T10:10:00.000Z' });
+    await sleep(500);
+    check('tide: the layout saved again', await putTide({ ...tideLayout, name: 'Tide again' }, 1));
+    check(
+      'tide: no station near is asked for again later',
+      await fw.waitLog(/Tide: no station near the vessel; trying again in 6 h/, 15000),
+    );
+    check('tide: and still shows the last answer', fw.count(/Tide not available/) === 0);
+    sk.tideSim.mode('ok');
+    await fw.stop();
+    fw.start();
+    await fw.waitLog(/Sending hello/, 15000);
 
     // 9c. Display settings (ADR-0015): the start page, day/night by environment.sun, and the
     //     screen switching off without a touch (woken by an alarm and by a touch). The SDL
@@ -2750,6 +2841,26 @@ async function main(): Promise<void> {
     await fw720.screenshot('pages-03-list-720', shots);
     await fw720.stop();
 
+    // 12h3. Tide tiles at 720 (ADR-0057), offline: the layout and the answer from 9b7 seeded, the
+    //       clock set and frozen at the same time.
+    writeFileSync(
+      join(work720, 'esphelm_cur.bin'),
+      cacheRecord(JSON.stringify(tideLayout), '"seed-tide"'),
+    );
+    writeFileSync(
+      join(work720, 'esphelm_tide.bin'),
+      cacheRecord(JSON.stringify(tideAnswer), 'tide'),
+    );
+    fw720.start({ ESPHELM_TEST_CLOCK: `frozen@${TIDE_TIME}` });
+    check(
+      '720 build shows the tide layout',
+      (await fw720.waitLog(/Showing cached layout "tide" \(1 pages/)) &&
+        (await fw720.waitLog(/Tide: 241 levels from flash/)),
+    );
+    await sleep(1500);
+    await fw720.screenshot('tide-04-720', shots);
+    await fw720.stop();
+
     // 12i. Screens that aren't square (ADR-0028), the 1280x800 build offline from seeded caches:
     //      a square layout stretched to it and the settings panel; then a layout designed for
     //      the screen mounted sideways (settings.rotation 90): turned to 800x1280 before its page
@@ -2845,7 +2956,7 @@ async function main(): Promise<void> {
     // 15. The black-and-white build (ADR-0035): the mono tile set at 400x300 with 1-bit fonts,
     //     against a fresh server. It says it is mono, gets only layouts it can draw, shows zones
     //     as a heavy frame (warn) or an inverted tile (alarm), and every pixel is black or white.
-    sk = await startSignalK({ port: PORT });
+    sk = await startSignalK({ port: PORT, tideSim: true });
     const mono = sk;
     const twoColours = (name: string) => {
       const out = execFileSync(
@@ -2882,10 +2993,10 @@ async function main(): Promise<void> {
     }[];
     const monoHello = monoDevices.find((d) => d.id === MONO_ID)?.hello;
     check(
-      'mono: hello says mono and lists its ten tile types',
+      'mono: hello says mono and lists its eleven tile types',
       monoHello?.display.kind === 'mono' &&
         JSON.stringify(monoHello.widgets) ===
-          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery"]',
+          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tide"]',
       JSON.stringify(monoHello),
     );
     const monoLayout = fixture('valid/mono-400.json');
@@ -3228,6 +3339,61 @@ async function main(): Promise<void> {
     publishMono(BATTERY_CHARGING);
     await sleep(2500);
     await monoShot('mono-14-battery-charging');
+
+    // 15a3. The mono tide tile (ADR-0057): the same tide at the same fixed time, in the ink. The
+    // vessel's time first, so the plugin's answer is for it (the clock tests left July 2026).
+    publishMono({ 'navigation.datetime': TIDE_TIME });
+    await sleep(500);
+    await mono.json('PUT', '/plugins/esphelm/api/layouts/mono-tide', mono.admin, {
+      ...tideLayout,
+      id: 'mono-tide',
+    });
+    await mono.json('PUT', `/plugins/esphelm/api/devices/${MONO_ID}`, mono.admin, {
+      layoutId: 'mono-tide',
+    });
+    check(
+      'mono: the tide layout is shown',
+      await fwMono.waitLog(/Showing fetched layout "mono-tide" \(1 pages/),
+    );
+    check('mono: the tide from the plugin', await fwMono.waitLog(/Tide: 241 levels/, 20000));
+    check(
+      'mono: the clock at the tide time',
+      await fwMono.waitLog(/Clock set from navigation.datetime: 2030-01-07 10:00:00 UTC/, 10000),
+    );
+    await sleep(1500);
+    await monoShot('tide-05-mono');
+    // The keel in the ink (ADR-0058): hatched seabed, 1.2 m under the keel, so it would touch.
+    await mono.json('PUT', '/plugins/esphelm/api/layouts/mono-tide', mono.admin, {
+      ...tideLayout,
+      id: 'mono-tide',
+      name: 'Mono keel',
+      pages: [
+        {
+          ...(tideLayout as { pages: object[] }).pages[0]!,
+          grid: { cols: 1, rows: 1 },
+          tiles: [
+            {
+              type: 'tide',
+              id: 'keel',
+              x: 0,
+              y: 0,
+              w: 1,
+              h: 1,
+              label: 'Depth 1.2 m',
+              depth: 'environment.depth.belowKeel',
+            },
+          ],
+        },
+      ],
+    });
+    check(
+      'mono: the keel layout is shown',
+      await fwMono.waitLog(/Showing fetched layout "mono-tide" \(1 pages/, 15000, 2),
+    );
+    await sleep(1000);
+    publishMono({ 'environment.depth.belowKeel': 1.2 });
+    await sleep(2500);
+    await monoShot('tide-07-mono-keel');
     await fwMono.stop();
     await mono.stop();
     sk = undefined;

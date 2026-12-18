@@ -32,6 +32,8 @@ static const char *slot_key(Slot slot) {
       return "ap";
     case Slot::FORECAST:
       return "forecast";
+    case Slot::TIDE:
+      return "tide";
     default:
       return "boot";
   }

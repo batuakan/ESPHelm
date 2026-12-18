@@ -28,7 +28,8 @@
     "alarms",
     "battery",
     "weather",
-    "forecast"
+    "forecast",
+    "tide"
   ],
   "fonts": [
     "tiny",

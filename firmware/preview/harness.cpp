@@ -36,6 +36,7 @@
 #include "esphome/components/esphelm_runtime/esphelm_mono.h"
 #include "esphome/components/esphelm_runtime/esphelm_server_zones.h"
 #include "esphome/components/esphelm_runtime/forecast_parse.h"
+#include "esphome/components/esphelm_runtime/tide_parse.h"
 #include "esphome/components/esphelm_runtime/layout_parser.h"
 #include "esphome/components/esphelm_runtime/renderer.h"
 #include "esphome/components/esphelm_runtime/value_history.h"
@@ -73,6 +74,7 @@ struct Preview {
   esphelm_runtime::Fonts fonts;
   PreviewAlarms alarms;
   esphelm::forecast::Store forecast;  // the plugin's forecast answer (ADR-0055), ep_set_forecast
+  esphelm::tide::Store tide;          // the plugin's tide answer (ADR-0057), ep_set_tide
   esphelm::ValueHistory history;
   esphelm::Layout layout;
   bool has_layout{false};
@@ -143,6 +145,7 @@ bool build_page() {
   env.open_history = [](const std::string &) {};
   env.alarms = &g->alarms;
   env.forecast = &g->forecast;
+  env.tide = &g->tide;
   env.ack_alarm = [](const std::string &) { return false; };
   // The footer's crossed-out speaker (ADR-0047), as EsphelmRuntime::apply_sound_() sets it.
   g->renderer.set_muted(g->sound && g->layout.settings.sound_mute);
@@ -261,6 +264,18 @@ EMSCRIPTEN_KEEPALIVE int ep_set_forecast(const char *json, int len) {
     return 1;
   }
   g->forecast.set(data);
+  return 0;
+}
+
+/// The tide tiles' answer (ADR-0057), as the display reads it from the plugin; 1 if refused.
+EMSCRIPTEN_KEEPALIVE int ep_set_tide(const char *json, int len) {
+  auto data = std::make_unique<esphelm::tide::Data>();
+  const char *why = "";
+  if (!esphelm::tide::parse(json, static_cast<size_t>(len), *data, why)) {
+    g->error = why;
+    return 1;
+  }
+  g->tide.set(*data);
   return 0;
 }
 

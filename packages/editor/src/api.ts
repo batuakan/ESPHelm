@@ -6,6 +6,7 @@ import type {
   HistoryBackfill,
   Layout,
   UnitDef,
+  Tide,
   ValidationError,
 } from '@esphelm/schema';
 import type { SignalkDevice } from './access';
@@ -192,6 +193,8 @@ export function createApi(fetchImpl: Fetch = (input, init) => fetch(input, init)
       ),
     /** The forecast as displays get it, for the previews (ADR-0055); none (204) without one. */
     forecast: (days: number) => call<Forecast | undefined>('GET', `/forecast?days=${days}`),
+    /** The tide as displays get it, for the previews (ADR-0057); none (204) without one. */
+    tide: () => call<Tide | undefined>('GET', '/tide'),
     firmware: () => call<FirmwareImage[]>('GET', '/firmware'),
     uploadFirmware: (file: Blob) =>
       call<FirmwareImage & { removed: string[] }>('POST', '/firmware', file),

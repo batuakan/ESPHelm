@@ -810,6 +810,36 @@ async function main(): Promise<void> {
       `${forecastDays} days`,
     );
     await forecastDrawer.getByRole('button', { name: 'Delete tile' }).click();
+    // A tide tile (ADR-0057): no signalk-tides here, so the drawer says so and the preview draws
+    // the example tide; feet show in its texts. Deleted again before saving.
+    await page
+      .getByRole('region', { name: 'Tiles' })
+      .getByRole('button', { name: /^Tide/ })
+      .click();
+    const tideDrawer = page.getByRole('complementary', { name: 'Tile settings' });
+    await tideDrawer.getByTestId('tide-example').waitFor();
+    await tideDrawer.getByLabel('Height unit').selectOption('ft');
+    const tideCurve = await page.locator('[data-testid="tide-curve"]').count();
+    const tideRows = (await page.locator('[data-testid^="tide-row-"]').allTextContents()).join(
+      ' | ',
+    );
+    check(
+      'a tide tile previews an example tide in feet and says the server has none',
+      tideCurve === 1 && tideRows.includes(' ft'),
+      `${tideCurve} curve, ${tideRows}`,
+    );
+    // The keel (ADR-0058): the Seabed checkbox fills the depth and speed paths.
+    await tideDrawer.getByTestId('tide-seabed').locator('summary').click();
+    await tideDrawer.getByLabel('Show the seabed').check();
+    const seabed = await tideDrawer.getByTestId('tide-seabed').textContent();
+    check(
+      'the tide drawer fills the keel paths and the shallow limit in feet',
+      (seabed ?? '').includes('environment.depth.belowKeel') &&
+        (seabed ?? '').includes('navigation.speedOverGround') &&
+        (await tideDrawer.getByLabel('Shallow below').inputValue()) === '6.6',
+      (seabed ?? '').slice(0, 300),
+    );
+    await tideDrawer.getByRole('button', { name: 'Delete tile' }).click();
     await page.getByText('No problems').waitFor();
     await save.click();
     await page.getByRole('status').filter({ hasText: 'Sent to' }).waitFor();

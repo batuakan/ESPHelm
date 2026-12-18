@@ -31,6 +31,7 @@ export const COLOR_TILES = [
   'battery',
   'weather',
   'forecast',
+  'tide',
 ] as const;
 export const MONO_TILES = [
   'value',
@@ -43,6 +44,7 @@ export const MONO_TILES = [
   'heading_tape',
   'graph',
   'battery',
+  'tide',
 ] as const;
 
 const FONTS = ['value', 'label', 'small'];
