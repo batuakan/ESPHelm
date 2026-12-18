@@ -12,6 +12,7 @@ import { Service } from '../src/service.js';
 import type { RouteSource } from '../src/routes.js';
 import type { HistorySource } from '../src/history.js';
 import type { WeatherSource } from '../src/forecast.js';
+import type { TideSource } from '../src/tide.js';
 import type { ChartSource } from '../src/tiles.js';
 
 const SCHEMA_FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../schema/fixtures');
@@ -69,6 +70,12 @@ export const NO_WEATHER: WeatherSource = {
   daily: () => Promise.reject(new Error('no weather provider')),
 };
 
+/** A server without signalk-tides. */
+export const NO_TIDES: TideSource = {
+  available: () => Promise.resolve(false),
+  predictions: () => Promise.reject(new Error('no signalk-tides')),
+};
+
 /**
  * The real routers in an Express app shaped like signalk-server's: JSON body parsing,
  * device API under /signalk/v1/api, editor API under /plugins/esphelm, plus a fake host.
@@ -82,6 +89,8 @@ export async function startHarness(
     history?: HistorySource;
     /** The Weather API (ADR-0055); absent: a server without a weather provider. */
     weather?: WeatherSource;
+    /** signalk-tides' Tides API (ADR-0057); absent: a server without it. */
+    tides?: TideSource;
     releasesUrl?: string;
     fetch?: typeof fetch;
     /** Demo displays (ADR-0041); off unless asked for, as Service.start() has them. */
@@ -152,6 +161,7 @@ export async function startHarness(
     // Never the real server's History API on localhost.
     history: opts.history ?? NO_HISTORY,
     weather: opts.weather ?? NO_WEATHER,
+    tides: opts.tides ?? NO_TIDES,
     ...(opts.releasesUrl ? { releasesUrl: opts.releasesUrl } : {}),
     ...(opts.fetch ? { fetch: opts.fetch } : {}),
   });

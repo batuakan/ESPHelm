@@ -15,6 +15,7 @@
 #include "esphelm_wifi_setup.h"
 #include "esphelm_history_backfill.h"
 #include "forecast_parse.h"
+#include "tide_parse.h"
 
 #ifdef USE_ESP32_FRAMEWORK_ESP_IDF
 #include <bootloader_random.h>
@@ -47,6 +48,9 @@ static const uint32_t HISTORY_EMPTY_RETRY_MS = 2 * 60 * 1000;
 // The forecast (ADR-0055): asked again every hour, after a few minutes when it failed.
 static const uint32_t FORECAST_REFRESH_MS = esphelm::sizes::FORECAST_REFRESH_MINUTES * 60 * 1000UL;
 static const uint32_t FORECAST_RETRY_MS = esphelm::sizes::FORECAST_RETRY_MINUTES * 60 * 1000UL;
+// The tide (ADR-0057): asked again every few hours (an answer covers two days), sooner when it failed.
+static const uint32_t TIDE_REFRESH_MS = esphelm::sizes::TIDE_REFRESH_HOURS * 3600 * 1000UL;
+static const uint32_t TIDE_RETRY_MS = esphelm::sizes::TIDE_RETRY_MINUTES * 60 * 1000UL;
 // ADR-0052: after the stream was down at least this long, values with gaps ask the server again,
 // this long after it is back (signalk-to-influxdb2 writes about a minute late).
 static const uint32_t HISTORY_REFILL_OUTAGE_MS = 60 * 1000;
@@ -116,7 +120,11 @@ void EsphelmRuntime::setup() {
   });
 #endif
   const char *clock_test = std::getenv("ESPHELM_TEST_CLOCK");
-  this->clock_frozen_ = clock_test != nullptr && std::strcmp(clock_test, "frozen") == 0;
+  this->clock_frozen_ = clock_test != nullptr && std::strncmp(clock_test, "frozen", 6) == 0;
+  // "frozen@<ISO 8601>" also sets it, for offline renders that show the time (a tide tile's now).
+  int64_t test_utc;
+  if (this->clock_frozen_ && clock_test[6] == '@' && esphelm::wallclock::parse_iso_utc(clock_test + 7, test_utc))
+    this->set_clock_(test_utc, "ESPHELM_TEST_CLOCK");
   const char *info_test = std::getenv("ESPHELM_TEST_INFO");
   this->info_fixed_ = info_test != nullptr && std::strcmp(info_test, "fixed") == 0;
   const char *servers_test = std::getenv("ESPHELM_TEST_SERVERS");
@@ -215,6 +223,19 @@ void EsphelmRuntime::setup() {
       ESP_LOGW(TAG, "Saved forecast is not valid (%s); ignoring it", why);
     }
   }
+  // The last tide (ADR-0057), likewise.
+  StoredLayout tide;
+  if (this->store_.load(Slot::TIDE, tide)) {
+    auto data = std::make_unique<esphelm::tide::Data>();
+    const char *why = "";
+    if (esphelm::tide::parse(tide.body.data(), tide.body.size(), *data, why)) {
+      this->tide_->set(*data);
+      this->tide_crc_ = LayoutStore::crc32(reinterpret_cast<const uint8_t *>(tide.body.data()), tide.body.size());
+      ESP_LOGI(TAG, "Tide: %u levels from flash", (unsigned) data->count);
+    } else {
+      ESP_LOGW(TAG, "Saved tide is not valid (%s); ignoring it", why);
+    }
+  }
 
   // Offline first: show what we had before any network traffic. The boot guard first decides
   // whether the cached layout is the one that keeps crashing the display (ADR-0013).
@@ -309,6 +330,7 @@ void EsphelmRuntime::loop() {
   this->pump_meta_(now, authorized && connected);
   this->pump_history_(now, authorized && !this->hello_due_ && !this->fetch_wanted_);
   this->pump_forecast_(now, authorized && !this->hello_due_ && !this->fetch_wanted_);
+  this->pump_tide_(now, authorized && !this->hello_due_ && !this->fetch_wanted_);
 
   this->tick_network_();
   // The menu is in the footer, and on the status page before there is a layout.
@@ -513,6 +535,10 @@ void EsphelmRuntime::handle_result_(HttpResult &result) {
     this->handle_forecast_(result);
     return;
   }
+  if (result.kind == RequestKind::TIDE) {  // best effort: the last answer stays shown
+    this->handle_tide_(result);
+    return;
+  }
   if (result.kind == RequestKind::FW_RESULT) {  // best effort: the plugin also learns it from the next hello
     if (result.status != 200)
       ESP_LOGW(TAG, "Firmware result not delivered (HTTP %d)", result.status);
@@ -574,6 +600,13 @@ void EsphelmRuntime::handle_hello_(const HttpResult &result) {
     this->forecast_next_ms_ = 0;
   }
   this->server_forecast_ = forecast;
+  // ADR-0057: the plugin asks signalk-tides for tide tiles (older plugins: absent).
+  const bool tide = doc["tide"] | false;
+  if (tide != this->server_tide_) {
+    ESP_LOGI(TAG, "Tide from the server: %s", tide ? "available" : "not available");
+    this->tide_next_ms_ = 0;
+  }
+  this->server_tide_ = tide;
   if (std::strcmp(state, "adopted") != 0) {
     ESP_LOGI(TAG, "Device is pending adoption in the ESPHelm editor");
     this->server_state_ = ServerState::PENDING;
@@ -674,6 +707,7 @@ bool EsphelmRuntime::apply_(const std::string &body, const std::string &etag, bo
   this->zones_dirty_ = false;  // the page is built next
   this->configure_history_();
   this->forecast_next_ms_ = 0;  // its tiles may ask for more days now
+  this->tide_next_ms_ = 0;      // a tide tile may be new
 #ifdef USE_ESPHELM_CHARTS
   // Map tiles are kept across pages while the layout has charts (ADR-0030).
   bool charts = false;
@@ -1031,7 +1065,8 @@ bool EsphelmRuntime::clock_wanted_() const {
     return true;
   for (const auto &page : this->layout_.pages) {
     for (const auto &tile : page.tiles) {
-      if (tile.type == esphelm::TileType::CLOCK)
+      // A tide tile places now on its curve (ADR-0057).
+      if (tile.type == esphelm::TileType::CLOCK || tile.type == esphelm::TileType::TIDE)
         return true;
     }
   }
@@ -1687,6 +1722,7 @@ bool EsphelmRuntime::build_page_(size_t index) {
   env.open_history = [this](const std::string &id) { this->history_wanted_ = id; };
   env.alarms = &this->alarms_;
   env.forecast = &this->forecast_;
+  env.tide = this->tide_.get();
   env.ack_alarm = [this](const std::string &path) { return this->alarms_.ack(path); };
 #ifdef USE_ESPHELM_CHARTS
   env.charts = &this->charts_;
@@ -2077,6 +2113,66 @@ void EsphelmRuntime::handle_forecast_(const HttpResult &result) {
     this->forecast_next_ms_ = now + FORECAST_RETRY_MS;
     ESP_LOGW(TAG, "Forecast not read (HTTP %d%s); trying again in %u min", result.status,
              result.truncated ? ", too large" : "", (unsigned) (FORECAST_RETRY_MS / 60000));
+  }
+}
+
+bool EsphelmRuntime::has_tide_tile_() const {
+  for (const auto &page : this->layout_.pages)
+    for (const auto &tile : page.tiles)
+      if (tile.type == esphelm::TileType::TIDE)
+        return true;
+  return false;
+}
+
+void EsphelmRuntime::pump_tide_(uint32_t now, bool ready) {
+  if (!this->server_tide_ || !this->has_layout_ || this->tide_in_flight_ || !ready || now < this->tide_next_ms_ ||
+      this->client_.busy())
+    return;
+  if (!this->has_tide_tile_()) {
+    this->tide_next_ms_ = now + TIDE_REFRESH_MS;  // looked at again with the next layout
+    return;
+  }
+  HttpRequest req;
+  req.kind = RequestKind::TIDE;
+  req.url = this->base_url_() + "/devices/" + this->device_id_ + "/tide";
+  req.token = this->signalk_->get_token();
+  req.max_body = esphelm::sizes::TIDE_MAX_BODY;
+  this->client_.submit(std::move(req));
+  this->tide_in_flight_ = true;
+}
+
+void EsphelmRuntime::handle_tide_(const HttpResult &result) {
+  this->tide_in_flight_ = false;
+  const uint32_t now = millis();
+  if (result.status == 200 && !result.truncated) {
+    this->tide_next_ms_ = now + TIDE_REFRESH_MS;
+    auto data = std::make_unique<esphelm::tide::Data>();
+    const char *why = "";
+    if (!esphelm::tide::parse(result.body.data(), result.body.size(), *data, why)) {
+      ESP_LOGW(TAG, "Tide refused (%s); keeping the last one", why);
+      return;
+    }
+    this->tide_->set(*data);
+    ESP_LOGI(TAG, "Tide: %u levels, %u highs and lows", (unsigned) data->count, (unsigned) data->extreme_count);
+    const uint32_t crc = LayoutStore::crc32(reinterpret_cast<const uint8_t *>(result.body.data()), result.body.size());
+    if (crc != this->tide_crc_) {
+      this->tide_crc_ = crc;
+      if (!this->store_.save(Slot::TIDE, {"tide", result.body}))
+        ESP_LOGW(TAG, "Tide not saved to flash");
+    }
+  } else if (result.status == 404 && result.body.find("NO_STATION") == std::string::npos) {
+    // Turned off, or no signalk-tides: not again until a hello says otherwise.
+    this->server_tide_ = false;
+    ESP_LOGI(TAG, "Tide not available (HTTP 404)");
+  } else if (result.status == 404) {
+    // No station near the vessel: asked again later, the boat may have moved.
+    this->tide_next_ms_ = now + TIDE_REFRESH_MS;
+    ESP_LOGI(TAG, "Tide: no station near the vessel; trying again in %u h", (unsigned) (TIDE_REFRESH_MS / 3600000));
+  } else {
+    // Too large, no position yet (409), signalk-tides failed (502), a transport error: later.
+    this->tide_next_ms_ = now + TIDE_RETRY_MS;
+    ESP_LOGW(TAG, "Tide not read (HTTP %d%s); trying again in %u min", result.status,
+             result.truncated ? ", too large" : "", (unsigned) (TIDE_RETRY_MS / 60000));
   }
 }
 

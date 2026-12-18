@@ -1,0 +1,76 @@
+{
+  "type": "object",
+  "required": [
+    "updated",
+    "start",
+    "step",
+    "levels",
+    "extremes"
+  ],
+  "properties": {
+    "updated": {
+      "type": "string",
+      "description": "When the plugin asked, ISO 8601 UTC."
+    },
+    "station": {
+      "type": "string",
+      "maxLength": 24,
+      "pattern": "^[\\x20-\\x7E]*$",
+      "description": "The tide station, printable ASCII."
+    },
+    "datum": {
+      "type": "string",
+      "maxLength": 8,
+      "pattern": "^[\\x20-\\x7E]*$",
+      "description": "The vertical datum of the heights (LAT, MLLW, CD, MSL)."
+    },
+    "start": {
+      "type": "string",
+      "description": "The time of the first level, ISO 8601 UTC."
+    },
+    "step": {
+      "type": "integer",
+      "minimum": 60,
+      "maximum": 3600,
+      "description": "Seconds between levels."
+    },
+    "levels": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "minItems": 2,
+      "maxItems": 256,
+      "description": "Heights above the datum, m."
+    },
+    "extremes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "time",
+          "level",
+          "high"
+        ],
+        "properties": {
+          "time": {
+            "type": "string",
+            "description": "When, ISO 8601 UTC."
+          },
+          "level": {
+            "type": "number",
+            "description": "The height above the datum, m."
+          },
+          "high": {
+            "type": "boolean",
+            "description": "High water; false: low water."
+          }
+        },
+        "additionalProperties": false
+      },
+      "maxItems": 16,
+      "description": "The highs and lows in time order."
+    }
+  },
+  "additionalProperties": false
+}

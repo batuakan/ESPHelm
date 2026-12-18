@@ -20,6 +20,7 @@ import {
   type FirmwareStore,
 } from './firmware.js';
 import { ForecastError } from './forecast.js';
+import { TideError } from './tide.js';
 import { HistoryError } from './history.js';
 import type { Service } from './service.js';
 import { updateActive, type DeviceRecord, type DeviceState, type Store } from './store.js';
@@ -89,6 +90,7 @@ function readBody(req: Request, limit: number): Promise<Buffer | 'too-large'> {
  *   GET    /plugins/esphelm/api/routes/:id         (the route as displays get it, for the preview)
  *   GET    /plugins/esphelm/api/history?path=&unit= (a path's history, for the previews, 204 without one; ADR-0052)
  *   GET    /plugins/esphelm/api/forecast?days=N (the forecast displays get, for the previews, 204 without one; ADR-0055)
+ *   GET    /plugins/esphelm/api/tide          (the tide displays get, for the previews, 204 without one; ADR-0057)
  *   GET    /plugins/esphelm/api/layouts            GET|PUT|DELETE /plugins/esphelm/api/layouts/:id
  *   GET    /plugins/esphelm/api/devices            PUT|DELETE     /plugins/esphelm/api/devices/:id
  *   GET|POST /plugins/esphelm/api/firmware          DELETE /plugins/esphelm/api/firmware/:buildId
@@ -181,6 +183,31 @@ export function registerEditorApi(router: IRouter, service: Service): void {
         return;
       }
       res.status(502).json({ error: 'FORECAST_FAILED', message: String(err) });
+    }
+  });
+
+  // The tide as displays get it (ADR-0057), for the tide tile previews.
+  router.get(`${EDITOR_API_PREFIX}/tide`, async (req: Request, res: Response) => {
+    const auth = { authorization: req.header('Authorization'), cookie: req.header('Cookie') };
+    // No signalk-tides, no position or no station near is the usual case, not an error: 204.
+    if (!(await service.tide.available(service.tides, auth))) {
+      res.status(204).end();
+      return;
+    }
+    try {
+      const body = await service.tide.tide(auth);
+      res.setHeader('Cache-Control', 'no-store');
+      res.json(body);
+    } catch (err) {
+      if (err instanceof TideError && (err.code === 'NO_POSITION' || err.code === 'NO_STATION')) {
+        res.status(204).end();
+        return;
+      }
+      if (err instanceof TideError) {
+        res.status(err.status).json({ error: err.code, message: err.message });
+        return;
+      }
+      res.status(502).json({ error: 'TIDE_FAILED', message: String(err) });
     }
   });
 

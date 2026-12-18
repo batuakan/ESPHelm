@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "id": "tide",
+  "name": "Tide",
+  "theme": "day",
+  "settings": {
+    "timeZone": {
+      "name": "Europe/Stockholm",
+      "posix": "<+01>-1<+02>,M3.5.0,M10.5.0/3"
+    }
+  },
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "tide",
+      "title": "Tide",
+      "grid": {
+        "cols": 3,
+        "rows": 3
+      },
+      "tiles": [
+        {
+          "type": "tide",
+          "id": "wide",
+          "x": 0,
+          "y": 0,
+          "w": 3,
+          "h": 2
+        },
+        {
+          "type": "tide",
+          "id": "small",
+          "x": 0,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "label": "Harbour"
+        },
+        {
+          "type": "tide",
+          "id": "feet",
+          "x": 1,
+          "y": 2,
+          "w": 2,
+          "h": 1,
+          "unit": "ft",
+          "hour12": true
+        }
+      ]
+    }
+  ]
+}

@@ -222,6 +222,23 @@ function renderSizesHeader(
     maxBody: number;
     maxDays: number;
   },
+  tideWindow: { backHours: number; aheadHours: number },
+  tide: {
+    minPlot: number;
+    oneRowWidth: number;
+    longTextWidth: number;
+    labelsPlot: number;
+    labelsWidth: number;
+  },
+  tideFetch: {
+    refreshHours: number;
+    retryMinutes: number;
+    staleHours: number;
+    maxBody: number;
+    maxLevels: number;
+    maxExtremes: number;
+    stationMax: number;
+  },
   font: { referenceLine: number },
 ): string {
   return [
@@ -321,6 +338,26 @@ function renderSizesHeader(
     `inline constexpr int FORECAST_STALE_HOURS = ${forecastFetch.staleHours};`,
     `inline constexpr int FORECAST_MAX_BODY = ${forecastFetch.maxBody};`,
     `inline constexpr int FORECAST_MAX_DAYS = ${forecastFetch.maxDays};`,
+    '',
+    '// Tide tile (ADR-0057): the curve from BACK hours before now to AHEAD after; at least MIN_PLOT',
+    '// px of curve or text only; the next high and low in one row from ONE_ROW_WIDTH, in long form',
+    "// from LONG_TEXT_WIDTH; the highs' and lows' times on the curve from LABELS_PLOT px of curve",
+    '// and LABELS_WIDTH of width.',
+    `inline constexpr int TIDE_BACK_HOURS = ${tideWindow.backHours};`,
+    `inline constexpr int TIDE_AHEAD_HOURS = ${tideWindow.aheadHours};`,
+    `inline constexpr int TIDE_MIN_PLOT = ${tide.minPlot};`,
+    `inline constexpr int TIDE_ONE_ROW_WIDTH = ${tide.oneRowWidth};`,
+    `inline constexpr int TIDE_LONG_TEXT_WIDTH = ${tide.longTextWidth};`,
+    `inline constexpr int TIDE_LABELS_PLOT = ${tide.labelsPlot};`,
+    `inline constexpr int TIDE_LABELS_WIDTH = ${tide.labelsWidth};`,
+    '// Asked every REFRESH hours, after RETRY minutes when it failed; muted after STALE hours.',
+    `inline constexpr int TIDE_REFRESH_HOURS = ${tideFetch.refreshHours};`,
+    `inline constexpr int TIDE_RETRY_MINUTES = ${tideFetch.retryMinutes};`,
+    `inline constexpr int TIDE_STALE_HOURS = ${tideFetch.staleHours};`,
+    `inline constexpr int TIDE_MAX_BODY = ${tideFetch.maxBody};`,
+    `inline constexpr int TIDE_MAX_LEVELS = ${tideFetch.maxLevels};`,
+    `inline constexpr int TIDE_MAX_EXTREMES = ${tideFetch.maxExtremes};`,
+    `inline constexpr int TIDE_STATION_MAX = ${tideFetch.stationMax};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -559,6 +596,7 @@ export async function renderAll(): Promise<Record<string, string>> {
   const { Hello } = await import('../src/hello.js');
   const { HistoryBackfill } = await import('../src/historyBackfill.js');
   const { Forecast } = await import('../src/forecast.js');
+  const { Tide } = await import('../src/tide.js');
   const {
     WIND_ROSE_FIT,
     AUTOPILOT_FIT,
@@ -576,6 +614,9 @@ export async function renderAll(): Promise<Record<string, string>> {
     WEATHER_FIT,
     FORECAST_FIT,
     FORECAST_FETCH,
+    TIDE_WINDOW,
+    TIDE_FIT,
+    TIDE_FETCH,
     FONT_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
@@ -610,6 +651,9 @@ export async function renderAll(): Promise<Record<string, string>> {
       WEATHER_FIT,
       FORECAST_FIT,
       FORECAST_FETCH,
+      TIDE_WINDOW,
+      TIDE_FIT,
+      TIDE_FETCH,
       FONT_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
@@ -628,6 +672,9 @@ export async function renderAll(): Promise<Record<string, string>> {
       WEATHER_FIT,
       FORECAST_FIT,
       FORECAST_FETCH,
+      TIDE_WINDOW,
+      TIDE_FIT,
+      TIDE_FETCH,
       FONT_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
@@ -638,5 +685,6 @@ export async function renderAll(): Promise<Record<string, string>> {
     'schema/hello.schema.json': renderJsonSchema(Hello),
     'schema/history-backfill.schema.json': renderJsonSchema(HistoryBackfill),
     'schema/forecast.schema.json': renderJsonSchema(Forecast),
+    'schema/tide.schema.json': renderJsonSchema(Tide),
   };
 }

@@ -53,6 +53,8 @@ export interface SignalKHarness {
   historySim: { mode(m: 'ok' | 'empty' | 'fail'): void; count(): number };
   /** The weather stand-in's mode ("ok", "empty" or "fail"), and how many forecasts it has given. */
   weatherSim: { mode(m: 'ok' | 'empty' | 'fail'): void; count(): number };
+  /** The signalk-tides stand-in's mode, and how many questions it has had. */
+  tideSim: { mode(m: 'ok' | 'nostation' | 'noposition' | 'fail'): void; count(): number };
   json(
     method: string,
     path: string,
@@ -295,6 +297,71 @@ module.exports = (app) => ({
 `;
 
 /**
+ * A stand-in for signalk-tides (ADR-0057): it mounts /signalk/v2/api/tides as signalk-tides does
+ * (app.use, its Slackwater API) for one station, "Test Harbour" (datum LAT), whose tide is a fixed
+ * function of time (an M2 and an S2 cosine), so the same instant always has the same height: the
+ * e2e fixes the vessel's time with navigation.datetime. vessel/default answers with a redirect to
+ * the station, as signalk-tides does; the timeline every 10 minutes, the extremes found on it to
+ * the minute. The file `tide-sim-mode` switches it: "ok" (default), "nostation" (404 as with no
+ * station within 100 km), "noposition" (503) or "fail" (500). Questions are counted in
+ * `tide-sim-count`.
+ */
+const TIDE_SIM_PLUGIN = (modeFile: string, countFile: string) => `
+const fs = require('fs');
+const API = '/signalk/v2/api/tides';
+const REF = Date.parse('2030-01-07T08:00:00Z') / 1000;
+const level = (t) => 1.6 + 1.1 * Math.cos((2 * Math.PI * (t - REF)) / 44714) +
+  0.25 * Math.cos((2 * Math.PI * (t - REF)) / 43200);
+const mode = () => { try { return fs.readFileSync(${JSON.stringify(modeFile)}, 'utf8').trim(); } catch { return 'ok'; } };
+const count = () => { let n = 0; try { n = Number(fs.readFileSync(${JSON.stringify(countFile)}, 'utf8')) || 0; } catch {} fs.writeFileSync(${JSON.stringify(countFile)}, String(n + 1)); };
+const station = { id: 'test/harbour', name: 'Test Harbour', latitude: 59.3, longitude: 18.1 };
+const window = (q) => {
+  const start = q.start ? Date.parse(q.start) / 1000 : Date.now() / 1000;
+  const end = q.end ? Date.parse(q.end) / 1000 : start + 7 * 86400;
+  return [start, end];
+};
+const iso = (t) => new Date(t * 1000).toISOString();
+module.exports = (app) => {
+  app.use(API, (req, res, next) => {
+    if (req.method !== 'GET') return next();
+    if (req.path === '/' || req.path === '') return res.json({ name: 'Slackwater API', version: 'e2e' });
+    const vessel = /^\\/stations\\/vessel\\/default\\/(timeline|extremes)$/.exec(req.path);
+    if (vessel) {
+      count();
+      const m = mode();
+      if (m === 'nostation') return res.status(404).json({ message: 'No nearby stations found' });
+      if (m === 'noposition') return res.status(503).json({ message: 'Vessel position not available' });
+      if (m === 'fail') return res.status(500).json({ message: 'failing on purpose' });
+      return res.redirect(303, req.baseUrl + req.url.replace('/stations/vessel/default', '/stations/test/harbour'));
+    }
+    const own = /^\\/stations\\/test\\/harbour\\/(timeline|extremes)$/.exec(req.path);
+    if (!own) return next();
+    const [start, end] = window(req.query);
+    const head = { datum: 'LAT', units: 'meters', station, distance: 1200 };
+    if (own[1] === 'timeline') {
+      const timeline = [];
+      for (let t = Math.ceil(start / 600) * 600; t <= end; t += 600) timeline.push({ time: iso(t), level: level(t) });
+      return res.json({ ...head, timeline });
+    }
+    const extremes = [];
+    for (let t = Math.ceil(start / 60) * 60 + 60; t < end; t += 60) {
+      const a = level(t - 60), b = level(t), c = level(t + 60);
+      if (b > a && b >= c) extremes.push({ time: iso(t), level: b, high: true, low: false, label: 'High' });
+      if (b < a && b <= c) extremes.push({ time: iso(t), level: b, high: false, low: true, label: 'Low' });
+    }
+    return res.json({ ...head, extremes });
+  });
+  return {
+    id: 'esphelm-tide-sim',
+    name: 'ESPHelm e2e signalk-tides stand-in',
+    schema: {},
+    start() {},
+    stop() {},
+  };
+};
+`;
+
+/**
  * A stand-in for a weather provider plugin (SignalK's Weather API, ADR-0055), shaped like
  * signalk-virtual-weather-sensors' Open-Meteo daily forecasts: eight days from 2030-01-07 (fixed
  * dates, so screenshots show the same weekdays every day; the display has no clock then), each
@@ -367,6 +434,8 @@ export async function startSignalK(
     historySim?: boolean;
     /** The weather provider stand-in above (servers with the Weather API). */
     weatherSim?: boolean;
+    /** The signalk-tides stand-in above (ADR-0057). */
+    tideSim?: boolean;
     /**
      * HTTPS and WSS on `port` with the server's own self-signed certificate (generated into the
      * config dir as ssl-cert.pem / ssl-key.pem); the plain port then only redirects. The harness's
@@ -502,6 +571,28 @@ export async function startSignalK(
       JSON.stringify({ enabled: true, configuration: {} }),
     );
     dependencies['esphelm-weather-sim'] = '*';
+  }
+  if (opts.tideSim) {
+    const sim = join(config, 'node_modules', 'esphelm-tide-sim');
+    mkdirSync(sim);
+    writeFileSync(
+      join(sim, 'package.json'),
+      JSON.stringify({
+        name: 'esphelm-tide-sim',
+        version: '1.0.0',
+        main: 'index.js',
+        keywords: ['signalk-node-server-plugin'],
+      }),
+    );
+    writeFileSync(
+      join(sim, 'index.js'),
+      TIDE_SIM_PLUGIN(join(config, 'tide-sim-mode'), join(config, 'tide-sim-count')),
+    );
+    writeFileSync(
+      join(config, 'plugin-config-data', 'esphelm-tide-sim.json'),
+      JSON.stringify({ enabled: true, configuration: {} }),
+    );
+    dependencies['esphelm-tide-sim'] = '*';
   }
   writeFileSync(
     join(config, 'package.json'),
@@ -641,6 +732,16 @@ export async function startSignalK(
       count: () => {
         try {
           return Number(readFileSync(join(config, 'history-sim-count'), 'utf8')) || 0;
+        } catch {
+          return 0;
+        }
+      },
+    },
+    tideSim: {
+      mode: (m) => writeFileSync(join(config, 'tide-sim-mode'), m),
+      count: () => {
+        try {
+          return Number(readFileSync(join(config, 'tide-sim-count'), 'utf8')) || 0;
         } catch {
           return 0;
         }

@@ -87,6 +87,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `battery` | DataItem + `zones?` (value zones), `history?`, `voltage?`, `current?`, `power?`, `timeRemaining?`, `solar?`, `chargingModePath?`, `invertCurrent?` | a battery filled to its state of charge, with what it is doing, see below |
 | `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
 | `forecast` | `label?`, `days?`, `temperatureUnit?`, `windUnit?`, `show?` | the next days from SignalK's Weather API through the plugin, a weekday, icon, high and low and the wind (arrow, speed and gust) or rain each; no paths, see below |
+| `tide` | `label?`, `unit?`, `hour12?` | the tide from signalk-tides through the plugin: a curve 6 h back to 18 h ahead with now marked, the height now and whether it rises, the next high and low; no paths, see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -410,6 +411,32 @@ The next days (ADR-0055) from SignalK's Weather API (a provider plugin such as s
 { "type": "forecast", "id": "week", "x": 0, "y": 0, "w": 3, "h": 1, "label": "Forecast", "days": 5, "show": "rain" }
 ```
 
+### Tide tiles
+The tide (ADR-0057) from the **signalk-tides** plugin's Tides API, which this plugin asks for the vessel's station and sends to the display in a compact shape (below). The tile follows no paths. Colour and black-and-white displays.
+
+| Field | Notes |
+|---|---|
+| `label` | optional caption; the editor starts with "Tide" |
+| `unit` | the heights in `m` or `ft` (absent: `m`), "1.4 m" by `tideHeight()` |
+| `hour12` | the times of highs and lows as "2:32 PM" (absent: 24-hour, "14:32") |
+
+- **What it shows:**
+  - a caption with the label, and on the right the height now with a triangle up while the tide rises, down while it falls (`tideRising()`);
+  - the curve from 6 hours back to 18 hours ahead (`TIDE_WINDOW`), now marked with a dashed line and a dot; the part behind now dimmer (colour) or dashed (black and white);
+  - the times of the highs and lows on the curve, when it is tall enough;
+  - the next high and the next low under it, sooner first: "High 14:32 2.1 m", or "H 14:32" on narrow tiles (`tideExtremeText()`).
+- **Layout is the device's business** (`tideFit()` with `TIDE_FIT`, generated into `esphelm_sizes.h`):
+  - Under a 40 px curve the tile shows the text only.
+  - The two extremes share one row from 300 px wide, else take two; long text from 150 px (per text).
+  - Times on the curve from a 90 px curve and a 160 px wide tile.
+- **Times** are in the layout's `settings.timeZone`, as clocks are (ADR-0024).
+- **Text** (`tideHeight()`, `tideTime()`, `tideExtremeText()` in `tide.ts`, mirrored by `esphelm_tide.h`, shared cases in `fixtures/tide.cases.json`).
+- **Without a tide** covering now (no signalk-tides, no position or no station near, never fetched) the tile says "No tide"; without a clock "No clock". An answer older than 36 hours is drawn muted.
+
+```json
+{ "type": "tide", "id": "harbour", "x": 0, "y": 0, "w": 2, "h": 1, "unit": "ft", "hour12": true }
+```
+
 ### Autopilot tiles
 Shows the autopilot state, target and heading, with course and mode buttons that send PUTs (classic SignalK autopilot paths, as the legacy app). Safety rules: ADR-0011.
 
@@ -554,7 +581,7 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 | `recovery?` | `skippedLayoutEtag`: a layout that crashed the display; refused until a changed one is sent (ADR-0013) |
 
 ### The plugin's answers
-- **The hello response** is `{ state, versionPath, layoutEtag, security, history, forecast }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); `forecast: true` that forecast tiles can ask for the forecast (ADR-0055). Older plugins leave them out.
+- **The hello response** is `{ state, versionPath, layoutEtag, security, history, forecast, tide }`. `history: true` means the display may ask for its recorded values from the server (ADR-0049); `forecast: true` that forecast tiles can ask for the forecast (ADR-0055); `tide: true` that tide tiles can ask for the tide (ADR-0057). Older plugins leave them out.
 - **`HistoryBackfill`** (`history-backfill.schema.json`, `validateHistoryBackfill()`): the answer to `GET …/devices/:id/history/:key?windows=N`.
 
 | Field | Notes |
@@ -574,6 +601,18 @@ Sent by the device on boot and reconnect. Schema: `hello.schema.json`, validator
 
 - The display refuses the whole answer for anything else than this shape (an unknown icon, a number as text, text longer than 24 characters or not printable ASCII, more than 7 days, more than `FORECAST_FETCH.maxBody` (4 KiB)), and keeps the one it has. Fields it doesn't know are ignored. Cases shared with the firmware's parser are in `fixtures/forecast.cases.json`.
 
+- **`Tide`** (`tide.schema.json`, `validateTide()`): the answer to `GET …/devices/:id/tide` (ADR-0057).
+
+| Field | Notes |
+|---|---|
+| `updated` | when the plugin asked signalk-tides, ISO 8601 |
+| `station`, `datum` | optional: the station's name (printable ASCII, at most 24 characters) and the datum the heights are above (`LAT`, `MLLW`, at most 8) |
+| `start`, `step` | the time of the first level (ISO 8601) and the seconds between levels (60 to 3600; the plugin sends 900) |
+| `levels` | 2 to 256 heights in metres; the plugin sends 241, from 12 hours before its now to 48 hours after |
+| `extremes` | at most 16 highs and lows in time order: `{ time, level, high }` |
+
+- The display refuses the whole answer for anything else than this shape (a level not a number, a bad time, a step out of range, more than `TIDE_FETCH.maxLevels` levels or `maxExtremes` extremes, more than `TIDE_FETCH.maxBody` (6 KiB)), and keeps the one it has. Fields it doesn't know are ignored. Cases shared with the firmware's parser are in `fixtures/tide.cases.json`.
+
 ## 6. Examples
 See `packages/schema/fixtures/valid/`:
 - `minimal.json`: one tile.
@@ -587,6 +626,7 @@ See `packages/schema/fixtures/valid/`:
 - `autopilot.json`: a full-screen autopilot, one next to a rose, and a status-only one with custom modes and paths.
 - `chart-page.json`: a page with a default chart tile filling it, an anchor page with every path set, and a value page.
 - `battery.json`: a house battery with every value, a minimal one, and an inverted BMS in `ratio` (ADR-0046).
+- `tide.json`: a wide tide tile, a 1x1 one (text only) and one in feet with 12-hour times (ADR-0057).
 - `alarms.json`: a full-width alarms panel and a narrow one filtered to `notifications.electrical` without acknowledged alarms (ADR-0038).
 - `chart-route.json`: a chart with the route on (the default), one with every route path set, and one with `route: false` (ADR-0037).
 - `chart-tiles.json`: a 2x2 chart beside a wind rose and a 1x1 chart of the same chart (they share their map tiles), and a value page.

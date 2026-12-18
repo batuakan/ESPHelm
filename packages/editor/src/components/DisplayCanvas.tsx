@@ -1,7 +1,7 @@
 // The page as the display draws it (ADR-0048): the firmware's own drawing code, compiled to
 // WebAssembly, copied to a canvas at the display's pixel size. The editing grid lies over it.
 import { useEffect, useRef, useState } from 'react';
-import type { Forecast } from '@esphelm/schema';
+import type { Forecast, Tide } from '@esphelm/schema';
 import { DisplayPreview, type Rect } from '../preview/displayPreview';
 
 /** Redraws a second while shown: values arrive a few times a second at most. */
@@ -29,6 +29,8 @@ interface Props {
   sound: boolean;
   /** What forecast tiles show (ADR-0055): the server's forecast, or the example. */
   forecast?: Forecast;
+  /** What tide tiles show (ADR-0057): the server's tide, or the example. */
+  tide?: Tide;
   onState(state: CanvasState): void;
 }
 
@@ -38,7 +40,7 @@ const isJsdom = () => typeof navigator !== 'undefined' && navigator.userAgent.in
 export function DisplayCanvas(props: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [preview, setPreview] = useState<DisplayPreview | null>(null);
-  const { module, width, height, layout, page, paths, values, zones, footer, sound, forecast, onState } =
+  const { module, width, height, layout, page, paths, values, zones, footer, sound, forecast, tide, onState } =
     props;
   const onStateRef = useRef(onState);
   onStateRef.current = onState;
@@ -78,6 +80,7 @@ export function DisplayCanvas(props: Props) {
       preview.forget();
       preview.setZones(zones, paths);
       if (forecast) preview.setForecast(forecast);
+      if (tide) preview.setTide(tide);
       const r = preview.setLayout(layout, page);
       if (!r.ok) {
         onStateRef.current({ kind: 'refused', error: r.error });
@@ -103,6 +106,10 @@ export function DisplayCanvas(props: Props) {
   useEffect(() => {
     if (forecast) preview?.setForecast(forecast);
   }, [preview, forecast]);
+
+  useEffect(() => {
+    if (tide) preview?.setTide(tide);
+  }, [preview, tide]);
 
   useEffect(() => {
     if (!preview) return;

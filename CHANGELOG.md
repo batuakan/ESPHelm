@@ -2,6 +2,11 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### New
+- **Tide tile.** The tide as a curve from six hours back to eighteen ahead, with now marked on it, the height now and whether it's rising, and the next high and low water. From the signalk-tides plugin for the boat's position, through this plugin; the display keeps the last two days of tide for when it's offline. Colour and black-and-white displays.
+
 ## 0.8.0 (2026-12-16)
 Firmware and signalk-esphelm 0.8.0 · @esphelm/schema 1.5.0
 

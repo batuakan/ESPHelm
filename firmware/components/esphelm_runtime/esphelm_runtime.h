@@ -150,6 +150,10 @@ class EsphelmRuntime : public Component {
   int forecast_days_() const;
   void pump_forecast_(uint32_t now, bool ready);
   void handle_forecast_(const HttpResult &result);
+  /// Whether the layout has a tide tile (ADR-0057).
+  bool has_tide_tile_() const;
+  void pump_tide_(uint32_t now, bool ready);
+  void handle_tide_(const HttpResult &result);
   void update_status_();
   void show_status_(const std::string &headline, const std::string &detail, const std::string &qr = "");
   void send_hello_();
@@ -254,6 +258,14 @@ class EsphelmRuntime : public Component {
   bool server_forecast_{false};
   bool forecast_in_flight_{false};
   uint32_t forecast_next_ms_{0};
+  // The tide (ADR-0057): asked for while the layout has a tide tile and the plugin said it has
+  // signalk-tides (hello); the last answer is kept in flash. The answer is about 1.3 KB, on the
+  // heap so the runtime object stays small; only the stored body's CRC is kept to see a change.
+  std::unique_ptr<esphelm::tide::Store> tide_{new esphelm::tide::Store()};
+  uint32_t tide_crc_{0};
+  bool server_tide_{false};
+  bool tide_in_flight_{false};
+  uint32_t tide_next_ms_{0};
   Fonts fonts_;
   LayoutStore store_;
   LayoutClient client_;
@@ -372,7 +384,7 @@ class EsphelmRuntime : public Component {
   int64_t clock_utc_{0};
   uint32_t clock_ms_{0};
   uint32_t clock_signalk_ms_{0};  // when SignalK last set it; 0: never
-  bool clock_frozen_{false};      // test hook ESPHELM_TEST_CLOCK=frozen: it never advances
+  bool clock_frozen_{false};      // test hook ESPHELM_TEST_CLOCK=frozen[@<ISO time>]: it never advances
   bool clock_old_logged_{false};
   std::string clock_path_;
   std::string clock_source_;  // what set it last, for the settings panel

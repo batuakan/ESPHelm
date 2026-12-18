@@ -44,6 +44,13 @@ export default function esphelmPlugin(app: ServerAPI): Plugin {
             "Forecast tiles show the next days from SignalK's Weather API for the vessel's position. Needs a weather provider plugin, such as signalk-virtual-weather-sensors.",
           default: true,
         },
+        tides: {
+          type: 'boolean',
+          title: 'Tide tiles from signalk-tides',
+          description:
+            "Tide tiles show the tide's curve, the next high and low water from signalk-tides, for the station it picks for the vessel. Needs the signalk-tides plugin.",
+          default: true,
+        },
       },
     }),
     // A plugin never configured starts with no settings: every setting is on by default.
@@ -53,6 +60,7 @@ export default function esphelmPlugin(app: ServerAPI): Plugin {
         demoDisplays: c?.demoDisplays !== false,
         historyBackfill: c?.historyBackfill !== false,
         weatherForecast: c?.weatherForecast !== false,
+        tides: c?.tides !== false,
       });
     },
     stop: () => service.stop(),

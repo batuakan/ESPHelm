@@ -1028,6 +1028,72 @@ export const FORECAST_FETCH = {
   maxDays: FORECAST_MAX_DAYS,
 } as const;
 
+/**
+ * Tide (ADR-0057): the tide's curve from 6 h back to 18 h ahead with now marked on it, the height
+ * now and whether it rises, and the next high and low water. From signalk-tides' Tides API, asked
+ * by the plugin for the vessel's station and sent to the display in tide.ts's compact shape.
+ * Follows no paths; the display keeps the last answer for offline use.
+ */
+export const TideTile = Type.Object(
+  {
+    type: Type.Literal('tide'),
+    ...Placement,
+    label: Type.Optional(Label),
+    unit: Type.Optional(
+      Type.Union([Type.Literal('m'), Type.Literal('ft')], { description: 'Heights. Absent: m.' }),
+    ),
+    hour12: Type.Optional(
+      Type.Boolean({ description: '12-hour times with AM/PM. Absent: 24-hour.' }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+/** Defaults for omitted tide tile fields. */
+export const TIDE_DEFAULTS = {
+  label: 'Tide',
+  unit: 'm',
+  hour12: false,
+} as const;
+
+/** The time a tide tile's curve spans (ADR-0057): `backHours` before now, `aheadHours` after. */
+export const TIDE_WINDOW = { backHours: 6, aheadHours: 18 } as const;
+
+/**
+ * How a tide tile lays out its content box (ADR-0057), in device pixels: the curve keeps at least
+ * `minPlot` px of height or the tile shows text only; the next high and low go in one row from
+ * `oneRowWidth`, else in two, and in long form ("High 14:32 2.1 m") from `longTextWidth`, else
+ * short ("H 14:32"); the times of the highs and lows on the curve from `labelsPlot` px of curve
+ * and `labelsWidth` of width. Generated into esphelm_sizes.h; tide.ts tideFit().
+ */
+export const TIDE_FIT = {
+  minPlot: 40,
+  oneRowWidth: 300,
+  longTextWidth: 150,
+  labelsPlot: 90,
+  labelsWidth: 160,
+} as const;
+
+/**
+ * How the tide is asked for and sent (ADR-0057): the plugin sends levels every `stepSeconds` from
+ * `pastHours` back to `futureHours` ahead (241), at most `maxLevels`, and at most `maxExtremes`
+ * highs and lows; the display asks every `refreshHours`, again after `retryMinutes` when it failed,
+ * draws an answer older than `staleHours` muted, and refuses answers above `maxBody` bytes.
+ * Generated into esphelm_sizes.h.
+ */
+export const TIDE_FETCH = {
+  stepSeconds: 900,
+  pastHours: 12,
+  futureHours: 48,
+  maxLevels: 256,
+  maxExtremes: 16,
+  refreshHours: 6,
+  retryMinutes: 10,
+  staleHours: 36,
+  maxBody: 6144,
+  stationMax: 24,
+} as const;
+
 /** Every grid tile type, keyed by its `type` value. Used by the validator to dispatch. */
 export const TILE_TYPES = {
   value: ValueTile,
@@ -1046,6 +1112,7 @@ export const TILE_TYPES = {
   battery: BatteryTile,
   weather: WeatherTile,
   forecast: ForecastTile,
+  tide: TideTile,
 } as const;
 export type TileType = keyof typeof TILE_TYPES;
 
@@ -1072,6 +1139,7 @@ export const Tile = Type.Union([
   BatteryTile,
   WeatherTile,
   ForecastTile,
+  TideTile,
 ]);
 export type ValueTile = Type.Static<typeof ValueTile>;
 export type GaugeTile = Type.Static<typeof GaugeTile>;
@@ -1089,4 +1157,5 @@ export type AlarmsTile = Type.Static<typeof AlarmsTile>;
 export type BatteryTile = Type.Static<typeof BatteryTile>;
 export type WeatherTile = Type.Static<typeof WeatherTile>;
 export type ForecastTile = Type.Static<typeof ForecastTile>;
+export type TideTile = Type.Static<typeof TideTile>;
 export type Tile = Type.Static<typeof Tile>;

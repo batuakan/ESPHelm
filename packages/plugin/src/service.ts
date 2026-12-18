@@ -13,6 +13,7 @@ import {
   serverWeatherSource,
   type WeatherSource,
 } from './forecast.js';
+import { serverTideSource, TideService, vesselTime, type TideSource } from './tide.js';
 
 export const PLUGIN_ID = 'esphelm';
 
@@ -55,6 +56,7 @@ export interface ServiceOptions {
   history?: HistorySource;
   /** SignalK's Weather API (ADR-0055); tests provide a fake. */
   weather?: WeatherSource;
+  tides?: TideSource;
   /** Where Check GitHub looks (tests point it elsewhere). */
   releasesUrl?: string;
   fetch?: typeof fetch;
@@ -68,6 +70,8 @@ export interface PluginConfig {
   historyBackfill?: boolean;
   /** Forecast tiles get the next days from the server's Weather API (ADR-0055); on unless turned off. */
   weatherForecast?: boolean;
+  /** Tide tiles get the tide from signalk-tides' Tides API (ADR-0057); on unless turned off. */
+  tides?: boolean;
 }
 
 /**
@@ -90,8 +94,11 @@ export class Service {
   readonly history: HistoryService;
   /** The next days from SignalK's Weather API for forecast tiles (ADR-0055). */
   readonly forecast: ForecastService;
+  /** The tide from signalk-tides for tide tiles (ADR-0057). */
+  readonly tide: TideService;
   private historyEnabled = false;
   private forecastEnabled = false;
+  private tidesEnabled = false;
   private filtering = false;
 
   constructor(
@@ -116,6 +123,11 @@ export class Service {
       () => selfPosition(host.getSelfPath('navigation.position')),
       () => this.now().getTime(),
     );
+    this.tide = new TideService(
+      options.tides ?? serverTideSource(() => httpPort(host)),
+      () => vesselTime(host.getSelfPath('navigation.datetime'), this.now().getTime()),
+      () => this.now().getTime(),
+    );
   }
 
   start(config: PluginConfig = { demoDisplays: false }): void {
@@ -132,6 +144,7 @@ export class Service {
     this.store = store;
     this.historyEnabled = config.historyBackfill !== false;
     this.forecastEnabled = config.weatherForecast !== false;
+    this.tidesEnabled = config.tides !== false;
     const images = new FirmwareStore(this.host.getDataDirPath(), (msg) => {
       this.host.error(msg);
       this.host.setPluginError(msg);
@@ -184,6 +197,11 @@ export class Service {
   /** Whether forecast tiles may ask for the forecast (the setting, ADR-0055). */
   get weatherForecast(): boolean {
     return this.forecastEnabled;
+  }
+
+  /** Whether tide tiles may ask for the tide (the setting, ADR-0057). */
+  get tides(): boolean {
+    return this.tidesEnabled;
   }
 
   get security(): SecurityMode {

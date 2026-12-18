@@ -95,6 +95,26 @@ inline constexpr int FORECAST_STALE_HOURS = 12;
 inline constexpr int FORECAST_MAX_BODY = 4096;
 inline constexpr int FORECAST_MAX_DAYS = 7;
 
+// Tide tile (ADR-0057): the curve from BACK hours before now to AHEAD after; at least MIN_PLOT
+// px of curve or text only; the next high and low in one row from ONE_ROW_WIDTH, in long form
+// from LONG_TEXT_WIDTH; the highs' and lows' times on the curve from LABELS_PLOT px of curve
+// and LABELS_WIDTH of width.
+inline constexpr int TIDE_BACK_HOURS = 6;
+inline constexpr int TIDE_AHEAD_HOURS = 18;
+inline constexpr int TIDE_MIN_PLOT = 40;
+inline constexpr int TIDE_ONE_ROW_WIDTH = 300;
+inline constexpr int TIDE_LONG_TEXT_WIDTH = 150;
+inline constexpr int TIDE_LABELS_PLOT = 90;
+inline constexpr int TIDE_LABELS_WIDTH = 160;
+// Asked every REFRESH hours, after RETRY minutes when it failed; muted after STALE hours.
+inline constexpr int TIDE_REFRESH_HOURS = 6;
+inline constexpr int TIDE_RETRY_MINUTES = 10;
+inline constexpr int TIDE_STALE_HOURS = 36;
+inline constexpr int TIDE_MAX_BODY = 6144;
+inline constexpr int TIDE_MAX_LEVELS = 256;
+inline constexpr int TIDE_MAX_EXTREMES = 16;
+inline constexpr int TIDE_STATION_MAX = 24;
+
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;
 

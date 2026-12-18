@@ -10,6 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { toForecast } from '../../packages/plugin/src/forecast.js';
+import { toTide } from '../../packages/plugin/src/tide.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '../..');
 const MODULES = join(REPO, 'packages/editor/src/preview/modules');
@@ -29,6 +30,7 @@ interface PreviewModule {
   _ep_set_footer(on: number): number;
   _ep_set_utc(seconds: number): void;
   _ep_set_forecast(json: number, len: number): number;
+  _ep_set_tide(json: number, len: number): number;
   _free(ptr: number): void;
   stringToNewUTF8(s: string): number;
   UTF8ToString(ptr: number): string;
@@ -60,6 +62,8 @@ interface Case {
   utc?: number;
   /** The plugin's forecast answer (ADR-0055) for forecast tiles. */
   forecast?: object;
+  /** The plugin's tide answer (ADR-0057) for tide tiles. */
+  tide?: object;
 }
 
 /** The screen as RGBA after a second of ticks (throttled redraws land), as the e2e waits. */
@@ -88,6 +92,13 @@ async function render(c: Case): Promise<Uint8Array> {
     const frc = m._ep_set_forecast(fp, Buffer.byteLength(f));
     m._free(fp);
     expect(frc, m.UTF8ToString(m._ep_error())).toBe(0);
+  }
+  if (c.tide) {
+    const t = JSON.stringify(c.tide);
+    const tp = m.stringToNewUTF8(t);
+    const trc = m._ep_set_tide(tp, Buffer.byteLength(t));
+    m._free(tp);
+    expect(trc, m.UTF8ToString(m._ep_error())).toBe(0);
   }
   let ptr = 0;
   for (let i = 0; i < 10; i++) ptr = m._ep_frame(100);
@@ -245,6 +256,31 @@ function forecastWeek(): object {
   return layout;
 }
 
+// The e2e's signalk-tides stand-in (sk-harness.ts tideSim): a fixed tide at "Test Harbour", the
+// timeline every 10 minutes and the extremes to the minute, as the plugin answers it at TIDE_TIME.
+const TIDE_TIME = Date.parse('2030-01-07T10:00:00.000Z');
+function simTide(): object {
+  const REF = Date.parse('2030-01-07T08:00:00Z') / 1000;
+  const level = (t: number) =>
+    1.6 +
+    1.1 * Math.cos((2 * Math.PI * (t - REF)) / 44714) +
+    0.25 * Math.cos((2 * Math.PI * (t - REF)) / 43200);
+  const iso = (t: number) => new Date(t * 1000).toISOString();
+  // What the plugin asks for: an hour before its grid (12 h back on 15 min) for 62 hours.
+  const start = Math.floor((TIDE_TIME / 1000 - 12 * 3600) / 900) * 900 - 3600;
+  const end = start + 62 * 3600;
+  const timeline = [];
+  for (let t = Math.ceil(start / 600) * 600; t <= end; t += 600)
+    timeline.push({ time: iso(t), level: level(t) });
+  const extremes = [];
+  for (let t = Math.ceil(start / 60) * 60 + 60; t < end; t += 60) {
+    const [a, b, c] = [level(t - 60), level(t), level(t + 60)];
+    if (b > a && b >= c) extremes.push({ time: iso(t), level: b, high: true, low: false });
+    if (b < a && b <= c) extremes.push({ time: iso(t), level: b, high: false, low: true });
+  }
+  return toTide({ station: 'Test Harbour', datum: 'LAT', timeline, extremes }, TIDE_TIME);
+}
+
 const monoLayout = JSON.parse(readFileSync(fixture('mono-400.json'), 'utf8')) as {
   pages: unknown[];
 };
@@ -279,6 +315,15 @@ const CASES: Case[] = [
     size: [480, 480],
     layout: forecastWeek(),
     forecast: SIM_FORECAST,
+  },
+  // The tide tile (ADR-0057): the stand-in's tide at the e2e's fixed time, wide, 1x1 and in feet.
+  {
+    golden: 'tide-01-day',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('tide.json'),
+    utc: TIDE_TIME / 1000,
+    tide: simTide(),
   },
   // The weather tile (ADR-0054): the next hour from a forecast plugin's paths, every row.
   {

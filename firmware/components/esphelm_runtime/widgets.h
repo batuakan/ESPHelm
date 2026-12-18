@@ -21,6 +21,7 @@
 #include "layout_client.h"
 #include "layout_model.h"
 #include "esphelm_forecast.h"
+#include "esphelm_tide.h"
 #include "value_history.h"
 
 namespace esphome {
@@ -149,6 +150,9 @@ struct WidgetEnv {
   /// The last forecast from the plugin (ADR-0055), read by forecast tiles. Live as long as the
   /// runtime; null in builds that have none.
   const esphelm::forecast::Store *forecast{nullptr};
+  /// The last tide from the plugin (ADR-0057), read by tide tiles. Live as long as the runtime;
+  /// null in builds that have none.
+  const esphelm::tide::Store *tide{nullptr};
 };
 
 class Widget {

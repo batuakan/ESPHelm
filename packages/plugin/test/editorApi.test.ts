@@ -261,6 +261,7 @@ describe('widget catalog', () => {
       'battery',
       'weather',
       'forecast',
+      'tide',
     ]);
     expect(body.tileSlots).toEqual({
       wind_rose: [
