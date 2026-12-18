@@ -4,10 +4,14 @@ import {
   DEFAULT_FONT_LINE_HEIGHTS,
   localOffset,
   TIDE_DEFAULTS,
+  TIDE_KEEL,
   TIDE_WINDOW,
   tideExtremeText,
   tideFit,
   tideHeight,
+  tideKeel,
+  tideKeelShown,
+  tideKeelText,
   tideLevelAt,
   tideNext,
   tideRange,
@@ -55,6 +59,8 @@ export function TidePreview(props: {
   /** The layout's time zone (POSIX rule); UTC without one, as on the display. */
   timeZone?: string;
   now?: number;
+  /** Live values: the keel's depth and speed (ADR-0058). */
+  values?: Map<string, unknown>;
 }) {
   useDisplayFont();
   const { tile } = props;
@@ -81,7 +87,16 @@ export function TidePreview(props: {
   // The curve from TIDE_WINDOW back to ahead, scaled to the range of what it shows.
   const from = now - TIDE_WINDOW.backHours * 3600;
   const to = now + TIDE_WINDOW.aheadHours * 3600;
-  const range = fit.plot > 0 && level !== null ? tideRange(series, extremes, from, to) : null;
+  // The keel (ADR-0058), from the depth under it now, while the boat is still.
+  const num = (path: string | undefined) => {
+    const v = path ? props.values?.get(path) : undefined;
+    return typeof v === 'number' && Number.isFinite(v) ? v : null;
+  };
+  const depth = num(tile.depth);
+  const keelAt = depth === null ? null : tideKeel(series, extremes, now, to, depth);
+  const keel = tideKeelShown(keelAt, tile.shallow ?? TIDE_KEEL.shallow, num(tile.speed)) ? keelAt : null;
+  const range =
+    fit.plot > 0 && level !== null ? tideRange(series, extremes, from, to, keel?.level) : null;
   const top = line;
   const pad = fit.labels ? line : 3;
   const px = (t: number) => ((t - from) / (to - from)) * (W - 1);
@@ -99,8 +114,12 @@ export function TidePreview(props: {
   const past = curve.filter(([x]) => x <= nowX);
   const ahead = curve.filter(([x]) => x >= nowX);
   const bottom = top + fit.plot;
+  const keelY = keel && range ? py(keel.level) : null;
+  // Water down to the seabed when the keel is shown.
+  const floor = keelY ?? bottom;
   const water = (pts: [number, number][]) =>
-    pts.length > 1 ? `${path(pts)}L${pts[pts.length - 1]![0]} ${bottom}L${pts[0]![0]} ${bottom}Z` : '';
+    pts.length > 1 ? `${path(pts)}L${pts[pts.length - 1]![0]} ${floor}L${pts[0]![0]} ${floor}Z` : '';
+  const keelColor = keel?.dry !== null && keel ? 'var(--zone-alarm)' : 'var(--zone-warn)';
   const rowsY = fit.plot > 0 ? top + fit.plot : top + Math.max(0, (avail - fit.rows * line) / 2);
   const shownRows =
     fit.plot === 0 && fit.rows === 1
@@ -139,6 +158,34 @@ export function TidePreview(props: {
             <path d={water(ahead)} fill="var(--tile-accent)" opacity={0.4} />
             <path d={path(past)} fill="none" stroke="var(--tile-muted)" strokeWidth={2} />
             <path d={path(ahead)} fill="none" stroke="var(--tile-accent)" strokeWidth={2} />
+            {keel && keelY !== null && (
+              <g data-testid="tide-keel" data-dry={keel.dry !== null}>
+                <rect x={0} y={keelY} width={W} height={bottom - keelY} fill="var(--tile-muted)" opacity={0.5} />
+                <clipPath id={`tide-bed-${tile.id}`}>
+                  <rect x={0} y={keelY} width={W} height={bottom - keelY} />
+                </clipPath>
+                <path
+                  d={path(curve)}
+                  fill="none"
+                  stroke="var(--zone-alarm)"
+                  strokeWidth={2}
+                  clipPath={`url(#tide-bed-${tile.id})`}
+                />
+                <line x1={0} x2={W} y1={keelY} y2={keelY} stroke={keelColor} strokeWidth={2} />
+                {fit.labels && (
+                  <text
+                    x={4}
+                    y={keelY + 2 + small <= bottom ? keelY + 2 + small / 2 : keelY - 2 - small / 2}
+                    fontSize={size}
+                    fill={keel.dry !== null ? keelColor : undefined}
+                    className={keel.dry !== null ? undefined : 'weather-text'}
+                    data-testid="tide-keel-text"
+                  >
+                    {tideKeelText(keel, now, offset, hour12, unit)}
+                  </text>
+                )}
+              </g>
+            )}
             <line
               x1={nowX}
               x2={nowX}

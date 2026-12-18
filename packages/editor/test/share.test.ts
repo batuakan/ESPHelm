@@ -137,6 +137,8 @@ describe('layoutPathRefs and replacePath', () => {
         'conditionPath',
         'descriptionPath',
         'windDirectionPath', // weather (ADR-0054)
+        'depth',
+        'speed', // the keel on a tide tile (ADR-0058)
         'autoThemePath',
         'clockPath', // settings
       ].sort(),

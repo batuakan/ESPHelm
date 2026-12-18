@@ -1,5 +1,5 @@
 {
-  "description": "Tide tile (ADR-0057): the maths, text and layout of tide.ts and esphelm_tide.h, and answers both accept or refuse. series and extremes are shared by levelAt, next, rising and range; times are Unix seconds.",
+  "description": "Tide tile (ADR-0057): the maths, text and layout of tide.ts and esphelm_tide.h, and answers both accept or refuse. series and extremes are shared by levelAt, next, rising and range; times are Unix seconds. keel, keelShown and keelText: the keel on the curve (ADR-0058).",
   "series": {
     "start": 1894010400,
     "step": 900,
@@ -139,6 +139,24 @@
       "expected": {
         "lo": 1.75,
         "hi": 1.85
+      }
+    },
+    {
+      "from": 1894010400,
+      "to": 1894018500,
+      "keel": -1,
+      "expected": {
+        "lo": -1.321,
+        "hi": 2.531
+      }
+    },
+    {
+      "from": 1894010400,
+      "to": 1894018500,
+      "keel": 1,
+      "expected": {
+        "lo": 0.08700000000000002,
+        "hi": 2.403
       }
     }
   ],
@@ -475,6 +493,160 @@
       "note": "a datum too long",
       "raw": "{\"updated\":\"2030-01-07T10:00:00Z\",\"station\":\"Test Harbour\",\"datum\":\"ABCDEFGHI\",\"start\":\"2030-01-06T22:00:00Z\",\"step\":900,\"levels\":[1.0,1.5,2.0,2.2,1.8],\"extremes\":[{\"time\":\"2030-01-06T22:45:00Z\",\"level\":2.21,\"high\":true}]}",
       "ok": false
+    }
+  ],
+  "keel": [
+    {
+      "note": "deep: never shallow",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": 3,
+      "expected": {
+        "level": -1.75,
+        "least": 2.0300000000000002,
+        "dry": null
+      }
+    },
+    {
+      "note": "just clears the low",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": 1,
+      "expected": {
+        "level": 0.25,
+        "least": 0.030000000000000027,
+        "dry": null
+      }
+    },
+    {
+      "note": "touches bottom before the low",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": 0.8,
+      "expected": {
+        "level": 0.44999999999999996,
+        "least": -0.16999999999999993,
+        "dry": 1894016250
+      }
+    },
+    {
+      "note": "aground already",
+      "now": 1894010850,
+      "to": 1894018500,
+      "underKeel": -0.1,
+      "expected": {
+        "level": 1.35,
+        "least": -1.07,
+        "dry": 1894010850
+      }
+    },
+    {
+      "note": "a short window: least water now",
+      "now": 1894010850,
+      "to": 1894014000,
+      "underKeel": 1,
+      "expected": {
+        "level": 0.25,
+        "least": 1,
+        "dry": null
+      }
+    },
+    {
+      "note": "the extreme between levels is the least",
+      "now": 1894016900,
+      "to": 1894018500,
+      "underKeel": 0.1,
+      "expected": {
+        "level": 0.22222222222222224,
+        "least": 0.05777777777777779,
+        "dry": null
+      }
+    },
+    {
+      "note": "now outside the levels",
+      "now": 1894010340,
+      "to": 1894018500,
+      "underKeel": 1,
+      "expected": null
+    }
+  ],
+  "keelShown": [
+    {
+      "least": 0.030000000000000027,
+      "shallow": 2,
+      "speed": null,
+      "expected": true
+    },
+    {
+      "least": 0.030000000000000027,
+      "shallow": 2,
+      "speed": 0.4,
+      "expected": true
+    },
+    {
+      "least": 0.030000000000000027,
+      "shallow": 2,
+      "speed": 0.6,
+      "expected": false
+    },
+    {
+      "least": 2.0300000000000002,
+      "shallow": 2,
+      "speed": null,
+      "expected": false
+    },
+    {
+      "least": 2.0300000000000002,
+      "shallow": 3,
+      "speed": 0,
+      "expected": true
+    }
+  ],
+  "keelText": [
+    {
+      "least": 0.030000000000000027,
+      "dry": null,
+      "now": 1894010850,
+      "offset": 0,
+      "hour12": false,
+      "unit": "m",
+      "expected": "Least 0.0 m"
+    },
+    {
+      "least": 0.030000000000000027,
+      "dry": null,
+      "now": 1894010850,
+      "offset": 0,
+      "hour12": false,
+      "unit": "ft",
+      "expected": "Least 0.1 ft"
+    },
+    {
+      "least": -0.16999999999999993,
+      "dry": 1894016250,
+      "now": 1894010850,
+      "offset": 3600,
+      "hour12": false,
+      "unit": "m",
+      "expected": "Aground 12:37"
+    },
+    {
+      "least": -0.16999999999999993,
+      "dry": 1894016250,
+      "now": 1894010850,
+      "offset": 3600,
+      "hour12": true,
+      "unit": "m",
+      "expected": "Aground 12:37 PM"
+    },
+    {
+      "least": -1.07,
+      "dry": 1894010850,
+      "now": 1894010850,
+      "offset": 0,
+      "hour12": false,
+      "unit": "m",
+      "expected": "Aground now"
     }
   ]
 }

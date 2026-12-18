@@ -100,6 +100,7 @@ Web editor for display layouts (`packages/editor`, React 19 + Vite). It is built
 
 **Tide** (ADR-0057): the tide's curve from the signalk-tides plugin, from the library's *Tide*, 2x1 where it fits. It has no paths: the plugin asks signalk-tides for the station it picks for the vessel.
 - The drawer has the label, *Height* (m or ft) and *12-hour times*.
+- *Seabed* (ADR-0058): a checkbox draws the keel and the seabed on the curve in shallow water. It fills `environment.depth.belowKeel` and `navigation.speedOverGround`, with pickers to change them (*Don't check the speed* drops the speed), and *Shallow below* in the tile's unit (2 m unless changed). The preview draws it from the server's live depth, as the display does.
 - It names the station and datum when the server has a tide; when it hasn't (no signalk-tides, no position, no station within 100 km) it says so, and the preview draws an example tide.
 - The preview is the display's own drawing (the WebAssembly module, with the server's tide); where no module matches, an SVG drawing with the layout the display uses (`tideFit()`) and the same text (`tide.ts`). Times in the layout's time zone; the first tide added to a layout gives it this computer's time zone, as a clock does.
 

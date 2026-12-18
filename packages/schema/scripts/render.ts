@@ -239,6 +239,7 @@ function renderSizesHeader(
     maxExtremes: number;
     stationMax: number;
   },
+  tideKeel: { shallow: number; maxSpeed: number },
   font: { referenceLine: number },
 ): string {
   return [
@@ -358,6 +359,10 @@ function renderSizesHeader(
     `inline constexpr int TIDE_MAX_LEVELS = ${tideFetch.maxLevels};`,
     `inline constexpr int TIDE_MAX_EXTREMES = ${tideFetch.maxExtremes};`,
     `inline constexpr int TIDE_STATION_MAX = ${tideFetch.stationMax};`,
+    '// The keel on the curve (ADR-0058): shown when the least water under it ahead is under SHALLOW',
+    '// m (the tile can say otherwise), hidden above MAX_SPEED m/s over ground.',
+    `inline constexpr double TIDE_KEEL_SHALLOW = ${tideKeel.shallow.toFixed(1)};`,
+    `inline constexpr double TIDE_KEEL_MAX_SPEED = ${tideKeel.maxSpeed.toFixed(1)};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -617,6 +622,7 @@ export async function renderAll(): Promise<Record<string, string>> {
     TIDE_WINDOW,
     TIDE_FIT,
     TIDE_FETCH,
+    TIDE_KEEL,
     FONT_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
@@ -654,6 +660,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       TIDE_WINDOW,
       TIDE_FIT,
       TIDE_FETCH,
+      TIDE_KEEL,
       FONT_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
@@ -675,6 +682,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       TIDE_WINDOW,
       TIDE_FIT,
       TIDE_FETCH,
+      TIDE_KEEL,
       FONT_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,

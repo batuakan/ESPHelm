@@ -1226,6 +1226,23 @@ async function main(): Promise<void> {
     check('tide: the night layout renders', await putTide({ ...tideLayout, theme: 'night' }, 2));
     await sleep(2500);
     await fw.screenshot('tide-02-night', shots);
+    // 9b7a. The keel on the curve (ADR-0058): two tides in full width at the same time, one with
+    //       2.6 m under the keel (it clears the low: "Least"), one with 1.2 m (it would touch
+    //       bottom before the low: "Aground"), the boat still. The speed and the depths go in one
+    //       delta: the server's cached speed is from under way (3.2 m/s), which hides the keel.
+    const keelLayout = fixture('valid/tide-keel.json');
+    check('tide: the keel layout renders', await putTide(keelLayout, 3));
+    await sleep(1000);
+    publish({
+      'navigation.speedOverGround': 0.1,
+      'environment.depth.belowKeel': 2.6,
+      'environment.depth.testShallow': 1.2,
+    });
+    await sleep(2500);
+    await fw.screenshot('tide-06-keel', shots);
+    // Back to the night layout: the restart below shows it from flash (tide-03-kept).
+    check('tide: the night layout again', await putTide({ ...tideLayout, theme: 'night' }, 4));
+    await sleep(1000);
     sk.tideSim.mode('fail');
     publish({ 'navigation.datetime': '2030-01-07T10:05:00.000Z' });
     await sleep(500);
@@ -3345,6 +3362,38 @@ async function main(): Promise<void> {
     );
     await sleep(1500);
     await monoShot('tide-05-mono');
+    // The keel in the ink (ADR-0058): hatched seabed, 1.2 m under the keel, so it would touch.
+    await mono.json('PUT', '/plugins/esphelm/api/layouts/mono-tide', mono.admin, {
+      ...tideLayout,
+      id: 'mono-tide',
+      name: 'Mono keel',
+      pages: [
+        {
+          ...(tideLayout as { pages: object[] }).pages[0]!,
+          grid: { cols: 1, rows: 1 },
+          tiles: [
+            {
+              type: 'tide',
+              id: 'keel',
+              x: 0,
+              y: 0,
+              w: 1,
+              h: 1,
+              label: 'Depth 1.2 m',
+              depth: 'environment.depth.belowKeel',
+            },
+          ],
+        },
+      ],
+    });
+    check(
+      'mono: the keel layout is shown',
+      await fwMono.waitLog(/Showing fetched layout "mono-tide" \(1 pages/, 15000, 2),
+    );
+    await sleep(1000);
+    publishMono({ 'environment.depth.belowKeel': 1.2 });
+    await sleep(2500);
+    await monoShot('tide-07-mono-keel');
     await fwMono.stop();
     await mono.stop();
     sk = undefined;

@@ -6,7 +6,7 @@
  */
 import Type from 'typebox';
 import { clockTime } from './clock.js';
-import { TIDE_FETCH, TIDE_FIT } from './tiles.js';
+import { TIDE_FETCH, TIDE_FIT, TIDE_KEEL } from './tiles.js';
 
 /** A high or low water of the answer. */
 export const TideExtreme = Type.Object(
@@ -113,14 +113,15 @@ export function tideRising(series: TideSeries, extremes: TideMark[], t: number):
 
 /**
  * The height range a curve from `from` to `to` is drawn in: the lowest and highest of its levels,
- * its ends and the extremes in it, a tenth of the span (at least 5 cm) added above and below.
- * null when the levels don't reach into that time.
+ * its ends and the extremes in it, and the keel's level when it is shown (ADR-0058), a tenth of the
+ * span (at least 5 cm) added above and below. null when the levels don't reach into that time.
  */
 export function tideRange(
   series: TideSeries,
   extremes: TideMark[],
   from: number,
   to: number,
+  keel?: number,
 ): { lo: number; hi: number } | null {
   let lo = Infinity;
   let hi = -Infinity;
@@ -137,8 +138,88 @@ export function tideRange(
   });
   for (const e of extremes) if (e.time >= from && e.time <= to) take(e.level);
   if (lo > hi) return null;
+  if (keel !== undefined && Number.isFinite(keel)) take(keel);
   const pad = Math.max((hi - lo) * 0.1, 0.05);
   return { lo: lo - pad, hi: hi + pad };
+}
+
+/** The keel against the tide (ADR-0058). */
+export interface TideKeel {
+  /** The keel's height above the datum, m: the height now less the water under the keel. */
+  level: number;
+  /** The least water under the keel from now to the curve's end, m; below 0 it touches bottom. */
+  least: number;
+  /** When the water first drops below the keel (Unix seconds), null when it doesn't by then. */
+  dry: number | null;
+}
+
+/**
+ * The keel's level with `underKeel` m of water under it now, and what the tide does to it from
+ * `now` to `to`, assuming the boat stays where it is: the levels and the extremes in that time, in
+ * time order, with the heights at `now` and `to`. null when the levels don't reach now or the depth
+ * isn't a number.
+ */
+export function tideKeel(
+  series: TideSeries,
+  extremes: TideMark[],
+  now: number,
+  to: number,
+  underKeel: number,
+): TideKeel | null {
+  const atNow = tideLevelAt(series, now);
+  if (atNow === null || !Number.isFinite(underKeel)) return null;
+  const level = atNow - underKeel;
+  let least = underKeel;
+  let dry: number | null = underKeel < 0 ? now : null;
+  let pt = now;
+  let pv = atNow;
+  const visit = (t: number, v: number) => {
+    least = Math.min(least, v - level);
+    if (dry === null && pv >= level && v < level)
+      dry = v === pv ? t : pt + ((pv - level) / (pv - v)) * (t - pt);
+    pt = t;
+    pv = v;
+  };
+  // The levels and the extremes after now, merged in time order (the extremes arrive in order).
+  let j = 0;
+  for (let i = 0; i < series.levels.length; i++) {
+    const t = series.start + i * series.step;
+    if (t <= now) continue;
+    if (t > to) break;
+    for (; j < extremes.length && extremes[j]!.time < t; j++)
+      if (extremes[j]!.time > now) visit(extremes[j]!.time, extremes[j]!.level);
+    visit(t, series.levels[i]!);
+  }
+  for (; j < extremes.length && extremes[j]!.time < to; j++)
+    if (extremes[j]!.time > now) visit(extremes[j]!.time, extremes[j]!.level);
+  const end = tideLevelAt(series, to);
+  if (end !== null && to > pt) visit(to, end);
+  return { level, least, dry: dry === null ? null : Math.round(dry) };
+}
+
+/**
+ * Whether the keel is shown: the least water under it ahead is under `shallow` m, and the boat
+ * isn't moving faster than TIDE_KEEL.maxSpeed m/s (`speed` null: not known, not checked).
+ */
+export function tideKeelShown(
+  keel: TideKeel | null,
+  shallow: number,
+  speed: number | null,
+): boolean {
+  return keel !== null && keel.least < shallow && (speed === null || speed <= TIDE_KEEL.maxSpeed);
+}
+
+/** The keel's text: "Aground 14:20" (or "Aground now") when it will touch bottom, else "Least 0.4 m". */
+export function tideKeelText(
+  keel: TideKeel,
+  now: number,
+  offset: number,
+  hour12: boolean,
+  unit: 'm' | 'ft',
+): string {
+  if (keel.dry !== null)
+    return keel.dry <= now ? 'Aground now' : `Aground ${tideTime(keel.dry, offset, hour12)}`;
+  return `Least ${tideHeight(keel.least, unit)}`;
 }
 
 /** How a tide tile is laid out. */

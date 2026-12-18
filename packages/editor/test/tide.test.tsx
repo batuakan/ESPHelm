@@ -1,9 +1,23 @@
 // @vitest-environment jsdom
-import { validateLayout, validateTide, type GridPage, type TideTile } from '@esphelm/schema';
+import {
+  tideKeel,
+  tideLevelAt,
+  validateLayout,
+  validateTide,
+  type GridPage,
+  type TideTile,
+} from '@esphelm/schema';
 import { render } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TidePreview, tideRows, tideSeries } from '../src/components/TidePreview';
-import { addTile, gridPage, layoutPathRefs, newLayoutFor, setGrid, tilePaths } from '../src/layoutOps';
+import {
+  addTile,
+  gridPage,
+  layoutPathRefs,
+  newLayoutFor,
+  setGrid,
+  tilePaths,
+} from '../src/layoutOps';
 import { exampleTide, ServerTideContext } from '../src/serverTide';
 
 const device = { id: '3A2B1C0D-ef01-2345-0ba2-a1b2c3d4e5f6', name: 'Helm' };
@@ -53,7 +67,9 @@ describe('tide tiles in the editor (ADR-0057)', () => {
         <TidePreview tile={tile} box={box} now={now} />
       </ServerTideContext.Provider>
     );
-    const { getByTestId, queryByTestId, queryAllByTestId, rerender } = render(wrap({ width: 464, height: 220 }));
+    const { getByTestId, queryByTestId, queryAllByTestId, rerender } = render(
+      wrap({ width: 464, height: 220 }),
+    );
     expect(getByTestId('tide-curve')).toBeTruthy();
     expect(queryAllByTestId(/^tide-row-/)).toHaveLength(2);
     expect(getByTestId('tide-trend')).toBeTruthy();
@@ -62,5 +78,53 @@ describe('tide tiles in the editor (ADR-0057)', () => {
     expect(queryAllByTestId(/^tide-row-/).length).toBeGreaterThan(0);
     rerender(wrap({ width: 464, height: 220 }, exampleTide(new Date(now - 5 * 86400000))));
     expect(getByTestId('tide-t').textContent).toContain('No tide');
+  });
+
+  it('follow the keel paths and draw the seabed in shallow water (ADR-0058)', () => {
+    const now = Date.UTC(2026, 11, 18, 12, 7);
+    const tide = exampleTide(new Date(now));
+    const tile: TideTile = {
+      type: 'tide',
+      id: 't',
+      x: 0,
+      y: 0,
+      w: 2,
+      h: 1,
+      depth: 'environment.depth.belowKeel',
+      speed: 'navigation.speedOverGround',
+    };
+    expect(tilePaths(tile)).toEqual(['environment.depth.belowKeel', 'navigation.speedOverGround']);
+    const { series } = tideSeries(tide);
+    const t = Math.floor(now / 1000);
+    // How far the tide falls from now within the curve: with that much water under the keel it
+    // would just touch bottom.
+    const { extremes } = tideSeries(tide);
+    const drop = -tideKeel(series, extremes, t, t + 18 * 3600, 0)!.least;
+    expect(drop).toBeGreaterThan(0.5);
+    const wrap = (values: Map<string, unknown>) => (
+      <ServerTideContext.Provider value={{ tide, real: true }}>
+        <TidePreview tile={tile} box={{ width: 464, height: 260 }} now={now} values={values} />
+      </ServerTideContext.Provider>
+    );
+    const depth = (d: number, speed = 0) =>
+      new Map<string, unknown>([
+        ['environment.depth.belowKeel', d],
+        ['navigation.speedOverGround', speed],
+      ]);
+    // Deep water: no keel.
+    const { queryByTestId, getByTestId, rerender } = render(wrap(depth(drop + 5)));
+    expect(queryByTestId('tide-keel')).toBeNull();
+    // Shallow and still: the keel, clear of the seabed.
+    expect(tideLevelAt(series, t)).not.toBeNull();
+    rerender(wrap(depth(drop + 0.5)));
+    expect(getByTestId('tide-keel').getAttribute('data-dry')).toBe('false');
+    expect(getByTestId('tide-keel-text').textContent).toBe('Least 0.5 m');
+    // Under way: hidden.
+    rerender(wrap(depth(drop + 0.5, 3)));
+    expect(queryByTestId('tide-keel')).toBeNull();
+    // Too little water for the low ahead: aground at a time.
+    rerender(wrap(depth(drop - 0.3)));
+    expect(getByTestId('tide-keel').getAttribute('data-dry')).toBe('true');
+    expect(getByTestId('tide-keel-text').textContent).toMatch(/^Aground (\d\d:\d\d|now)$/);
   });
 });

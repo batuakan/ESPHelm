@@ -112,11 +112,30 @@ ${body.join('\n')}
         (c) =>
           `check_int("rising ${c.t}", rising(S, E, EN, ${c.t}), ${c.expected === null ? -1 : Number(c.expected)});`,
       ),
-      ...TIDE_CASES.range.map((c) =>
-        c.expected === null
-          ? `{ double lo, hi; check_int("range ${c.from} none", range(S, E, EN, ${c.from}, ${c.to}, lo, hi), 0); }`
-          : `{ double lo = 0, hi = 0; check_int("range ${c.from}", range(S, E, EN, ${c.from}, ${c.to}, lo, hi), 1);
-  check_num("range lo ${c.from}", lo, ${c.expected.lo}); check_num("range hi ${c.from}", hi, ${c.expected.hi}); }`,
+      ...TIDE_CASES.range.map((c) => {
+        const keel = c.keel ?? 'NAN';
+        return c.expected === null
+          ? `{ double lo, hi; check_int("range ${c.from} none", range(S, E, EN, ${c.from}, ${c.to}, lo, hi, ${keel}), 0); }`
+          : `{ double lo = 0, hi = 0; check_int("range ${c.from}", range(S, E, EN, ${c.from}, ${c.to}, lo, hi, ${keel}), 1);
+  check_num("range lo ${c.from} ${keel}", lo, ${c.expected.lo}); check_num("range hi ${c.from} ${keel}", hi, ${c.expected.hi}); }`;
+      }),
+      ...TIDE_CASES.keel.map((c) => {
+        const head = `{ Keel k; const bool ok = keel(S, E, EN, ${c.now}, ${c.to}, ${c.underKeel}, k);
+  check_int("keel ${c.note}", ok, ${c.expected !== null});`;
+        if (c.expected === null) return head + ' }';
+        return `${head}
+  check_num("keel level ${c.note}", k.level, ${c.expected.level}); check_num("keel least ${c.note}", k.least, ${c.expected.least});
+  check_int("keel dry ${c.note}", k.has_dry ? k.dry : -1, ${c.expected.dry ?? -1}LL); }`;
+      }),
+      ...TIDE_CASES.keelShown.map(
+        (c, i) => `{ Keel k; k.least = ${c.least};
+  check_int("keelShown ${i}", keel_shown(k, ${c.shallow}, ${c.speed ?? 'NAN'}), ${c.expected}); }`,
+      ),
+      ...TIDE_CASES.keelText.map(
+        (
+          c,
+        ) => `{ Keel k; k.least = ${c.least}; k.has_dry = ${c.dry !== null}; k.dry = ${c.dry ?? 0}LL;
+  check_str("keelText ${c.expected}", keel_text(k, ${c.now}LL, ${c.offset}, ${c.hour12}, ${c.unit === 'ft'}), ${str(c.expected)}); }`,
       ),
       ...TIDE_CASES.fit.map((c, i) => {
         const e = c.expected;

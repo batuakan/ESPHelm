@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "id": "tide",
+  "name": "Tide keel",
+  "theme": "day",
+  "settings": {
+    "timeZone": {
+      "name": "Europe/Stockholm",
+      "posix": "<+01>-1<+02>,M3.5.0,M10.5.0/3"
+    }
+  },
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "tide",
+      "title": "Tide",
+      "grid": {
+        "cols": 1,
+        "rows": 2
+      },
+      "tiles": [
+        {
+          "type": "tide",
+          "id": "clear",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "label": "Depth 2.6 m",
+          "depth": "environment.depth.belowKeel",
+          "speed": "navigation.speedOverGround"
+        },
+        {
+          "type": "tide",
+          "id": "aground",
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "label": "Depth 1.2 m",
+          "depth": "environment.depth.testShallow",
+          "speed": "navigation.speedOverGround",
+          "shallow": 1.5
+        }
+      ]
+    }
+  ]
+}

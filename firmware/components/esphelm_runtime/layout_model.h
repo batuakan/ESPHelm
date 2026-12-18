@@ -216,6 +216,10 @@ inline constexpr const char *FORECAST_WIND_UNITS[] = {"kn", "mps", "kmh", "mph"}
 struct TideConfig {
   bool feet{false};    // heights in ft, else m
   bool hour12{false};  // 12-hour times with AM/PM
+  // The keel on the curve (ADR-0058): the water under the keel, the speed over ground (empty: not
+  // checked), and the least water ahead under which the keel shows, m.
+  std::string depth_path, speed_path;
+  double shallow{sizes::TIDE_KEEL_SHALLOW};
 };
 
 struct Tile {

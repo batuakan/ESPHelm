@@ -5,6 +5,9 @@ import {
   tideExtremeText,
   tideFit,
   tideHeight,
+  tideKeel,
+  tideKeelShown,
+  tideKeelText,
   tideLevelAt,
   tideNext,
   tideRange,
@@ -31,11 +34,33 @@ describe('tide maths (tide.ts)', () => {
   it.each(TIDE_CASES.rising)('rising at $t', ({ t, expected }) => {
     expect(tideRising(series, extremes, t)).toBe(expected);
   });
-  it.each(TIDE_CASES.range)('range $from..$to', ({ from, to, expected }) => {
-    const r = tideRange(series, extremes, from, to);
+  it.each(TIDE_CASES.range)('range $from..$to keel $keel', ({ from, to, keel, expected }) => {
+    const r = tideRange(series, extremes, from, to, keel);
     if (expected === null) return expect(r).toBeNull();
     expect(r!.lo).toBeCloseTo(expected.lo, 9);
     expect(r!.hi).toBeCloseTo(expected.hi, 9);
+  });
+});
+
+describe('the keel on the curve (ADR-0058)', () => {
+  it.each(TIDE_CASES.keel)('$note', ({ now, to, underKeel, expected }) => {
+    const k = tideKeel(series, extremes, now, to, underKeel);
+    if (expected === null) return expect(k).toBeNull();
+    expect(k!.level).toBeCloseTo(expected.level, 9);
+    expect(k!.least).toBeCloseTo(expected.least, 9);
+    expect(k!.dry).toBe(expected.dry);
+  });
+  it.each(TIDE_CASES.keelShown)('least $least under $shallow at $speed', (c) => {
+    expect(tideKeelShown({ level: 0, least: c.least, dry: null }, c.shallow, c.speed)).toBe(
+      c.expected,
+    );
+  });
+  it('is not shown without a keel', () => {
+    expect(tideKeelShown(null, 2, null)).toBe(false);
+  });
+  it.each(TIDE_CASES.keelText)('$expected', (c) => {
+    const k = { level: 0, least: c.least, dry: c.dry };
+    expect(tideKeelText(k, c.now, c.offset, c.hour12, c.unit)).toBe(c.expected);
   });
 });
 
@@ -108,6 +133,24 @@ describe('tide tile', () => {
   });
   it('accepts a tile with no fields of its own', () => {
     expect(validateLayout(layout({ type: 'tide', id: 't', x: 0, y: 0, w: 3, h: 1 })).ok).toBe(true);
+  });
+  it('accepts a keel with its paths and a shallow limit (ADR-0058)', () => {
+    const tile = {
+      type: 'tide',
+      id: 't',
+      x: 0,
+      y: 0,
+      w: 3,
+      h: 1,
+      depth: 'environment.depth.belowKeel',
+      speed: 'navigation.speedOverGround',
+      shallow: 1.5,
+    };
+    expect(validateLayout(layout(tile)).ok).toBe(true);
+  });
+  it('refuses a shallow limit of zero or less', () => {
+    const tile = { type: 'tide', id: 't', x: 0, y: 0, w: 3, h: 1, depth: 'a.b', shallow: 0 };
+    expect(validateLayout(layout(tile)).ok).toBe(false);
   });
   it('accepts feet and 12-hour times', () => {
     const tile = { type: 'tide', id: 't', x: 0, y: 0, w: 3, h: 1, unit: 'ft', hour12: true };

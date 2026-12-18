@@ -114,6 +114,10 @@ inline constexpr int TIDE_MAX_BODY = 6144;
 inline constexpr int TIDE_MAX_LEVELS = 256;
 inline constexpr int TIDE_MAX_EXTREMES = 16;
 inline constexpr int TIDE_STATION_MAX = 24;
+// The keel on the curve (ADR-0058): shown when the least water under it ahead is under SHALLOW
+// m (the tile can say otherwise), hidden above MAX_SPEED m/s over ground.
+inline constexpr double TIDE_KEEL_SHALLOW = 2.0;
+inline constexpr double TIDE_KEEL_MAX_SPEED = 0.5;
 
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;

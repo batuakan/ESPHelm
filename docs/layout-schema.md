@@ -412,13 +412,16 @@ The next days (ADR-0055) from SignalK's Weather API (a provider plugin such as s
 ```
 
 ### Tide tiles
-The tide (ADR-0057) from the **signalk-tides** plugin's Tides API, which this plugin asks for the vessel's station and sends to the display in a compact shape (below). The tile follows no paths. Colour and black-and-white displays.
+The tide (ADR-0057) from the **signalk-tides** plugin's Tides API, which this plugin asks for the vessel's station and sends to the display in a compact shape (below). The tile follows no paths, except its keel's depth and speed when it has them (ADR-0058). Colour and black-and-white displays.
 
 | Field | Notes |
 |---|---|
 | `label` | optional caption; the editor starts with "Tide" |
 | `unit` | the heights in `m` or `ft` (absent: `m`), "1.4 m" by `tideHeight()` |
 | `hour12` | the times of highs and lows as "2:32 PM" (absent: 24-hour, "14:32") |
+| `depth` | optional path of the water under the keel, m (the editor fills `environment.depth.belowKeel`): the keel and the seabed on the curve in shallow water (ADR-0058) |
+| `speed` | optional path of the speed over ground, m/s (the editor fills `navigation.speedOverGround`): no keel while faster than 0.5 m/s (`TIDE_KEEL.maxSpeed`, about 1 kn); absent: not checked |
+| `shallow` | m, above 0 and at most 100 (absent: 2, `TIDE_KEEL.shallow`): the keel shows when the least water under it in the next 18 hours would be under this |
 
 - **What it shows:**
   - a caption with the label, and on the right the height now with a triangle up while the tide rises, down while it falls (`tideRising()`);
@@ -431,10 +434,16 @@ The tide (ADR-0057) from the **signalk-tides** plugin's Tides API, which this pl
   - Times on the curve from a 90 px curve and a 160 px wide tile.
 - **Times** are in the layout's `settings.timeZone`, as clocks are (ADR-0024).
 - **Text** (`tideHeight()`, `tideTime()`, `tideExtremeText()` in `tide.ts`, mirrored by `esphelm_tide.h`, shared cases in `fixtures/tide.cases.json`).
+- **The keel** (ADR-0058, `tideKeel()`, `tideKeelShown()`, `tideKeelText()`): the keel's level is the height now less the depth under the keel (the depth's mean over the last minute on the display). Assuming the boat stays where it is, the tile finds the least water under the keel until the curve's end and when the water first drops below the keel, from the levels and the extremes in time order. When that least water is under `shallow` and the boat is still, the curve's range takes in the keel's level, the keel is a line across the curve (warn colour, alarm when it would touch; solid in black and white), the seabed a band under it (muted; hatched in black and white), the curve below the line in the alarm colour (heavier in black and white), and on a curve tall enough for the times of the highs and lows "Least 0.4 m" or "Aground 14:20" ("Aground now") in the band. Not on text-only tiles. Hidden while the depth or the tide is stale.
 - **Without a tide** covering now (no signalk-tides, no position or no station near, never fetched) the tile says "No tide"; without a clock "No clock". An answer older than 36 hours is drawn muted.
 
 ```json
 { "type": "tide", "id": "harbour", "x": 0, "y": 0, "w": 2, "h": 1, "unit": "ft", "hour12": true }
+```
+
+```json
+{ "type": "tide", "id": "anchorage", "x": 0, "y": 0, "w": 2, "h": 2,
+  "depth": "environment.depth.belowKeel", "speed": "navigation.speedOverGround", "shallow": 1.5 }
 ```
 
 ### Autopilot tiles
@@ -627,6 +636,7 @@ See `packages/schema/fixtures/valid/`:
 - `chart-page.json`: a page with a default chart tile filling it, an anchor page with every path set, and a value page.
 - `battery.json`: a house battery with every value, a minimal one, and an inverted BMS in `ratio` (ADR-0046).
 - `tide.json`: a wide tide tile, a 1x1 one (text only) and one in feet with 12-hour times (ADR-0057).
+- `tide-keel.json`: two tide tiles with the keel on the curve, one with its own shallow limit (ADR-0058).
 - `alarms.json`: a full-width alarms panel and a narrow one filtered to `notifications.electrical` without acknowledged alarms (ADR-0038).
 - `chart-route.json`: a chart with the route on (the default), one with every route path set, and one with `route: false` (ADR-0037).
 - `chart-tiles.json`: a 2x2 chart beside a wind rose and a 1x1 chart of the same chart (they share their map tiles), and a value page.

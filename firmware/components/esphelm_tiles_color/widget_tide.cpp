@@ -40,7 +40,7 @@ class TideWidget : public Widget {
  public:
   TideWidget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env)
       : id_(tile.id), cfg_(tile.tide), colors_(env.colors), fonts_(env.fonts), cell_(cell), store_(env.tide),
-        utc_now_(env.utc_now), tz_(env.time_zone) {
+        utc_now_(env.utc_now), tz_(env.time_zone), stale_ms_(env.default_stale_ms) {
     lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
     caption_ = make_label(cell, fonts_.small, colors_.muted, tile.data.label);
@@ -67,8 +67,22 @@ class TideWidget : public Widget {
   }
 
   const std::string &id() const override { return id_; }
-  void paths(std::vector<std::string> &out) const override {}  // the runtime keeps the tide
-  void on_value(const std::string &path, ArduinoJson::JsonVariantConst value, uint32_t now) override {}
+  // The runtime keeps the tide; the tile follows only its keel's depth and speed (ADR-0058).
+  void paths(std::vector<std::string> &out) const override {
+    if (!cfg_.depth_path.empty()) {
+      out.push_back(cfg_.depth_path);
+      if (!cfg_.speed_path.empty())
+        out.push_back(cfg_.speed_path);
+    }
+  }
+  void on_value(const std::string &path, ArduinoJson::JsonVariantConst value, uint32_t now) override {
+    if (!value.is<double>())
+      return;
+    if (path == cfg_.depth_path)
+      keel_in_.on_depth(value.as<double>(), now);
+    else if (path == cfg_.speed_path)
+      keel_in_.on_speed(value.as<double>(), now);
+  }
 
   void layout_done() override {
     w_ = lv_obj_get_content_width(cell_);
@@ -131,12 +145,12 @@ class TideWidget : public Widget {
     const bool known = utc_now_ && utc_now_(utc);
     const int64_t minute = known ? esphelm::wallclock::floor_div(utc, 60) : -1;
     const uint32_t version = store_ != nullptr ? store_->version : 0;
-    if (version == drawn_version_ && minute == drawn_minute_)
+    if (version == drawn_version_ && minute == drawn_minute_ && !keel_in_.fresh)
       return;
     drawn_version_ = version;
     drawn_minute_ = minute;
     utc_ = minute * 60;
-    redraw_(known);
+    redraw_(known, now);
   }
 
  protected:
@@ -149,7 +163,7 @@ class TideWidget : public Widget {
       lv_label_set_text(l, text.c_str());
   }
 
-  void redraw_(bool known) {
+  void redraw_(bool known, uint32_t now_ms) {
     const et::Data *d = data_();
     double level = NAN;
     covered_ = false;
@@ -176,6 +190,7 @@ class TideWidget : public Widget {
         }
       }
     }
+    update_keel_(d, now_ms);
     set_text_(now_, covered_ ? et::height(level, cfg_.feet) : "");
     if (fit_.plot == 0 && fit_.rows == 1)
       set_text_(rows_[0], rows[1].empty() ? rows[0] : rows[0] + "  " + rows[1]);
@@ -192,6 +207,25 @@ class TideWidget : public Widget {
       lv_obj_remove_flag(empty_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(trend_);
     lv_obj_invalidate(plot_);
+  }
+
+  /// Whether the keel is shown, where, and its text: the depth's mean over the last minute, while
+  /// it and the tide are current and the boat is still (ADR-0058).
+  void update_keel_(const et::Data *d, uint32_t now_ms) {
+    keel_shown_ = false;
+    if (cfg_.depth_path.empty())
+      return;
+    double depth, speed;
+    keel_in_.take(now_ms, stale_ms_, depth, speed);
+    if (!covered_ || stale_ || d == nullptr || !std::isfinite(depth))
+      return;
+    const double now = static_cast<double>(utc_);
+    const double to = now + esphelm::sizes::TIDE_AHEAD_HOURS * 3600.0;
+    if (!et::keel(et::series(*d), d->extremes, d->extreme_count, now, to, depth, keel_) ||
+        !et::keel_shown(keel_, cfg_.shallow, speed))
+      return;
+    keel_shown_ = true;
+    keel_text_ = et::keel_text(keel_, utc_, esphelm::wallclock::offset(tz_, utc_), cfg_.hour12, cfg_.feet);
   }
 
   /// A triangle up while the tide rises, down while it falls; nothing when that isn't known.
@@ -238,10 +272,11 @@ class TideWidget : public Widget {
     const int32_t w = lv_area_get_width(&a), h = lv_area_get_height(&a);
     const int32_t text_h = line_height(fonts_.small);
     et::Plot &p = shared_plot();
-    if (!et::plot(*d, utc_, w, h, fit_.labels ? text_h + 2 : 3, p))
+    if (!et::plot(*d, utc_, w, h, fit_.labels ? text_h + 2 : 3, p, keel_shown_ ? keel_.level : NAN))
       return;
     const lv_color_t water = stale_ ? colors_.muted : colors_.accent;
     const float now_x = p.now_index >= 0 ? p.points[p.now_index].x : -1;
+    const int32_t keel_y = p.keel_y >= 0 ? static_cast<int32_t>(std::lround(p.keel_y)) : -1;
 
     // The water: a column a pixel wide under the curve at each x, fainter behind now.
     lv_draw_rect_dsc_t col;
@@ -255,8 +290,23 @@ class TideWidget : public Widget {
       const float f = p1.x > p0.x ? std::clamp((x - p0.x) / (p1.x - p0.x), 0.0f, 1.0f) : 0.0f;
       const int32_t y = static_cast<int32_t>(std::lround(p0.y + (p1.y - p0.y) * f));
       col.bg_opa = x < now_x ? LV_OPA_20 : LV_OPA_40;
-      lv_area_t c{a.x1 + x, a.y1 + y, a.x1 + x, a.y2};
+      // Water down to the seabed when the keel is shown, none where the curve is below it.
+      const int32_t floor = keel_y >= 0 ? a.y1 + keel_y : a.y2;
+      if (a.y1 + y > floor)
+        continue;
+      lv_area_t c{a.x1 + x, a.y1 + y, a.x1 + x, floor};
       lv_draw_rect(layer, &col, &c);
+    }
+    // The seabed under the keel (ADR-0058): a band in the muted colour and the keel's line, warn
+    // while the water stays above it, alarm when it won't.
+    const lv_color_t keel_color = keel_.has_dry ? colors_.zone[2] : colors_.zone[1];
+    if (keel_y >= 0) {
+      lv_draw_rect_dsc_t bed;
+      lv_draw_rect_dsc_init(&bed);
+      bed.bg_color = colors_.muted;
+      bed.bg_opa = LV_OPA_50;
+      lv_area_t b{a.x1, a.y1 + keel_y, a.x2, a.y2};
+      lv_draw_rect(layer, &bed, &b);
     }
     // The curve: muted behind now, the water's colour ahead.
     lv_draw_line_dsc_t l;
@@ -266,9 +316,32 @@ class TideWidget : public Widget {
     l.round_end = 1;
     for (int i = 0; i + 1 < p.count; i++) {
       l.color = p.now_index >= 0 && i < p.now_index ? colors_.muted : water;
+      if (keel_y >= 0 && p.points[i].y > p.keel_y && p.points[i + 1].y > p.keel_y)
+        l.color = colors_.zone[2];  // the keel would be on the seabed
       l.p1 = {pt_(a.x1 + p.points[i].x), pt_(a.y1 + p.points[i].y)};
       l.p2 = {pt_(a.x1 + p.points[i + 1].x), pt_(a.y1 + p.points[i + 1].y)};
       lv_draw_line(layer, &l);
+    }
+    if (keel_y >= 0) {
+      lv_draw_line_dsc_t k;
+      lv_draw_line_dsc_init(&k);
+      k.color = keel_color;
+      k.width = 2;
+      k.p1 = {static_cast<lv_value_precise_t>(a.x1), static_cast<lv_value_precise_t>(a.y1 + keel_y)};
+      k.p2 = {static_cast<lv_value_precise_t>(a.x2), static_cast<lv_value_precise_t>(a.y1 + keel_y)};
+      lv_draw_line(layer, &k);
+      // "Least 0.4 m" or "Aground 14:20" in the band, or above the line where the band is thin.
+      if (fit_.labels) {
+        lv_draw_label_dsc_t t;
+        lv_draw_label_dsc_init(&t);
+        t.font = fonts_.small;
+        t.color = keel_.has_dry ? colors_.zone[2] : colors_.text;
+        t.text = keel_text_.c_str();
+        t.text_local = 1;
+        const int32_t ty = keel_y + 2 + text_h <= h ? keel_y + 2 : std::max<int32_t>(0, keel_y - text_h - 2);
+        lv_area_t ta{a.x1 + 4, a.y1 + ty, a.x2, a.y1 + ty + text_h};
+        lv_draw_label(layer, &t, &ta);
+      }
     }
     // The times of the highs and lows: above a high, below a low (in the water, so in the text
     // colour), kept inside the plot.
@@ -338,6 +411,12 @@ class TideWidget : public Widget {
   bool covered_{false}, stale_{false};
   int rising_{-1};
   uint32_t last_check_ms_{0};
+  // The keel (ADR-0058)
+  uint32_t stale_ms_{0};
+  et::KeelInput keel_in_;
+  et::Keel keel_;
+  bool keel_shown_{false};
+  std::string keel_text_;
   uint32_t drawn_version_{UINT32_MAX};
   int64_t drawn_minute_{-2};
 };

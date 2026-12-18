@@ -170,7 +170,9 @@ export function tilePaths(tile: Tile): string[] {
   if (tile.type === 'position') return [tile.path ?? POSITION_DEFAULTS.path];
   if (tile.type === 'clock') return []; // the display's own clock
   if (tile.type === 'forecast') return []; // the plugin's forecast (ADR-0055)
-  if (tile.type === 'tide') return []; // the plugin's tide (ADR-0057)
+  // The plugin's tide (ADR-0057); the tile follows only its keel's depth and speed (ADR-0058).
+  if (tile.type === 'tide')
+    return tile.depth ? [tile.depth, ...(tile.speed ? [tile.speed] : [])] : [];
   // The display reads the alarm banner's table; the preview follows the notifications under it.
   if (tile.type === 'alarms') return [`${tile.prefix ?? ALARMS_DEFAULTS.prefix}.*`];
   if (tile.type === 'chart') return chartPaths(tile);
@@ -860,7 +862,10 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
         case 'forecast':
           return; // the plugin asks the Weather API for the vessel's position (ADR-0055)
         case 'tide':
-          return; // the plugin asks signalk-tides for the vessel's station (ADR-0057)
+          // The plugin asks signalk-tides for the vessel's station (ADR-0057); the keel (ADR-0058).
+          if (t.depth) add(t.depth, ...at, 'depth');
+          if (t.speed) add(t.speed, ...at, 'speed');
+          return;
         case 'alarms':
           return; // every notification under its prefix, not one path
         case 'chart': {
