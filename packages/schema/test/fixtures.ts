@@ -293,7 +293,29 @@ export interface TideCases {
   levelAt: { t: number; expected: number | null }[];
   next: { t: number; high: number | null; low: number | null }[];
   rising: { t: number; expected: boolean | null }[];
-  range: { from: number; to: number; expected: { lo: number; hi: number } | null }[];
+  range: {
+    from: number;
+    to: number;
+    keel?: number;
+    expected: { lo: number; hi: number } | null;
+  }[];
+  keel: {
+    note: string;
+    now: number;
+    to: number;
+    underKeel: number;
+    expected: { level: number; least: number; dry: number | null } | null;
+  }[];
+  keelShown: { least: number; shallow: number; speed: number | null; expected: boolean }[];
+  keelText: {
+    least: number;
+    dry: number | null;
+    now: number;
+    offset: number;
+    hour12: boolean;
+    unit: 'm' | 'ft';
+    expected: string;
+  }[];
   fit: {
     width: number;
     height: number;

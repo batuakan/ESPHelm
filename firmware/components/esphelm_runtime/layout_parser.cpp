@@ -831,6 +831,16 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
     tile.tide.feet = enum_field(chk, obj, ptr, "unit", false, UNITS, 2) == 1;
     bool_field(chk, obj, ptr, "hour12", tile.tide.hour12);
+    // ADR-0058: the keel, from the depth under it.
+    string_field(chk, obj, ptr, "depth", false, StrKind::PATH, tile.tide.depth_path);
+    string_field(chk, obj, ptr, "speed", false, StrKind::PATH, tile.tide.speed_path);
+    double shallow;
+    if (number_field(chk, obj, ptr, "shallow", false, shallow)) {
+      if (!(shallow > 0 && shallow <= 100))
+        chk.add(ptr + "/shallow", "OUT_OF_RANGE");
+      else
+        tile.tide.shallow = shallow;
+    }
     return;
   }
   if (tile.type == TileType::ALARMS) {

@@ -325,6 +325,20 @@ const CASES: Case[] = [
     utc: TIDE_TIME / 1000,
     tide: simTide(),
   },
+  // The keel on the curve (ADR-0058): enough water under it, and too little, the boat still.
+  {
+    golden: 'tide-06-keel',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('tide-keel.json'),
+    utc: TIDE_TIME / 1000,
+    tide: simTide(),
+    values: {
+      'navigation.speedOverGround': 0.1,
+      'environment.depth.belowKeel': 2.6,
+      'environment.depth.testShallow': 1.2,
+    },
+  },
   // The weather tile (ADR-0054): the next hour from a forecast plugin's paths, every row.
   {
     golden: 'weather-01-day',

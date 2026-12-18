@@ -398,6 +398,7 @@ export function TilePreview(props: {
     return (
       <TidePreview
         tile={tile}
+        values={values}
         box={props.tideBox ?? { width: 440, height: 200 }}
         fontLines={props.fontLines}
         timeZone={props.timeZone}

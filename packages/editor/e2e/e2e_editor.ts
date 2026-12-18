@@ -828,6 +828,17 @@ async function main(): Promise<void> {
       tideCurve === 1 && tideRows.includes(' ft'),
       `${tideCurve} curve, ${tideRows}`,
     );
+    // The keel (ADR-0058): the Seabed checkbox fills the depth and speed paths.
+    await tideDrawer.getByTestId('tide-seabed').locator('summary').click();
+    await tideDrawer.getByLabel('Show the seabed').check();
+    const seabed = await tideDrawer.getByTestId('tide-seabed').textContent();
+    check(
+      'the tide drawer fills the keel paths and the shallow limit in feet',
+      (seabed ?? '').includes('environment.depth.belowKeel') &&
+        (seabed ?? '').includes('navigation.speedOverGround') &&
+        (await tideDrawer.getByLabel('Shallow below').inputValue()) === '6.6',
+      (seabed ?? '').slice(0, 300),
+    );
     await tideDrawer.getByRole('button', { name: 'Delete tile' }).click();
     await page.getByText('No problems').waitFor();
     await save.click();

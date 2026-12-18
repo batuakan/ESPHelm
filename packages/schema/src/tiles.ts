@@ -1045,6 +1045,20 @@ export const TideTile = Type.Object(
     hour12: Type.Optional(
       Type.Boolean({ description: '12-hour times with AM/PM. Absent: 24-hour.' }),
     ),
+    // The water under the keel, m (environment.depth.belowKeel): with it the curve shows the
+    // keel's level when the water ahead gets shallow (ADR-0058).
+    depth: Type.Optional(SkPath),
+    // Speed over ground, m/s (navigation.speedOverGround): the keel isn't shown while the boat
+    // moves faster than TIDE_KEEL.maxSpeed. Absent: not checked.
+    speed: Type.Optional(SkPath),
+    shallow: Type.Optional(
+      Type.Number({
+        exclusiveMinimum: 0,
+        maximum: 100,
+        description:
+          'm: the keel shows when the least water under it in the hours ahead would be under this. Absent: 2.',
+      }),
+    ),
   },
   { additionalProperties: false },
 );
@@ -1054,6 +1068,20 @@ export const TIDE_DEFAULTS = {
   label: 'Tide',
   unit: 'm',
   hour12: false,
+} as const;
+
+/**
+ * The keel on a tide tile's curve (ADR-0058): shown when the least water under it from now to the
+ * curve's end would be under `shallow` m (the tile's `shallow` overrides it), not while the speed
+ * over ground is above `maxSpeed` m/s (about 1 kn: under way the seabed under the boat changes).
+ * Generated into esphelm_sizes.h.
+ */
+export const TIDE_KEEL = {
+  shallow: 2,
+  maxSpeed: 0.5,
+  // the paths the editor fills in: SignalK's depth under the keel and speed over ground
+  depthPath: 'environment.depth.belowKeel',
+  speedPath: 'navigation.speedOverGround',
 } as const;
 
 /** The time a tide tile's curve spans (ADR-0057): `backHours` before now, `aheadHours` after. */

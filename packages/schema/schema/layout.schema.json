@@ -4515,6 +4515,24 @@
                         "hour12": {
                           "type": "boolean",
                           "description": "12-hour times with AM/PM. Absent: 24-hour."
+                        },
+                        "depth": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "speed": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "shallow": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "maximum": 100,
+                          "description": "m: the keel shows when the least water under it in the hours ahead would be under this. Absent: 2."
                         }
                       },
                       "additionalProperties": false
