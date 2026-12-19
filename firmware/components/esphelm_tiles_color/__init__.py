@@ -20,10 +20,14 @@ CONFIG_SCHEMA = cv.Schema({})
 
 def _enable_lvgl_features(config):
     try:
-        from esphome.components.lvgl.defines import add_lv_use
+        from esphome.components.lvgl.defines import add_define, add_lv_use
     except ImportError:  # pragma: no cover - fallback for a changed ESPHome internal API
         return config
     add_lv_use(*LVGL_FEATURES)
+    # A pinch scales the chart's RGB565 map tiles (ADR-0059): LVGL's software renderer transforms
+    # them into an RGB565A8 buffer (colour and coverage) and blends that, which ESPHome only
+    # enables for images that use it.
+    add_define("LV_DRAW_SW_SUPPORT_RGB565A8", "1")
     return config
 
 

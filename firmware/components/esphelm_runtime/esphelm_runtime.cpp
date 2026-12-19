@@ -89,10 +89,33 @@ void EsphelmRuntime::compute_capacity_() {
   this->limits_.max_bytes = this->max_layout_bytes_ != 0 ? this->max_layout_bytes_ : derived;
 }
 
+#ifdef USE_ESPHELM_TOUCHSCREEN
+void EsphelmRuntime::FingerListener::update(const touchscreen::TouchPoints_t &points) {
+  Fingers &f = this->runtime_->fingers_;
+  f.count = static_cast<uint8_t>(std::min<size_t>(points.size(), 255));
+  for (size_t i = 0; i < 2 && i < points.size(); i++) {
+    int32_t x = points[i].x, y = points[i].y;
+#ifdef USE_ESPHELM_ROTATION
+    // As ESPHome's LVGL listener turns its one point.
+    if (this->runtime_->lvgl_ != nullptr)
+      this->runtime_->lvgl_->rotate_coordinates(x, y);
+#endif
+    f.x[i] = x;
+    f.y[i] = y;
+  }
+}
+#endif
+
 void EsphelmRuntime::setup() {
   // Before Wi-Fi starts (its setup runs after ours): the setup network gets this display's password.
   this->setup_ap_();
   this->compute_capacity_();
+#ifdef USE_ESPHELM_TOUCHSCREEN
+  if (this->touchscreen_ != nullptr) {
+    this->finger_listener_ = std::make_unique<FingerListener>(this);
+    this->touchscreen_->register_listener(this->finger_listener_.get());
+  }
+#endif
   this->renderer_.set_fonts(this->fonts_);
   this->renderer_.set_navigation([this](int step) { this->pending_step_ += step; });
   this->renderer_.set_menu([this]() { this->menu_wanted_ = true; });
@@ -1723,6 +1746,7 @@ bool EsphelmRuntime::build_page_(size_t index) {
   env.alarms = &this->alarms_;
   env.forecast = &this->forecast_;
   env.tide = this->tide_.get();
+  env.fingers = &this->fingers_;
   env.ack_alarm = [this](const std::string &path) { return this->alarms_.ack(path); };
 #ifdef USE_ESPHELM_CHARTS
   env.charts = &this->charts_;

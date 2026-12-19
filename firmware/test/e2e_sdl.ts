@@ -217,6 +217,9 @@ class Firmware {
   }
 }
 
+/** A panned chart returns to the vessel after 20 s in the e2e (2 min on a display, ADR-0059). */
+const PAN_RETURN = { ESPHELM_TEST_PAN_RETURN_MS: '20000' };
+
 async function main(): Promise<void> {
   if (!process.env.DISPLAY) throw new Error('SDL needs an X display (DISPLAY is not set)');
   for (const config of [
@@ -297,7 +300,7 @@ async function main(): Promise<void> {
     const { json, admin } = sk;
 
     // 1. First boot: the firmware asks SignalK for access (read/write) and says so on screen.
-    fw.start();
+    fw.start(PAN_RETURN);
     const requested = await waitFor(
       () => fw.count(/Access request is pending approval/) > 0,
       20000,
@@ -317,7 +320,7 @@ async function main(): Promise<void> {
     // A restart while waiting asks the same request again: SignalK refuses a second request from
     // the same device while the first is pending, and the refusal never gets a token.
     await fw.stop();
-    fw.start();
+    fw.start(PAN_RETURN);
     check(
       'after a restart the firmware waits for its first access request',
       await fw.waitLog(/Waiting for the access request \/signalk\/v1\/requests\//, 20000),
@@ -509,10 +512,49 @@ async function main(): Promise<void> {
     check('chart zooms in through its + button', await fw.waitLog(/Chart map: zoom 16/));
     await sleep(6000);
     await fw.screenshot('18-chart-zoomed', shots);
+    // ADR-0059: a drag pans the chart. The vessel off screen is an arrow at the edge, the centre
+    // button shows, and the new view's tiles come once the finger is lifted.
+    const tapChart = (part: string) =>
+      writeFileSync(join(fw.workDir, 'esphelm_tap_request'), `map ${part}`);
+    tapChart('pan:-300,120');
+    check('the chart pans with a drag', await fw.waitLog(/Chart map: panned to 60\.\d+ 24\.\d+/));
+    await sleep(6000);
+    await fw.screenshot('18a-chart-panned', shots);
+    const centred = /Chart map: centred on the vessel/;
+    tapChart('centre');
+    check('the centre button returns the chart to the vessel', await fw.waitLog(centred));
+    await sleep(1500);
+    await fw.screenshot('18b-chart-centred', shots);
+    // Pinch to zoom (ADR-0059): held at 1.6x the map is drawn larger about the vessel; lifted it
+    // takes the nearest zoom level, and a chart following the vessel keeps following it.
+    tapChart('pinch:1.6:hold');
+    await sleep(1500);
+    await fw.screenshot('18c-chart-pinching', shots);
+    tapChart('pinch:end');
+    check('a pinch out zooms in a level', await fw.waitLog(/Chart map: zoom 17/));
+    tapChart('pinch:0.4');
+    check('a pinch in zooms out a level', await fw.waitLog(/Chart map: zoom 16/, 15000, 2));
+    check(
+      'a pinch keeps a chart following the vessel',
+      fw.count(/Chart map: panned to/) === 1 && fw.count(centred) === 1,
+    );
+    tapChart('pan:0,200');
+    await fw.waitLog(/Chart map: panned to/, 5000, 2);
+    check(
+      'a panned chart returns to the vessel by itself',
+      !(await fw.waitLog(centred, 15000, 2)) && (await fw.waitLog(centred, 15000, 2)),
+    );
+    // An anchor alarm that starts while panned shows the vessel at once.
+    tapChart('pan:200,0');
+    await fw.waitLog(/Chart map: panned to/, 5000, 3);
     publish({
       'navigation.position': { latitude: 60.1508, longitude: 24.9497 },
       'notifications.navigation.anchor': { state: 'alarm', message: 'Anchor dragging' },
     });
+    check(
+      'an anchor alarm centres a panned chart on the vessel',
+      await fw.waitLog(centred, 3000, 3),
+    );
     await sleep(4000);
     await fw.screenshot('19-chart-anchor-alarm', shots);
     // A chart the server doesn't have: placeholder tiles, the overlay still works.
@@ -524,6 +566,11 @@ async function main(): Promise<void> {
       'the plugin answered the unknown chart with 404 (no tiles drawn, no crash)',
       fw.count(/tile .* failed/) === 0,
     );
+    // The grid of missing map tiles moves with a drag (ADR-0059).
+    writeFileSync(join(fw.workDir, 'esphelm_tap_request'), 'anchor-map pan:100,60');
+    check('the unknown chart pans', await fw.waitLog(/Chart anchor-map: panned to/));
+    await sleep(1500);
+    await fw.screenshot('20a-chart-grid', shots);
     // The anchor alarm also raised the alarm banner (ADR-0014); clear it for the next steps.
     publish({ 'notifications.navigation.anchor': { state: 'normal', message: 'Anchor watch' } });
     check(

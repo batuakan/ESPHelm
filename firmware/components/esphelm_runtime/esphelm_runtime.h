@@ -26,6 +26,9 @@
 #ifdef USE_ESPHELM_ROTATION
 #include "esphome/components/lvgl/lvgl_esphome.h"
 #endif
+#ifdef USE_ESPHELM_TOUCHSCREEN
+#include "esphome/components/touchscreen/touchscreen.h"
+#endif
 #ifdef USE_WIFI
 #include "esphome/components/wifi/wifi_component.h"
 #endif
@@ -104,6 +107,11 @@ class EsphelmRuntime : public Component {
 #ifdef USE_ESPHELM_ROTATION
   /// ESPHome's LVGL, which turns the picture (and touch) at runtime (`lvgl: rotation:` set).
   void set_lvgl(lvgl::LvglComponent *lvgl) { this->lvgl_ = lvgl; }
+#endif
+
+#ifdef USE_ESPHELM_TOUCHSCREEN
+  /// The display's touchscreen, listened to for every finger (chart pinch, ADR-0059).
+  void set_touchscreen(touchscreen::Touchscreen *touchscreen) { this->touchscreen_ = touchscreen; }
 #endif
 
   void setup() override;
@@ -392,6 +400,21 @@ class EsphelmRuntime : public Component {
   uint32_t next_clock_check_ms_{0};
 #ifdef USE_ESPHELM_ROTATION
   lvgl::LvglComponent *lvgl_{nullptr};
+#endif
+  Fingers fingers_;
+#ifdef USE_ESPHELM_TOUCHSCREEN
+  /// Keeps fingers_ from the touchscreen's updates (ESPHome's main loop).
+  class FingerListener : public touchscreen::TouchListener {
+   public:
+    explicit FingerListener(EsphelmRuntime *runtime) : runtime_(runtime) {}
+    void update(const touchscreen::TouchPoints_t &points) override;
+    void release() override { this->runtime_->fingers_.count = 0; }
+
+   protected:
+    EsphelmRuntime *runtime_;
+  };
+  touchscreen::Touchscreen *touchscreen_{nullptr};
+  std::unique_ptr<FingerListener> finger_listener_;
 #endif
   bool rotation_ignored_logged_{false};
 #ifdef USE_ESPHELM_TIME

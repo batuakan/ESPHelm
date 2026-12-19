@@ -115,6 +115,14 @@ inline void qr_colors(esphelm::Theme theme, const Colors &c, lv_color_t &dark, l
 /// A PUT value (same alternatives as ESPHomeSignalK put_request).
 using PutValue = std::variant<double, std::string, bool>;
 
+/// Every finger on the touchscreen (ADR-0059). ESPHome's LVGL is handed only the first, so the
+/// runtime listens to the touchscreen itself and keeps the first two here, in LVGL's screen
+/// coordinates (turned with the layout's rotation). Filled and read on the main loop.
+struct Fingers {
+  uint8_t count{0};
+  int32_t x[2]{0, 0}, y[2]{0, 0};
+};
+
 /// What every widget gets when it is built.
 struct WidgetEnv {
   Fonts fonts;
@@ -153,6 +161,8 @@ struct WidgetEnv {
   /// The last tide from the plugin (ADR-0057), read by tide tiles. Live as long as the runtime;
   /// null in builds that have none.
   const esphelm::tide::Store *tide{nullptr};
+  /// The fingers on the touchscreen (chart pinch, ADR-0059); null without a touchscreen.
+  const Fingers *fingers{nullptr};
 };
 
 class Widget {
