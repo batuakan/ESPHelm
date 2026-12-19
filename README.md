@@ -16,6 +16,7 @@ It connects directly to SignalK (and HomeAssistant) to show real-time vessel dat
  <img width="200px" src="/docs/images/display-wind-dark.png">
  <img width="200px" src="/docs/images/display-chart-tiles.png">
  <img width="200px" src="/docs/images/display-chart-route.png">
+ <img width="200px" src="/docs/images/display-chart-pan.png">
  <img width="200px" src="/docs/images/display-engine-day.png">
  <img width="200px" src="/docs/images/display-engine-dark.png">
  <img width="200px" src="/docs/images/display-energy-night.png">
@@ -148,7 +149,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 | **Weather forecast** | The next days | Up to seven days with an icon, the high and low, and the wind (an arrow, speed and gust) or the rain; from SignalK's Weather API for the boat's position (a weather provider plugin such as signalk-virtual-weather-sensors), kept for when the display is offline | |
 | **Tide** | The tide as a curve | Six hours back to eighteen ahead with now marked, the height now and whether it's rising, the next high and low water; from the signalk-tides plugin for the boat's position, kept for when the display is offline; with a depth sounder, the keel and the seabed in shallow water and when you'd touch bottom | ✓ |
 | **Clock** | Time and/or date | Your time zone with summer time, or UTC; set from GPS time through SignalK or NTP, keeps running offline | ✓ |
-| **Chart** | A SignalK chart around the boat | Anchor watch and the active route; the next waypoint as a ring, or an edge arrow with its distance when it's off the chart; several charts share their map tiles. PSRAM boards only | |
+| **Chart** | A SignalK chart around the boat | Anchor watch and the active route; the next waypoint as a ring, or an edge arrow with its distance when it's off the chart; drag it to look around and pinch to zoom, with empty squares where map tiles are still on their way, and back to the boat with a button or by itself; several charts share their map tiles. PSRAM boards only | |
 | **Alarms** | Every active SignalK alarm | Worst first, how long each has been on, an ACK per row; optionally one branch (e.g. electrical) | |
 
 **B&W:** the tile is also available on black-and-white (reflective) displays, drawn as outlined frames.
@@ -266,7 +267,7 @@ The firmware also builds for your desktop (`firmware/esphelm_sdl.yaml`), which i
 npm test               # schema, plugin, editor and firmware parser tests (needs g++ and git)
 npm run typecheck
 npm run lint
-npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 156 golden screenshots
+npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 160 golden screenshots
 npm run e2e:editor     # the editor in Chrome
 npm run e2e -w signalk-esphelm   # the plugin against a real signalk-server
 ```

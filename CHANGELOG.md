@@ -6,6 +6,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 
 ### New
 - **Tide tile.** The tide as a curve from six hours back to eighteen ahead, with now marked on it, the height now and whether it's rising, and the next high and low water. From the signalk-tides plugin for the boat's position, through this plugin; the display keeps the last two days of tide for when it's offline. Colour and black-and-white displays.
+- **Move the chart around, pinch to zoom.** Drag a chart tile to look around, and pinch it with two fingers to zoom on displays whose touch takes two fingers (all but the cheap yellow display): map tiles that haven't arrived yet show as empty squares, so you see how far you've moved. A button with the boat brings it back, and it returns by itself after two minutes without a touch or when the anchor alarm goes off. Charts big enough for the zoom buttons.
 - **The keel on the tide.** With a depth sounder, the tide tile can show your keel and the seabed on the curve when the water gets shallow: the least water you'll have under the keel over the next eighteen hours, or the time you'd touch bottom. Only while the boat is still; set it in the tide tile's *Seabed* section.
 
 ## 0.8.0 (2026-12-16)

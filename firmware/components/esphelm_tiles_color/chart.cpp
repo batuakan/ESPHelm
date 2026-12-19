@@ -1,5 +1,5 @@
 // Chart tile (ADR-0030; a page until then, ADR-0012): map tiles of a SignalK chart centred on
-// the vessel, north up, with the vessel, the anchor position and alarm radius when anchor watch
+// the vessel, north up (or panned by a drag, ADR-0059), with the vessel, the anchor position and alarm radius when anchor watch
 // is on, and the active route and the next waypoint from SignalK's course API (ADR-0037).
 //
 // The Web-Mercator maths are ported from ESPTiles (github.com/batuakan/ESPTiles, Batu Akan,
@@ -12,12 +12,14 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 #include "esphome/components/esphelm_runtime/chart_store.h"
 #include "esphome/components/esphelm_runtime/esphelm_chart_route.h"
+#include "esphome/components/esphelm_runtime/esphelm_chart_view.h"
 #include "esphome/components/esphelm_runtime/esphelm_sizes.h"
 #include "esphome/components/esphelm_runtime/widgets.h"
 
@@ -28,7 +30,16 @@ static const char *const TAG = "esphelm.chart";
 
 static constexpr int TILE = ChartTileStore::TILE;
 static constexpr uint32_t DRAW_MS = 250;
-static constexpr int MIN_ZOOM = 1, MAX_ZOOM = 20;
+/// Redraws while a finger drags the chart (ADR-0059).
+static constexpr uint32_t DRAG_DRAW_MS = 30;
+/// A panned chart returns to the vessel after this long without a touch (ADR-0059).
+static constexpr uint32_t PAN_RETURN_MS = 120000;
+static constexpr int MIN_ZOOM = esphelm::chart_view::MIN_ZOOM, MAX_ZOOM = esphelm::chart_view::MAX_ZOOM;
+/// A drag pans once the finger moved this far, so a second finger landing (a pinch) doesn't pan
+/// first (ADR-0059).
+static constexpr int32_t DRAG_START = 8;
+/// Fingers closer than this when they land don't start a pinch.
+static constexpr double PINCH_MIN = 20;
 /// The route's colour by day and in the dark theme: magenta, as on chartplotters, apart from the
 /// chart's blues and the red vessel. At night the theme's red.
 static const uint32_t ROUTE_COLOR = 0xD0209C;
@@ -67,6 +78,15 @@ static void latlon_to_tile(double lat, double lon, int zoom, double &x, double &
   const double lat_rad = lat * M_PI / 180.0;
   x = (lon + 180.0) / 360.0 * n;
   y = (1.0 - std::log(std::tan(lat_rad) + 1.0 / std::cos(lat_rad)) / M_PI) / 2.0 * n;
+}
+
+/// The position at fractional Web-Mercator tile coordinates (the inverse of latlon_to_tile);
+/// the longitude wrapped to [-180, 180), the latitude kept within +-85 degrees.
+static void tile_to_latlon(double x, double y, int zoom, double &lat, double &lon) {
+  const double n = std::ldexp(1.0, zoom);
+  lon = std::fmod(std::fmod(x / n * 360.0, 360.0) + 360.0, 360.0) - 180.0;
+  lat = std::atan(std::sinh(M_PI * (1.0 - 2.0 * y / n))) * 180.0 / M_PI;
+  lat = std::max(-85.0, std::min(85.0, lat));
 }
 
 /// Reads a SignalK position value ({latitude, longitude}); false if it isn't one.
@@ -121,15 +141,34 @@ class ChartWidget : public Widget {
       return;
     }
     chart_ = store_->chart_index(cfg.chart);
+    fingers_ = env.fingers;
+#ifdef USE_HOST
+    // The e2e shortens the return to the vessel (ADR-0059); desktop builds only.
+    if (const char *t = std::getenv("ESPHELM_TEST_PAN_RETURN_MS")) {
+      const long ms = std::strtol(t, nullptr, 10);
+      if (ms > 0)
+        pan_return_ms_ = static_cast<uint32_t>(ms);
+    }
+#endif
 
     // The map and the overlay are drawn in one callback, map tiles first.
     view_ = lv_obj_create(cell);
     lv_obj_remove_style_all(view_);
-    lv_obj_remove_flag(view_, LV_OBJ_FLAG_CLICKABLE);
     lv_obj_set_size(view_, lv_pct(100), lv_pct(100));
     lv_obj_add_event_cb(
         view_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->draw_(e); },
         LV_EVENT_DRAW_MAIN, this);
+    // A drag pans the chart (ADR-0059). The events only note the finger; tick() moves the view.
+    // The view doesn't scroll nor hand the drag on to the page.
+    lv_obj_add_flag(view_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_flag(view_, LV_OBJ_FLAG_PRESS_LOCK);
+    lv_obj_remove_flag(view_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(view_, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
+    lv_obj_remove_flag(view_, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
+    lv_obj_remove_flag(view_, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_add_event_cb(
+        view_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->touch_(e); },
+        LV_EVENT_ALL, this);
 
     banner_ = label(cell, fonts_.label, colors_.background, "ANCHOR ALARM");
     lv_obj_set_style_bg_color(banner_, colors_.zone[2], LV_PART_MAIN);
@@ -149,6 +188,23 @@ class ChartWidget : public Widget {
 
     zoom_in_ = button_("+", +1);
     zoom_out_ = button_("-", -1);
+    // Centre on the vessel, shown while panned: the vessel's arrowhead (the fonts have no symbols).
+    centre_ = lv_button_create(area_);
+    style_button_(centre_);
+    lv_obj_add_flag(centre_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_add_event_cb(
+        centre_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->centre_due_ = true; },
+        LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(
+        centre_,
+        [](lv_event_t *e) {
+          auto *self = static_cast<ChartWidget *>(lv_event_get_user_data(e));
+          lv_area_t a;
+          lv_obj_get_coords(self->centre_, &a);
+          self->draw_vessel_(lv_event_get_layer(e), (a.x1 + a.x2) / 2.0, (a.y1 + a.y2) / 2.0 + lv_area_get_height(&a) * 0.05,
+                             lv_area_get_width(&a) * 0.28, 0.0, self->colors_.zone[2]);
+        },
+        LV_EVENT_DRAW_MAIN_END, this);
   }
 
   const std::string &id() const override { return id_; }
@@ -185,8 +241,13 @@ class ChartWidget : public Widget {
       else
         lv_obj_remove_flag(btn, LV_OBJ_FLAG_HIDDEN);
     }
+    lv_obj_set_size(centre_, b, b);
     lv_obj_align(zoom_in_, LV_ALIGN_TOP_RIGHT, -8, 8);
     lv_obj_align(zoom_out_, LV_ALIGN_TOP_RIGHT, -8, 16 + b);
+    lv_obj_align(centre_, LV_ALIGN_TOP_RIGHT, -8, 24 + 2 * b);
+    // Only charts with buttons pan, so the way back is always there.
+    if (small_ && panned_)
+      centre_due_ = true;
     if (d < esphelm::sizes::CHART_INFO)
       lv_obj_add_flag(info_, LV_OBJ_FLAG_HIDDEN);
     else
@@ -218,7 +279,11 @@ class ChartWidget : public Widget {
     } else if (anchor_ && path == anchor_alarm_path_) {
       // A SignalK notification: {state, message, ...}; null or "normal"/"nominal" is no alarm.
       const char *state = v["state"].is<const char *>() ? v["state"].as<const char *>() : nullptr;
+      const bool was = alarm_;
       alarm_ = state != nullptr && std::strcmp(state, "normal") != 0 && std::strcmp(state, "nominal") != 0;
+      // An alarm that starts while panned shows the vessel and its ring at once.
+      if (alarm_ && !was && panned_)
+        centre_due_ = true;
       dirty_ = true;
     } else if (route_ && path == active_route_path_) {
       // {href: "/resources/routes/<id>", pointIndex, pointTotal, reverse}, or null (no route).
@@ -249,7 +314,37 @@ class ChartWidget : public Widget {
   void tick(uint32_t now) override {
     if (view_ == nullptr)
       return;
+    if (pressed_ || pinching_)
+      touch_ms_ = now;
+    pinch_(now);
+    if (pan_dx_ != 0 || pan_dy_ != 0) {
+      if (!drag_started_ && std::abs(pan_dx_) + std::abs(pan_dy_) >= DRAG_START)
+        drag_started_ = true;
+      if (pinch_lock_) {
+        pan_dx_ = pan_dy_ = 0;  // two fingers: the first one's movement isn't a drag
+      } else if (drag_started_) {
+        pan_by_(pan_dx_, pan_dy_, now);
+        pan_dx_ = pan_dy_ = 0;
+        dragged_ = true;
+      }
+    }
+    if (!pressed_ && !drag_started_)
+      pan_dx_ = pan_dy_ = 0;  // a tap, not a drag
+    if (dragged_ && !pressed_) {
+      dragged_ = false;
+      if (panned_)
+        ESP_LOGI(TAG, "Chart %s: panned to %.4f %.4f", id_.c_str(), centre_lat_, centre_lon_);
+    }
+    if (centre_due_ || (panned_ && !pressed_ && now - touch_ms_ > pan_return_ms_)) {
+      centre_due_ = false;
+      if (panned_) {
+        panned_ = false;
+        ESP_LOGI(TAG, "Chart %s: centred on the vessel", id_.c_str());
+        dirty_ = true;
+      }
+    }
     if (zoom_step_ != 0) {
+      touch_ms_ = now;
       const int z = std::max(MIN_ZOOM, std::min(MAX_ZOOM, zoom_ + zoom_step_));
       zoom_step_ = 0;
       if (z != zoom_) {
@@ -268,13 +363,15 @@ class ChartWidget : public Widget {
       next_stale_ = next_stale;
       dirty_ = true;
     }
-    if (has_position_)
+    // Not while fingers drag or pinch: tiles only passed over aren't fetched.
+    const bool busy = pressed_ || pinching_;
+    if (has_position_ && !busy)
       want_tiles_(now);
     if (store_->version() != store_version_) {
       store_version_ = store_->version();
       dirty_ = true;
     }
-    if (!dirty_ || now - last_draw_ms_ < DRAW_MS)
+    if (!dirty_ || now - last_draw_ms_ < (busy ? DRAG_DRAW_MS : DRAW_MS))
       return;
     dirty_ = false;
     last_draw_ms_ = now;
@@ -286,17 +383,54 @@ class ChartWidget : public Widget {
       zoom_step_ = +1;
     else if (part == "zoom_out")
       zoom_step_ = -1;
-    else
+    else if (part == "centre")
+      centre_due_ = true;
+    else if (part.rfind("pan:", 0) == 0) {
+      // A drag of dx, dy pixels, for the e2e (ADR-0059).
+      int dx = 0, dy = 0;
+      if (std::sscanf(part.c_str() + 4, "%d,%d", &dx, &dy) == 2 && pannable_()) {
+        pan_by_(dx, dy, millis());
+        dragged_ = true;
+      } else {
+        ESP_LOGW(TAG, "Chart %s: can't pan \"%s\"", id_.c_str(), part.c_str());
+      }
+    } else if (part == "pinch:end") {
+      // Lifts a held test pinch (ADR-0059).
+      if (pinching_) {
+        pinch_hold_ = false;
+        end_pinch_();
+      }
+    } else if (part.rfind("pinch:", 0) == 0) {
+      // A pinch of `scale` about the middle, for the e2e; ":hold" keeps the fingers down.
+      double scale = 0;
+      char hold[8] = {0};
+      const int n = std::sscanf(part.c_str() + 6, "%lf:%7s", &scale, hold);
+      if (n >= 1 && scale > 0 && view_ != nullptr && has_position_ && !pinching_) {
+        start_pinch_(1.0, 0, 0);
+        scale_ = esphelm::chart_view::clamp_scale(zoom_, scale);
+        dirty_ = true;
+        if (n == 2 && std::strcmp(hold, "hold") == 0)
+          pinch_hold_ = true;
+        else
+          end_pinch_();
+      } else {
+        ESP_LOGW(TAG, "Chart %s: can't pinch \"%s\"", id_.c_str(), part.c_str());
+      }
+    } else
       ESP_LOGW(TAG, "Chart %s: no button \"%s\"", id_.c_str(), part.c_str());
   }
 
  protected:
-  lv_obj_t *button_(const char *text, int step) {
-    lv_obj_t *btn = lv_button_create(area_);
+  void style_button_(lv_obj_t *btn) {
     lv_obj_set_style_bg_color(btn, colors_.background, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(btn, LV_OPA_80, LV_PART_MAIN);
     lv_obj_set_style_radius(btn, 10, LV_PART_MAIN);
     lv_obj_set_style_shadow_width(btn, 0, LV_PART_MAIN);
+  }
+
+  lv_obj_t *button_(const char *text, int step) {
+    lv_obj_t *btn = lv_button_create(area_);
+    style_button_(btn);
     lv_obj_t *l = label(btn, fonts_.label, colors_.text, text);
     lv_obj_center(l);
     lv_obj_set_user_data(btn, reinterpret_cast<void *>(static_cast<intptr_t>(step)));
@@ -312,11 +446,118 @@ class ChartWidget : public Widget {
     return btn;
   }
 
+  /// The middle of the view: the vessel, or where the chart was panned to (ADR-0059).
+  double view_lat_() const { return panned_ ? centre_lat_ : lat_; }
+  double view_lon_() const { return panned_ ? centre_lon_ : lon_; }
+  bool pannable_() const { return view_ != nullptr && has_position_ && !small_; }
+
+  /// The finger on the map: pressed, dragging (pixels since the last event) or lifted.
+  void touch_(lv_event_t *e) {
+    const lv_event_code_t code = lv_event_get_code(e);
+    if (code == LV_EVENT_PRESSED) {
+      pressed_ = true;
+      drag_started_ = false;
+    } else if (code == LV_EVENT_PRESSING) {
+      if (!pannable_() || pinch_lock_)
+        return;
+      lv_point_t v;
+      lv_indev_get_vect(lv_indev_active(), &v);
+      pan_dx_ += v.x;
+      pan_dy_ += v.y;
+    } else if (code == LV_EVENT_RELEASED || code == LV_EVENT_PRESS_LOST) {
+      pressed_ = false;
+    }
+  }
+
+  /// Two fingers on the chart (ESPHome's LVGL sees only one, so the runtime's touchscreen
+  /// listener gives both): a pinch scales the map until fewer than two are down, then the chart
+  /// takes the nearest zoom level (ADR-0059).
+  void pinch_(uint32_t now) {
+    if (fingers_ == nullptr || pinch_hold_)
+      return;
+    const Fingers &f = *fingers_;
+    if (f.count == 0)
+      pinch_lock_ = false;
+    const double d = std::hypot(static_cast<double>(f.x[1] - f.x[0]), static_cast<double>(f.y[1] - f.y[0]));
+    if (!pinching_) {
+      if (f.count < 2 || !has_position_ || !lv_obj_is_visible(view_))
+        return;
+      lv_area_t box;
+      lv_obj_get_coords(view_, &box);
+      for (int i = 0; i < 2; i++) {
+        if (f.x[i] < box.x1 || f.x[i] > box.x2 || f.y[i] < box.y1 || f.y[i] > box.y2)
+          return;
+      }
+      if (d < PINCH_MIN)
+        return;
+      start_pinch_(d, (f.x[0] + f.x[1]) / 2.0 - (box.x1 + box.x2 + 1) / 2.0,
+                   (f.y[0] + f.y[1]) / 2.0 - (box.y1 + box.y2 + 1) / 2.0);
+      return;
+    }
+    if (f.count < 2) {
+      end_pinch_();
+      return;
+    }
+    scale_ = esphelm::chart_view::clamp_scale(zoom_, d / pinch_d0_);
+    if (!pinch_follow_) {
+      // About the fingers: the map point under them stays under them, also when they move.
+      lv_area_t box;
+      lv_obj_get_coords(view_, &box);
+      double cx, cy;
+      esphelm::chart_view::focus_centre(pinch_c0x_, pinch_c0y_, pinch_m0x_, pinch_m0y_,
+                                        (f.x[0] + f.x[1]) / 2.0 - (box.x1 + box.x2 + 1) / 2.0,
+                                        (f.y[0] + f.y[1]) / 2.0 - (box.y1 + box.y2 + 1) / 2.0, scale_, TILE, cx, cy);
+      tile_to_latlon(cx, cy, zoom_, centre_lat_, centre_lon_);
+    }
+    touch_ms_ = now;
+    dirty_ = true;
+  }
+
+  /// A pinch starts with the fingers d0 apart, their midpoint m0 from the middle of the view. A
+  /// chart following the vessel (or too small to pan) zooms about the vessel and keeps
+  /// following; a panned one zooms about the fingers.
+  void start_pinch_(double d0, double m0x, double m0y) {
+    pinching_ = true;
+    pinch_lock_ = true;
+    pinch_d0_ = d0;
+    pinch_m0x_ = m0x;
+    pinch_m0y_ = m0y;
+    pinch_follow_ = !panned_ || small_;
+    latlon_to_tile(view_lat_(), view_lon_(), zoom_, pinch_c0x_, pinch_c0y_);
+    pan_dx_ = pan_dy_ = 0;
+    scale_ = 1.0;
+  }
+
+  void end_pinch_() {
+    const int z = esphelm::chart_view::zoom_after(zoom_, scale_);
+    pinching_ = false;
+    scale_ = 1.0;
+    if (z != zoom_) {
+      ESP_LOGI(TAG, "Chart %s: zoom %d", id_.c_str(), z);
+      zoom_ = z;
+    }
+    dirty_ = true;
+  }
+
+  /// Moves the map dx, dy pixels with the finger: the middle of the view the other way.
+  void pan_by_(int32_t dx, int32_t dy, uint32_t now) {
+    if (!pannable_())
+      return;
+    double fx, fy;
+    latlon_to_tile(view_lat_(), view_lon_(), zoom_, fx, fy);
+    tile_to_latlon(fx - static_cast<double>(dx) / TILE, fy - static_cast<double>(dy) / TILE, zoom_, centre_lat_,
+                   centre_lon_);
+    panned_ = true;
+    touch_ms_ = now;
+    dirty_ = true;
+  }
+
   /// The map tiles covering the view: columns x0..x1 and rows y0..y1 (unwrapped), and the
-  /// vessel's fractional tile position, which is the middle of the view.
+  /// fractional tile position of the middle of the view.
   void cover_(double &fx, double &fy, int &x0, int &x1, int &y0, int &y1) const {
-    latlon_to_tile(lat_, lon_, zoom_, fx, fy);
-    const double hw = view_w_ / 2.0 / TILE, hh = view_h_ / 2.0 / TILE;
+    latlon_to_tile(view_lat_(), view_lon_(), zoom_, fx, fy);
+    const double ts = TILE * scale_;  // a map tile's size on screen (a pinch scales it)
+    const double hw = view_w_ / 2.0 / ts, hh = view_h_ / 2.0 / ts;
     x0 = static_cast<int>(std::floor(fx - hw));
     x1 = static_cast<int>(std::floor(fx + hw));
     y0 = static_cast<int>(std::floor(fy - hh));
@@ -340,19 +581,30 @@ class ChartWidget : public Widget {
   void view_point_(double lat, double lon, int32_t &vx, int32_t &vy) const {
     double fx, fy, vfx, vfy;
     latlon_to_tile(lat, lon, zoom_, fx, fy);
-    latlon_to_tile(lat_, lon_, zoom_, vfx, vfy);
-    vx = static_cast<int32_t>(std::lround(view_w_ / 2.0 + (fx - vfx) * TILE));
-    vy = static_cast<int32_t>(std::lround(view_h_ / 2.0 + (fy - vfy) * TILE));
+    latlon_to_tile(view_lat_(), view_lon_(), zoom_, vfx, vfy);
+    vx = static_cast<int32_t>(std::lround(view_w_ / 2.0 + (fx - vfx) * TILE * scale_));
+    vy = static_cast<int32_t>(std::lround(view_h_ / 2.0 + (fy - vfy) * TILE * scale_));
   }
 
-  /// Metres on the ground per screen pixel at the vessel's latitude.
-  double metres_per_pixel_() const { return 156543.03392 * std::cos(lat_ * M_PI / 180.0) / std::ldexp(1.0, zoom_); }
+  /// Metres on the ground per screen pixel at the latitude of the middle of the view.
+  double metres_per_pixel_() const {
+    return 156543.03392 * std::cos(view_lat_() * M_PI / 180.0) / std::ldexp(1.0, zoom_) / scale_;
+  }
 
   void redraw_() {
     char text[96];
-    if (!has_position_)
+    if (!has_position_) {
       std::snprintf(text, sizeof(text), "no position   z%d", zoom_);
-    else
+    } else if (panned_) {
+      // The middle of the view and how far it is from the vessel.
+      const double dlat = (centre_lat_ - lat_) * M_PI / 180.0;
+      double dlon = centre_lon_ - lon_;
+      dlon = (dlon > 180 ? dlon - 360 : dlon < -180 ? dlon + 360 : dlon) * M_PI / 180.0;
+      const double nm = 6371000.0 * std::hypot(dlat, dlon * std::cos((centre_lat_ + lat_) * M_PI / 360.0)) / 1852.0;
+      std::snprintf(text, sizeof(text), "%.4f %c  %.4f %c   z%d   view %.*f nm", std::fabs(centre_lat_),
+                    centre_lat_ >= 0 ? 'N' : 'S', std::fabs(centre_lon_), centre_lon_ >= 0 ? 'E' : 'W', zoom_,
+                    nm < 10 ? 2 : nm < 100 ? 1 : 0, nm);
+    } else
       std::snprintf(text, sizeof(text), "%.4f %c  %.4f %c   z%d%s", std::fabs(lat_), lat_ >= 0 ? 'N' : 'S',
                     std::fabs(lon_), lon_ >= 0 ? 'E' : 'W', zoom_, stale_ ? "   position stale" : "");
     if (shown_ != text) {
@@ -368,6 +620,10 @@ class ChartWidget : public Widget {
       lv_obj_add_flag(banner_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_set_style_border_color(area_, colors_.zone[2], LV_PART_MAIN);
     lv_obj_set_style_border_width(area_, alarm && small_ ? 4 : 0, LV_PART_MAIN);
+    if (panned_ && !small_)
+      lv_obj_remove_flag(centre_, LV_OBJ_FLAG_HIDDEN);
+    else
+      lv_obj_add_flag(centre_, LV_OBJ_FLAG_HIDDEN);
     lv_obj_invalidate(view_);
   }
 
@@ -377,22 +633,42 @@ class ChartWidget : public Widget {
     cover_(fx, fy, x0, x1, y0, y1);
     const int n = 1 << zoom_;
     const double cx = (box.x1 + box.x2 + 1) / 2.0, cy = (box.y1 + box.y2 + 1) / 2.0;
+    const double ts = TILE * scale_;
     lv_draw_image_dsc_t img;
     lv_draw_image_dsc_init(&img);
+    if (scale_ != 1.0) {
+      img.scale_x = img.scale_y = static_cast<int32_t>(std::lround(LV_SCALE_NONE * scale_));
+      img.pivot = {0, 0};
+    }
     if (night_) {
       // Daylight chart colours would ruin night vision: darken and tint them red.
       img.recolor = lv_color_hex(0x300000);
       img.recolor_opa = LV_OPA_70;
     }
+    // A map tile not there (yet, or the chart has none) is an empty square, its top and left
+    // edge drawn, so a drag shows how far the map moved before its tiles arrive (ADR-0059).
+    lv_draw_rect_dsc_t grid;
+    lv_draw_rect_dsc_init(&grid);
+    grid.bg_opa = LV_OPA_TRANSP;
+    grid.border_color = colors_.muted;
+    grid.border_opa = LV_OPA_COVER;
+    grid.border_width = 2;
+    grid.border_side = static_cast<lv_border_side_t>(LV_BORDER_SIDE_TOP | LV_BORDER_SIDE_LEFT);
     for (int ty = std::max(0, y0); ty <= std::min(n - 1, y1); ty++) {
       for (int tx = x0; tx <= x1; tx++) {
         const lv_image_dsc_t *tile = store_->get(chart_, zoom_, (tx % n + n) % n, ty);
-        if (tile == nullptr)
-          continue;  // not there (yet): the tile background shows
-        const int32_t left = static_cast<int32_t>(std::lround(cx + (tx - fx) * TILE));
-        const int32_t top = static_cast<int32_t>(std::lround(cy + (ty - fy) * TILE));
-        img.src = tile;
+        const int32_t left = static_cast<int32_t>(std::lround(cx + (tx - fx) * ts));
+        const int32_t top = static_cast<int32_t>(std::lround(cy + (ty - fy) * ts));
+        if (tile == nullptr) {
+          const int32_t right = static_cast<int32_t>(std::lround(cx + (tx + 1 - fx) * ts)) - 1;
+          const int32_t bottom = static_cast<int32_t>(std::lround(cy + (ty + 1 - fy) * ts)) - 1;
+          lv_area_t g{left, top, right, bottom};
+          lv_draw_rect(layer, &grid, &g);
+          continue;
+        }
+        // The image keeps its own size; a pinch scales it about its top left corner.
         lv_area_t a{left, top, left + TILE - 1, top + TILE - 1};
+        img.src = tile;
         lv_draw_image(layer, &img, &a);
       }
     }
@@ -436,16 +712,34 @@ class ChartWidget : public Widget {
     }
     if (route_ && has_next_)
       draw_waypoint_(layer, box);
-    // Vessel: an arrowhead pointing along the heading (north up), in the middle of the view.
-    const double cx = (box.x1 + box.x2) / 2.0, cy = (box.y1 + box.y2) / 2.0;
+    // Vessel: an arrowhead pointing along the heading (north up), in the middle of the view; on
+    // a panned chart where it is, or an arrow at the edge pointing to it (ADR-0059).
     const double s = std::max<int32_t>(small_ ? 10 : 18, std::min(view_w_, view_h_) / 16);
+    // Red (the alarm zone's colour), which stands out on the blues of a chart by day.
+    const lv_color_t vessel = stale_ ? colors_.muted : colors_.zone[static_cast<int>(esphelm::ZoneState::ALARM)];
     const double h = (has_heading_ ? heading_ : 0.0);
+    if (!panned_) {
+      draw_vessel_(layer, (box.x1 + box.x2) / 2.0, (box.y1 + box.y2) / 2.0, s, h, vessel);
+      return;
+    }
+    int32_t vx, vy;
+    view_point_(lat_, lon_, vx, vy);
+    if (vx >= s && vy >= s && vx <= view_w_ - s && vy <= view_h_ - s) {
+      draw_vessel_(layer, box.x1 + vx, box.y1 + vy, s, h, vessel);
+      return;
+    }
+    // Clear of the buttons, as the waypoint's arrow.
+    const double inset = std::max<int32_t>(48, std::min(view_w_, view_h_) / 9) + 8 + s * 0.6;
+    const auto at = esphelm::chart_route::edge_arrow(vx - view_w_ / 2.0, vy - view_h_ / 2.0, view_w_, view_h_, inset);
+    draw_pointer_(layer, box.x1 + at.x, box.y1 + at.y, at.angle, s * 0.8, vessel, lv_color_black());
+  }
+
+  /// The vessel's notched arrowhead of size `s` at cx, cy, along heading `h`.
+  void draw_vessel_(lv_layer_t *layer, double cx, double cy, double s, double h, lv_color_t color) {
     auto at = [&](double ang, double r) {
       return lv_point_precise_t{static_cast<lv_value_precise_t>(cx + std::sin(h + ang) * r),
                                 static_cast<lv_value_precise_t>(cy - std::cos(h + ang) * r)};
     };
-    // Red (the alarm zone's colour), which stands out on the blues of a chart by day.
-    const lv_color_t vessel = stale_ ? colors_.muted : colors_.zone[static_cast<int>(esphelm::ZoneState::ALARM)];
     lv_draw_triangle_dsc_t t;
     lv_draw_triangle_dsc_init(&t);
     t.opa = LV_OPA_COVER;
@@ -459,12 +753,34 @@ class ChartWidget : public Widget {
     lv_draw_triangle(layer, &t);
     t.p[1] = at(-2.5, s * 0.8 + o * 1.3);
     lv_draw_triangle(layer, &t);
-    t.color = vessel;
+    t.color = color;
     t.p[0] = at(0, s);
     t.p[1] = at(2.5, s * 0.8);
     t.p[2] = at(M_PI, s * 0.25);
     lv_draw_triangle(layer, &t);
     t.p[1] = at(-2.5, s * 0.8);
+    lv_draw_triangle(layer, &t);
+  }
+
+  /// A small arrow of size `s` at x, y (screen) pointing along `angle`, with an outline.
+  void draw_pointer_(lv_layer_t *layer, double x, double y, double angle, double s, lv_color_t color,
+                     lv_color_t outline) {
+    auto pt = [&](double ang, double r) {
+      return lv_point_precise_t{static_cast<lv_value_precise_t>(x + std::sin(angle + ang) * r),
+                                static_cast<lv_value_precise_t>(y - std::cos(angle + ang) * r)};
+    };
+    lv_draw_triangle_dsc_t t;
+    lv_draw_triangle_dsc_init(&t);
+    t.opa = LV_OPA_COVER;
+    t.color = outline;
+    t.p[0] = pt(0, s * 1.35);
+    t.p[1] = pt(2.45, s * 1.05);
+    t.p[2] = pt(-2.45, s * 1.05);
+    lv_draw_triangle(layer, &t);
+    t.color = color;
+    t.p[0] = pt(0, s);
+    t.p[1] = pt(2.45, s * 0.7);
+    t.p[2] = pt(-2.45, s * 0.7);
     lv_draw_triangle(layer, &t);
   }
 
@@ -557,7 +873,14 @@ class ChartWidget : public Widget {
     // the edge) and so of the position line too; on a small chart, of the edge only.
     const double inset = small_ ? s * 1.6 : std::max<int32_t>(48, d / 9) + 8 + s;
     const auto at = esphelm::chart_route::edge_arrow(wx - cx, wy - cy, view_w_, view_h_, inset);
-    line_(layer, box, cx, cy, at.x, at.y, 2, color, LV_OPA_70);
+    if (panned_) {
+      // From the vessel wherever it is to the waypoint itself, clipped to the view (ADR-0059).
+      int32_t vx, vy;
+      view_point_(lat_, lon_, vx, vy);
+      line_(layer, box, vx, vy, wx, wy, 2, color, LV_OPA_70);
+    } else {
+      line_(layer, box, cx, cy, at.x, at.y, 2, color, LV_OPA_70);
+    }
     double lx, ly;  // where the distance goes
     if (at.on_screen) {
       const int32_t r = static_cast<int32_t>(s * 0.8);
@@ -574,24 +897,8 @@ class ChartWidget : public Widget {
       ly = wy + r + s * 0.9;
     } else {
       const double ux = std::sin(at.angle), uy = -std::cos(at.angle);
-      auto pt = [&](double ang, double r) {
-        return lv_point_precise_t{static_cast<lv_value_precise_t>(box.x1 + at.x + std::sin(at.angle + ang) * r),
-                                  static_cast<lv_value_precise_t>(box.y1 + at.y - std::cos(at.angle + ang) * r)};
-      };
-      lv_draw_triangle_dsc_t t;
-      lv_draw_triangle_dsc_init(&t);
-      t.opa = LV_OPA_COVER;
       // A background-coloured outline, so the arrow stands out on any chart.
-      t.color = colors_.background;
-      t.p[0] = pt(0, s * 1.35);
-      t.p[1] = pt(2.45, s * 1.05);
-      t.p[2] = pt(-2.45, s * 1.05);
-      lv_draw_triangle(layer, &t);
-      t.color = color;
-      t.p[0] = pt(0, s);
-      t.p[1] = pt(2.45, s * 0.7);
-      t.p[2] = pt(-2.45, s * 0.7);
-      lv_draw_triangle(layer, &t);
+      draw_pointer_(layer, box.x1 + at.x, box.y1 + at.y, at.angle, s, color, colors_.background);
       lx = at.x - ux * s * 2.4;
       ly = at.y - uy * s * 2.4;
     }
@@ -639,10 +946,22 @@ class ChartWidget : public Widget {
   uint32_t store_version_{0};
 
   lv_obj_t *view_{nullptr}, *banner_{nullptr}, *info_{nullptr}, *message_{nullptr};
-  lv_obj_t *zoom_in_{nullptr}, *zoom_out_{nullptr};
+  lv_obj_t *zoom_in_{nullptr}, *zoom_out_{nullptr}, *centre_{nullptr};
   int32_t view_w_{0}, view_h_{0};
   bool small_{false};
   int zoom_step_{0};
+  // Panning (ADR-0059): the middle of the view while panned; finger state from the LVGL events,
+  // applied in tick().
+  bool panned_{false}, pressed_{false}, dragged_{false}, drag_started_{false}, centre_due_{false};
+  // Pinch to zoom (ADR-0059): the fingers from the runtime, the map's scale while pinching, and
+  // where the pinch started.
+  const Fingers *fingers_{nullptr};
+  bool pinching_{false}, pinch_lock_{false}, pinch_hold_{false}, pinch_follow_{true};
+  double scale_{1.0}, pinch_d0_{1.0}, pinch_m0x_{0}, pinch_m0y_{0}, pinch_c0x_{0}, pinch_c0y_{0};
+  double centre_lat_{0}, centre_lon_{0};
+  int32_t pan_dx_{0}, pan_dy_{0};
+  uint32_t touch_ms_{0};
+  uint32_t pan_return_ms_{PAN_RETURN_MS};
 
   double lat_{0}, lon_{0}, heading_{0}, anchor_lat_{0}, anchor_lon_{0}, anchor_radius_{0};
   bool has_position_{false}, has_heading_{false}, has_anchor_{false}, alarm_{false}, stale_{true};

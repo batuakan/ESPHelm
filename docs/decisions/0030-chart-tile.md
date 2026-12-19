@@ -31,6 +31,8 @@ Status: **Accepted** (2026-11-08). Supersedes ADR-0012's page kind and per-page 
 - **From 260 px:** the position line.
 - **Below 200 px:** an anchor alarm frames the tile in red instead of the banner. The alarm banner above the page (ADR-0014) names it.
 
+Panning by a drag and the grid of missing map tiles: ADR-0059.
+
 ## Consequences
 - **Memory:** a fixed budget whatever the number of chart tiles, instead of 3.2 MB per chart. One full-screen chart at 720×720 needs up to 16 tiles (2 MB), against 3.2 MB before.
 - **Drawing cost:** up to 16 (720×720) or 30 (1280×800) image draws per refresh instead of one big image, the same pixels from PSRAM. Checked on the desktop; the P4 check is hardware step 28.

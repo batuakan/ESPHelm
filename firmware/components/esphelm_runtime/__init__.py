@@ -199,6 +199,12 @@ async def to_code(config):
     # The layout's settings.rotation (ADR-0028): ESPHome's LVGL turns the picture and touch at
     # runtime once `rotation:` is in its config. Software rotation needs a second draw buffer, so
     # a board without the RAM leaves it out (the C3).
+    # Every finger on the touchscreen (chart pinch, ADR-0059): ESPHome's LVGL is handed only the
+    # first, so the runtime listens to the board's touchscreen too.
+    touch_confs = CORE.config.get("touchscreen") or []
+    if touch_confs:
+        cg.add_define("USE_ESPHELM_TOUCHSCREEN")
+        cg.add(var.set_touchscreen(await cg.get_variable(touch_confs[0][CONF_ID])))
     lvgl_confs = CORE.config.get("lvgl") or []
     if lvgl_confs and CONF_ROTATION in lvgl_confs[0]:
         cg.add_define("USE_ESPHELM_ROTATION")
