@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "id": "chart-orientation",
+  "name": "Charts heading up and course up",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "heading",
+      "title": "Heading up",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "chart",
+          "id": "heading-map",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "chart": "test-chart",
+          "orientation": "heading"
+        }
+      ]
+    },
+    {
+      "kind": "grid",
+      "id": "course",
+      "title": "Course up",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "chart",
+          "id": "course-map",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "chart": "test-chart",
+          "orientation": "course",
+          "zoom": 14,
+          "config": {
+            "headingPath": "navigation.headingTrue",
+            "cogPath": "navigation.courseOverGroundTrue",
+            "sogPath": "navigation.speedOverGround"
+          }
+        }
+      ]
+    },
+    {
+      "kind": "grid",
+      "id": "north",
+      "title": "North up",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "chart",
+          "id": "north-map",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "chart": "test-chart",
+          "orientation": "north"
+        }
+      ]
+    }
+  ]
+}

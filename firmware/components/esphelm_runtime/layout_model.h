@@ -135,12 +135,18 @@ struct AlarmsConfig {
 };
 
 /// Chart tile settings (ADR-0030): which SignalK chart, zoom, and the paths it follows.
+/// Which way is up on a chart (ADR-0060), in the order of CHART_ORIENTATIONS in the schema.
+enum class ChartOrientation : uint8_t { NORTH, HEADING, COURSE };
+
 struct ChartConfig {
   std::string chart;
   int zoom{15};
   bool anchor{true};
+  ChartOrientation orientation{ChartOrientation::NORTH};
   std::string position_path{"navigation.position"};
   std::string heading_path{"navigation.headingTrue"};
+  std::string cog_path{"navigation.courseOverGroundTrue"};
+  std::string sog_path{"navigation.speedOverGround"};
   std::string anchor_position_path{"navigation.anchor.position"};
   std::string anchor_radius_path{"navigation.anchor.maxRadius"};
   std::string anchor_alarm_path{"notifications.navigation.anchor"};

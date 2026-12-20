@@ -732,6 +732,8 @@ bool EsphelmRuntime::apply_(const std::string &body, const std::string &etag, bo
   this->forecast_next_ms_ = 0;  // its tiles may ask for more days now
   this->tide_next_ms_ = 0;      // a tide tile may be new
 #ifdef USE_ESPHELM_CHARTS
+  // A new layout brings each chart's own orientation back (ADR-0060).
+  this->charts_.forget_orientations();
   // Map tiles are kept across pages while the layout has charts (ADR-0030).
   bool charts = false;
   for (const auto &p : this->layout_.pages)

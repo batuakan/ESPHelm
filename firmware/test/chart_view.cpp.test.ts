@@ -1,6 +1,7 @@
 /**
  * The chart tile's pinch to zoom maths (esphelm_chart_view.h, ADR-0059): the zoom a pinch ends
- * at, how far it may scale, and the middle of the view that keeps the map under the fingers.
+ * at, how far it may scale, and the middle of the view that keeps the map under the fingers. And
+ * heading up / course up (ADR-0060): turning offsets, when the map turns, when course up holds.
  * Built with g++.
  */
 import { execFileSync } from 'node:child_process';
@@ -103,5 +104,69 @@ ${body}
     expect(moved).toEqual([100.703125, 200.167969]);
     expect(under).toEqual([100.75, 200.125]);
     expect(still).toEqual([100.5, 200.25]);
+  });
+
+  it('turns map offsets so the direction up points up', () => {
+    const out = run(
+      [
+        '  double x, y, mx, my;',
+        // Heading 90 deg (east up): a point east of the vessel is straight above it.
+        '  to_screen(100, 0, M_PI / 2, x, y);',
+        '  std::printf("%.3f %.3f\\n", x, y);',
+        // Heading 60 deg: a point 60 deg off north, 100 px away, is straight above.
+        '  to_screen(100 * std::sin(M_PI / 3), -100 * std::cos(M_PI / 3), M_PI / 3, x, y);',
+        '  std::printf("%.3f %.3f\\n", x, y);',
+        // North up leaves it.
+        '  to_screen(30, -40, 0, x, y);',
+        '  std::printf("%.3f %.3f\\n", x, y);',
+        // to_map undoes to_screen.
+        '  to_screen(37, -12, 2.3, x, y);',
+        '  to_map(x, y, 2.3, mx, my);',
+        '  std::printf("%.3f %.3f\\n", mx, my);',
+      ].join('\n'),
+    );
+    const rows = out
+      .trim()
+      .split('\n')
+      .map((l) => l.split(' ').map((v) => Number(v) + 0));
+    expect(rows).toEqual([
+      [0, -100],
+      [0, -100],
+      [30, -40],
+      [37, -12],
+    ]);
+  });
+
+  it('turns the map by 2 degrees or more, at most every 250 ms', () => {
+    const deg = (d: number) => `${d} * M_PI / 180`;
+    const cases: [string, string, number, number, number][] = [
+      [deg(10), deg(11), 0, 1000, 0], // 1 deg: not yet
+      [deg(10), deg(12.5), 0, 1000, 1],
+      [deg(10), deg(13), 900, 1000, 0], // too soon
+      [deg(10), deg(13), 750, 1000, 1],
+      [deg(359), deg(1.5), 0, 1000, 1], // across north: 2.5 deg
+      [deg(359), deg(0.5), 0, 1000, 0], // across north: 1.5 deg
+    ];
+    const out = run(
+      cases
+        .map(
+          ([a, b, last, now]) =>
+            `  std::printf("%d\\n", turn_due(${a}, ${b}, ${last}, ${now}) ? 1 : 0);`,
+        )
+        .join('\n'),
+    );
+    expect(out.trim().split('\n').map(Number)).toEqual(cases.map((c) => c[4]));
+  });
+
+  it('holds course up below 1 kn', () => {
+    const out = run(
+      [
+        '  std::printf("%d\\n", course_hold(true, 0.2) ? 1 : 0);',
+        '  std::printf("%d\\n", course_hold(true, 2.6) ? 1 : 0);',
+        '  std::printf("%d\\n", course_hold(false, 0.2) ? 1 : 0);',
+        '  std::printf("%d\\n", course_hold(true, std::numeric_limits<double>::quiet_NaN()) ? 1 : 0);',
+      ].join('\n'),
+    );
+    expect(out.trim().split('\n').map(Number)).toEqual([1, 0, 0, 0]);
   });
 });

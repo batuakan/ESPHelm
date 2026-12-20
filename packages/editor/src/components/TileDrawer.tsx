@@ -47,6 +47,7 @@ import {
   type AutopilotMode,
   type AutopilotTile,
   type ChartTile,
+  type ChartOrientationName,
   type DataItem,
   type BarTile,
   type EngineSlotName,
@@ -1701,13 +1702,15 @@ function HeadingTapeFields(
 }
 
 const CHART_PATHS: {
-  key: keyof Omit<typeof CHART_DEFAULTS, 'zoom' | 'anchor' | 'route'>;
+  key: keyof Omit<typeof CHART_DEFAULTS, 'zoom' | 'anchor' | 'route' | 'orientation'>;
   label: string;
   anchor?: boolean;
   route?: boolean;
 }[] = [
   { key: 'positionPath', label: 'Position' },
   { key: 'headingPath', label: 'Heading' },
+  { key: 'cogPath', label: 'Course over ground (course up)' },
+  { key: 'sogPath', label: 'Speed over ground (course up holds below 1 kn)' },
   { key: 'anchorPositionPath', label: 'Anchor position', anchor: true },
   { key: 'anchorRadiusPath', label: 'Anchor alarm radius (m)', anchor: true },
   { key: 'anchorAlarmPath', label: 'Anchor alarm notification', anchor: true },
@@ -1729,7 +1732,14 @@ export function ChartDrawer(
     supported: boolean;
     /** What the display will draw at this size (CHART_FIT). */
     sizeHint: string;
-    onChange(patch: { chart?: string; zoom?: number; anchor?: boolean; route?: boolean; config?: Patch }): void;
+    onChange(patch: {
+      chart?: string;
+      zoom?: number;
+      anchor?: boolean;
+      route?: boolean;
+      orientation?: ChartOrientationName;
+      config?: Patch;
+    }): void;
     onDelete(): void;
   },
 ) {
@@ -1775,6 +1785,25 @@ export function ChartDrawer(
           onChange={(e) => props.onChange({ zoom: e.target.value === '' ? undefined : Number(e.target.value) })}
           aria-label="Zoom"
         />
+      </label>
+      <label className="field">
+        <span>Orientation</span>
+        <select
+          value={page.orientation ?? CHART_DEFAULTS.orientation}
+          onChange={(e) => {
+            const o = e.target.value as ChartOrientationName;
+            props.onChange({ orientation: o === CHART_DEFAULTS.orientation ? undefined : o });
+          }}
+          aria-label="Orientation"
+        >
+          <option value="north">North up</option>
+          <option value="heading">Heading up</option>
+          <option value="course">Course up (COG)</option>
+        </select>
+        <small className="hint">
+          The compass button on the display switches between them. Without a heading or course the
+          display shows north up.
+        </small>
       </label>
       <label className="check">
         <input type="checkbox" checked={anchor} onChange={(e) => props.onChange({ anchor: e.target.checked })} />

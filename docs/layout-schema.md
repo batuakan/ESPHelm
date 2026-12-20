@@ -158,16 +158,19 @@ A `fixedBeat`/`fixedGybe` outside its range gives `OUT_OF_RANGE`, a fraction `IN
 The pixel numbers are for displays whose smallest font has a line height of 26 px or more (the 480x480 and 720x720 builds). A display with smaller fonts reaches each tier proportionally sooner, `fitPx(px, smallestLine)`: 140 and 81 px with the CYD's and the WT32-SC01's fonts (ADR-0051). The editor shows the expected tier for the selected display, from its reported fonts.
 
 ### Chart tiles
-A map (ADR-0012; a tile since ADR-0030, a page before): tiles of a SignalK chart centred on the vessel, north up, with the vessel, the anchor position, alarm radius and alarm when `anchor` is on, and the active route with the next waypoint when `route` is on (ADR-0037). Only displays with PSRAM render it; they list `chart` in `hello.widgets`, so the plugin refuses chart layouts for others. Several chart tiles can share a page or a layout: the display keeps one store of map tiles for all of them, so charts of the same chart and zoom cost no extra memory.
+A map (ADR-0012; a tile since ADR-0030, a page before): tiles of a SignalK chart centred on the vessel, north up, heading up or course up (ADR-0060), with the vessel, the anchor position, alarm radius and alarm when `anchor` is on, and the active route with the next waypoint when `route` is on (ADR-0037). Only displays with PSRAM render it; they list `chart` in `hello.widgets`, so the plugin refuses chart layouts for others. Several chart tiles can share a page or a layout: the display keeps one store of map tiles for all of them, so charts of the same chart and zoom cost no extra memory.
 
-`ChartTile`: `type: "chart"`, the common placement, `chart` (ChartId: `[A-Za-z0-9][A-Za-z0-9._-]*`, a SignalK chart identifier), `zoom?` (1–20), `anchor?` (boolean), `route?` (boolean) and `config?` with the paths below. Defaults are exported as `CHART_DEFAULTS`:
+`ChartTile`: `type: "chart"`, the common placement, `chart` (ChartId: `[A-Za-z0-9][A-Za-z0-9._-]*`, a SignalK chart identifier), `zoom?` (1–20), `anchor?` (boolean), `route?` (boolean), `orientation?` (`north`, `heading` or `course`) and `config?` with the paths below. Defaults are exported as `CHART_DEFAULTS`:
 
 | Field | Default |
 |---|---|
 | `zoom` | 15 |
 | `anchor` | true |
+| `orientation` | `north` |
 | `config.positionPath` | `navigation.position` |
 | `config.headingPath` | `navigation.headingTrue` |
+| `config.cogPath` | `navigation.courseOverGroundTrue` (course up) |
+| `config.sogPath` | `navigation.speedOverGround` (course up holds its angle below 1 kn) |
 | `config.anchorPositionPath` | `navigation.anchor.position` (null when the anchor is up) |
 | `config.anchorRadiusPath` | `navigation.anchor.maxRadius` (metres) |
 | `config.anchorAlarmPath` | `notifications.navigation.anchor` (alarm when `state` is not `normal`/`nominal`) |
@@ -179,7 +182,9 @@ A map (ADR-0012; a tile since ADR-0030, a page before): tiles of a SignalK chart
 
 **The route (ADR-0037):** the course delta only names the route; the display gets its points from the plugin (`GET /signalk/v1/api/esphelm/routes/:id`, at most `MAX_ROUTE_POINTS` = 500, thinned by the plugin). It draws the legs (those sailed faint), a dot per point, and the leg being sailed bold; the next waypoint is a ring, or an arrow at the edge pointing at it when it is off the chart (`edgeArrow()` in `src/chartRoute.ts`, mirrored in `esphelm_chart_route.h`, `fixtures/chart-route.cases.json`). Old firmware ignores `route` and the new paths.
 
-A bad or missing `chart` is `INVALID_ID` / `MISSING_FIELD` at `/pages/i/tiles/j/chart`; `zoom` outside 1–20 is `OUT_OF_RANGE`.
+**Orientation (ADR-0060):** `heading` turns the map so the heading points up, `course` so COG does; each while its value is fresh, north up without it. The display has a compass button that cycles the orientation, kept until the next layout. Old firmware ignores `orientation`, `cogPath` and `sogPath` and shows north up.
+
+A bad or missing `chart` is `INVALID_ID` / `MISSING_FIELD` at `/pages/i/tiles/j/chart`; `zoom` outside 1–20 is `OUT_OF_RANGE`; an `orientation` other than the three is `INVALID_VALUE`.
 
 **Size is the device's business** (`CHART_FIT`, generated into `esphelm_sizes.h`): the zoom buttons show from 200 px on the cell's shorter side and the position line and the distance to the next waypoint from 260 px; below 200 px an anchor alarm frames the tile in red instead of the banner (the alarm banner above the page names it).
 
@@ -639,6 +644,7 @@ See `packages/schema/fixtures/valid/`:
 - `tide-keel.json`: two tide tiles with the keel on the curve, one with its own shallow limit (ADR-0058).
 - `alarms.json`: a full-width alarms panel and a narrow one filtered to `notifications.electrical` without acknowledged alarms (ADR-0038).
 - `chart-route.json`: a chart with the route on (the default), one with every route path set, and one with `route: false` (ADR-0037).
+- `chart-orientation.json`: charts heading up, course up with its paths set, and north up (ADR-0060).
 - `chart-tiles.json`: a 2x2 chart beside a wind rose and a 1x1 chart of the same chart (they share their map tiles), and a value page.
 - `settings.json`: every display setting, with the second page as start page.
 - `position.json`: the four position formats, one with custom decimals.

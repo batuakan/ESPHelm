@@ -538,22 +538,55 @@ async function main(): Promise<void> {
       'a pinch keeps a chart following the vessel',
       fw.count(/Chart map: panned to/) === 1 && fw.count(centred) === 1,
     );
+    // ADR-0060: the compass button turns the chart heading up, then course up, then north up
+    // again. Heading up waits for a fresh heading, north up meanwhile.
+    tapChart('orientation');
+    check('the compass button picks heading up', await fw.waitLog(/Chart map: heading up/));
+    check('heading up waits for a fresh heading', !(await fw.waitLog(/Chart map: turned/, 2000)));
+    publish({
+      'navigation.headingTrue': 1.05, // 60 deg
+      'navigation.courseOverGroundTrue': 1.75, // 100 deg
+      'navigation.speedOverGround': 2.6,
+    });
+    check('a fresh heading turns the map', await fw.waitLog(/Chart map: turned/));
+    await sleep(6000); // the tiles of the circle around the view
+    await fw.screenshot('18d-chart-heading-up', shots);
+    tapChart('pan:0,100');
+    check(
+      'a turned chart pans with a drag',
+      await fw.waitLog(/Chart map: panned to 60\.\d+ 24\.\d+/, 5000, 2),
+    );
+    tapChart('centre');
+    check('and returns to the vessel', await fw.waitLog(centred, 5000, 2));
+    publish({
+      'navigation.headingTrue': 1.05,
+      'navigation.courseOverGroundTrue': 1.75,
+      'navigation.speedOverGround': 2.6,
+    });
+    tapChart('orientation');
+    check('the compass button picks course up', await fw.waitLog(/Chart map: course up/));
+    await sleep(3000);
+    await fw.screenshot('18e-chart-course-up', shots);
+    tapChart('orientation');
+    check('and north up again', await fw.waitLog(/Chart map: north up/));
+    check('the map is shown north up', await fw.waitLog(/Chart map: shown north up/));
+    publish({ 'navigation.headingTrue': 0.8 });
     tapChart('pan:0,200');
-    await fw.waitLog(/Chart map: panned to/, 5000, 2);
+    await fw.waitLog(/Chart map: panned to/, 5000, 3);
     check(
       'a panned chart returns to the vessel by itself',
-      !(await fw.waitLog(centred, 15000, 2)) && (await fw.waitLog(centred, 15000, 2)),
+      !(await fw.waitLog(centred, 15000, 3)) && (await fw.waitLog(centred, 15000, 3)),
     );
     // An anchor alarm that starts while panned shows the vessel at once.
     tapChart('pan:200,0');
-    await fw.waitLog(/Chart map: panned to/, 5000, 3);
+    await fw.waitLog(/Chart map: panned to/, 5000, 4);
     publish({
       'navigation.position': { latitude: 60.1508, longitude: 24.9497 },
       'notifications.navigation.anchor': { state: 'alarm', message: 'Anchor dragging' },
     });
     check(
       'an anchor alarm centres a panned chart on the vessel',
-      await fw.waitLog(centred, 3000, 3),
+      await fw.waitLog(centred, 3000, 4),
     );
     await sleep(4000);
     await fw.screenshot('19-chart-anchor-alarm', shots);

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "esphome/core/defines.h"
@@ -71,6 +72,27 @@ class ChartTileStore {
   /// Forget every tile and free their memory (a layout without charts).
   void clear();
 
+  /// The orientation picked on the display for a chart tile (ADR-0060), kept across page changes
+  /// until the layout changes; -1 when none was picked.
+  int orientation(const std::string &tile) const {
+    for (const auto &o : this->orientations_) {
+      if (o.first == tile)
+        return o.second;
+    }
+    return -1;
+  }
+  void set_orientation(const std::string &tile, int orientation) {
+    for (auto &o : this->orientations_) {
+      if (o.first == tile) {
+        o.second = static_cast<uint8_t>(orientation);
+        return;
+      }
+    }
+    this->orientations_.emplace_back(tile, static_cast<uint8_t>(orientation));
+  }
+  /// A new layout: back to each tile's own orientation.
+  void forget_orientations() { this->orientations_.clear(); }
+
   size_t loaded() const;
 
  protected:
@@ -118,6 +140,7 @@ class ChartTileStore {
   std::string route_loaded_;    // whose points route_ holds
   std::string route_etag_;
   std::vector<RoutePoint> route_;
+  std::vector<std::pair<std::string, uint8_t>> orientations_;
   bool route_due_{false};       // ask the plugin (again)
   bool route_in_flight_{false};
   uint32_t route_tag_{0};
