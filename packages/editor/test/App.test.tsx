@@ -655,6 +655,8 @@ describe('editor', { timeout: 20000 }, () => {
     expect(live.paths()).toEqual([
       'navigation.position',
       'navigation.headingTrue',
+      'navigation.courseOverGroundTrue',
+      'navigation.speedOverGround',
       'navigation.anchor.position',
       'navigation.anchor.maxRadius',
       'notifications.navigation.anchor',
@@ -689,6 +691,15 @@ describe('editor', { timeout: 20000 }, () => {
     expect(preview.querySelector('.chart-waypoint')).toBeNull();
     expect(live.paths()).not.toContain('navigation.course.nextPoint');
     fireEvent.click(within(drawer).getByLabelText(/Route and next waypoint/));
+    // Course up (ADR-0060): the map turns by the COG, the needle and the letter show it; north up
+    // until the COG arrives.
+    const tiles = () => screen.getByTestId('chart-chart-1-map').querySelector('.chart-tiles')!;
+    expect(tiles().getAttribute('transform')).toBeNull();
+    fireEvent.change(within(drawer).getByLabelText('Orientation'), { target: { value: 'course' } });
+    expect(tiles().getAttribute('transform')).toBeNull();
+    expect(screen.getByTestId('chart-compass-chart-1-map').textContent).toBe('C');
+    live.emit('navigation.courseOverGroundTrue', Math.PI / 2);
+    await waitFor(() => expect(tiles().getAttribute('transform')).toMatch(/^rotate\(-90 /));
     await screen.findByText('No problems');
     fireEvent.click(screen.getByRole('button', { name: 'Save & send' }));
     await screen.findByText(/Sent to/);
@@ -697,7 +708,9 @@ describe('editor', { timeout: 20000 }, () => {
       id: 'chart-1',
       title: 'Chart',
       grid: { cols: 1, rows: 1 },
-      tiles: [{ type: 'chart', id: 'chart-1-map', x: 0, y: 0, w: 1, h: 1, chart: 'sea', zoom: 12 }],
+      tiles: [
+        { type: 'chart', id: 'chart-1-map', x: 0, y: 0, w: 1, h: 1, chart: 'sea', zoom: 12, orientation: 'course' },
+      ],
     });
   });
 

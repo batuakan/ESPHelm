@@ -1,6 +1,6 @@
 # ADR-0059: Pan and pinch the chart tile
 
-Status: **Accepted** (2026-12-19). Extends ADR-0030.
+Status: **Accepted** (2026-12-19). Extends ADR-0030. Turned heading up or course up: ADR-0060.
 
 ## Context
 - **Always centred:** the chart tile follows the vessel. There's no way to look at the harbour ahead, the anchorage behind the point or the rest of a route.

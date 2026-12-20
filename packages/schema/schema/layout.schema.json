@@ -2086,6 +2086,23 @@
                         "route": {
                           "type": "boolean"
                         },
+                        "orientation": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "north"
+                            },
+                            {
+                              "type": "string",
+                              "const": "heading"
+                            },
+                            {
+                              "type": "string",
+                              "const": "course"
+                            }
+                          ],
+                          "description": "Which way is up: north, the heading or the course over ground."
+                        },
                         "config": {
                           "type": "object",
                           "properties": {
@@ -2096,6 +2113,18 @@
                               "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
                             },
                             "headingPath": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "cogPath": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "sogPath": {
                               "type": "string",
                               "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
                               "errorCode": "INVALID_PATH",

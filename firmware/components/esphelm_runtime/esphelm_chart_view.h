@@ -1,10 +1,13 @@
 #pragma once
 // The chart tile's pinch to zoom (ADR-0059): how far a pinch may scale the map, the zoom level it
-// ends at, and the middle of the view that keeps the map point under the fingers under them.
-// Pure maths, tested with g++ (firmware/test/chart_view.cpp.test.ts).
+// ends at, and the middle of the view that keeps the map point under the fingers under them. And
+// heading up / course up (ADR-0060): turning offsets between the map and the screen, when the map
+// turns, and when course up holds still. Pure maths, tested with g++
+// (firmware/test/chart_view.cpp.test.ts).
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 
 namespace esphelm {
 namespace chart_view {
@@ -37,6 +40,45 @@ inline void focus_centre(double c0x, double c0y, double m0x, double m0y, double 
   cx = px - mx / (tile * scale);
   cy = py - my / (tile * scale);
 }
+
+/// The map turns once the direction up moved this far (degrees) ...
+constexpr double TURN_STEP_DEG = 2.0;
+/// ... and at most this often (ms), so a compass that wanders by a degree doesn't redraw the map.
+constexpr uint32_t TURN_MS = 250;
+/// Course up holds its angle below this speed over ground (m/s, 1 kn): COG wanders when stopped.
+constexpr double HOLD_SOG = 0.5144;
+
+/// The smallest difference b - a between two angles in radians, in [-pi, pi).
+inline double angle_diff(double a, double b) {
+  double d = std::fmod(b - a + M_PI, 2 * M_PI);
+  if (d < 0)
+    d += 2 * M_PI;
+  return d - M_PI;
+}
+
+/// A map offset (pixels east, pixels south) as a screen offset on a map turned so that the
+/// direction `up` (radians, clockwise from north) points up.
+inline void to_screen(double x, double y, double up, double &sx, double &sy) {
+  const double c = std::cos(up), s = std::sin(up);
+  sx = x * c + y * s;
+  sy = -x * s + y * c;
+}
+
+/// A screen offset as a map offset (the inverse of to_screen).
+inline void to_map(double sx, double sy, double up, double &x, double &y) {
+  const double c = std::cos(up), s = std::sin(up);
+  x = sx * c - sy * s;
+  y = sx * s + sy * c;
+}
+
+/// Whether a map shown turned to `shown` turns to `target` now: it moved TURN_STEP_DEG or more
+/// and the last turn was TURN_MS or more ago.
+inline bool turn_due(double shown, double target, uint32_t last_ms, uint32_t now) {
+  return std::fabs(angle_diff(shown, target)) >= TURN_STEP_DEG * M_PI / 180.0 && now - last_ms >= TURN_MS;
+}
+
+/// Whether course up holds its angle: the speed over ground is known and below HOLD_SOG.
+inline bool course_hold(bool has_sog, double sog) { return has_sog && std::isfinite(sog) && sog < HOLD_SOG; }
 
 }  // namespace chart_view
 }  // namespace esphelm

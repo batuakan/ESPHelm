@@ -1,5 +1,6 @@
 // Chart tile preview: the chart's own PNG/JPEG tiles, loaded by the browser from its tilemapUrl
-// (same server, same login), centred on the live position at the tile's zoom, north up, with
+// (same server, same login), centred on the live position at the tile's zoom, north up or turned
+// heading up / course up by the live heading or COG (ADR-0060), with
 // the vessel, the anchor overlay and the active route with the next waypoint (ADR-0037), drawn
 // at the tile's size on the display and for its size tier (CHART_FIT). The display draws the same from RGB565 tiles (ADR-0012, ADR-0030).
 import { CHART_DEFAULTS, CHART_FIT, edgeArrow, type ChartTile } from '@esphelm/schema';
@@ -55,6 +56,19 @@ export function ChartPreview(props: {
   const anchorOn = tile.anchor ?? CHART_DEFAULTS.anchor;
   const pos = asPosition(values.get(cfg.positionPath));
   const heading = values.get(cfg.headingPath);
+  const cog = values.get(cfg.cogPath);
+  const orientation = tile.orientation ?? CHART_DEFAULTS.orientation;
+  // The direction up (radians); undefined: north up, as the display without the value.
+  const up =
+    orientation === 'heading' && typeof heading === 'number'
+      ? heading
+      : orientation === 'course' && typeof cog === 'number'
+        ? cog
+        : undefined;
+  const cos = Math.cos(up ?? 0);
+  const sin = Math.sin(up ?? 0);
+  /** A point relative to the view's middle, turned as on the display (esphelm_chart_view.h to_screen). */
+  const turn = (dx: number, dy: number) => ({ x: W / 2 + dx * cos + dy * sin, y: H / 2 - dx * sin + dy * cos });
   const anchorPos = asPosition(values.get(cfg.anchorPositionPath));
   const radius = values.get(cfg.anchorRadiusPath);
   const alarm = values.get(cfg.anchorAlarmPath) as { state?: string } | undefined;
@@ -90,9 +104,12 @@ export function ChartPreview(props: {
     const y0 = c.y * TILE - H / 2;
     const n = 2 ** zoom;
     const tiles: ReactElement[] = [];
-    for (let ty = Math.floor(y0 / TILE); ty <= Math.floor((y0 + H) / TILE); ty++) {
+    // Turned, the tiles of the circle around the view.
+    const mx = up === undefined ? 0 : Math.hypot(W, H) / 2 - W / 2;
+    const my = up === undefined ? 0 : Math.hypot(W, H) / 2 - H / 2;
+    for (let ty = Math.floor((y0 - my) / TILE); ty <= Math.floor((y0 + H + my) / TILE); ty++) {
       if (ty < 0 || ty >= n) continue;
-      for (let tx = Math.floor(x0 / TILE); tx <= Math.floor((x0 + W) / TILE); tx++) {
+      for (let tx = Math.floor((x0 - mx) / TILE); tx <= Math.floor((x0 + W + mx) / TILE); tx++) {
         const wx = ((tx % n) + n) % n;
         tiles.push(
           <image
@@ -110,8 +127,7 @@ export function ChartPreview(props: {
     let anchor: ReactElement | null = null;
     if (anchorOn && anchorPos) {
       const a = lonLatToTile(anchorPos.latitude, anchorPos.longitude, zoom);
-      const ax = a.x * TILE - x0;
-      const ay = a.y * TILE - y0;
+      const { x: ax, y: ay } = turn(a.x * TILE - x0 - W / 2, a.y * TILE - y0 - H / 2);
       const mpp = (156543.03392 * Math.cos((pos.latitude * Math.PI) / 180)) / n;
       anchor = (
         <g className={`chart-anchor ${alarmOn ? 'alarm' : ''}`}>
@@ -123,7 +139,7 @@ export function ChartPreview(props: {
     // The active route and the next waypoint, as the display draws them (chart.cpp).
     const at = (p: LatLon) => {
       const t = lonLatToTile(p.latitude, p.longitude, zoom);
-      return { x: t.x * TILE - x0, y: t.y * TILE - y0 };
+      return turn(t.x * TILE - x0 - W / 2, t.y * TILE - y0 - H / 2);
     };
     let course: ReactElement | null = null;
     if (routeOn && (props.route || nextPos)) {
@@ -194,11 +210,16 @@ export function ChartPreview(props: {
         </>
       );
     }
-    const h = typeof heading === 'number' ? heading * RAD : 0;
+    const h = ((typeof heading === 'number' ? heading : typeof cog === 'number' ? cog : 0) - (up ?? 0)) * RAD;
     const s = Math.max(small ? 10 : 18, shorter / 16);
     body = (
       <>
-        <g className={props.night ? 'chart-tiles night' : 'chart-tiles'}>{tiles}</g>
+        <g
+          className={props.night ? 'chart-tiles night' : 'chart-tiles'}
+          transform={up === undefined ? undefined : `rotate(${-up * RAD} ${W / 2} ${H / 2})`}
+        >
+          {tiles}
+        </g>
         {course && <g className={props.night ? 'chart-course night' : 'chart-course'}>{course}</g>}
         {anchor}
         <g transform={`translate(${W / 2} ${H / 2}) rotate(${h})`} className="chart-vessel">
@@ -251,6 +272,19 @@ export function ChartPreview(props: {
             <text x={W - 8 - b / 2} y={8 + b / 2 + 10}>+</text>
             <rect x={W - 8 - b} y={16 + b} width={b} height={b} rx={10} />
             <text x={W - 8 - b / 2} y={16 + b * 1.5 + 10}>-</text>
+          </g>
+        )}
+        {!small && (
+          // North, heading or course up (ADR-0060): a north needle and the mode's letter.
+          <g className="chart-zoom chart-compass" data-testid={`chart-compass-${tile.id}`}>
+            <rect x={8} y={8} width={b} height={b} rx={10} />
+            <g transform={`translate(${8 + b * 0.42} ${8 + b * 0.42}) rotate(${-(up ?? 0) * RAD})`}>
+              <polygon points={`0,${-b * 0.3} ${b * 0.09},0 ${-b * 0.09},0`} className="north" />
+              <polygon points={`0,${b * 0.3} ${b * 0.09},0 ${-b * 0.09},0`} className="south" />
+            </g>
+            <text x={8 + b * 0.8} y={8 + b * 0.92} className="letter">
+              {orientation === 'heading' ? 'H' : orientation === 'course' ? 'C' : 'N'}
+            </text>
           </g>
         )}
       </svg>
