@@ -607,8 +607,16 @@ export const SERVER_ZONES = {
  * Chart (ADR-0030, before that a page kind, ADR-0012): map tiles of a SignalK chart centred on
  * the vessel, north up, with the vessel, the anchor position and alarm radius when `anchor` is
  * on, and the active route and next waypoint when `route` is on (ADR-0037). Charts on one display share their map tiles. Only displays with PSRAM render it (they
- * list "chart" in hello.widgets).
+ * list "chart" in hello.widgets). `orientation` turns the map heading up or course up (ADR-0060).
  */
+/** Chart orientations (ADR-0060): north up, heading up (the vessel's heading), course up (COG). */
+export const CHART_ORIENTATIONS = ['north', 'heading', 'course'] as const;
+export type ChartOrientationName = (typeof CHART_ORIENTATIONS)[number];
+export const ChartOrientation = Type.Union(
+  [Type.Literal('north'), Type.Literal('heading'), Type.Literal('course')],
+  { description: 'Which way is up: north, the heading or the course over ground.' },
+);
+
 export const ChartTile = Type.Object(
   {
     type: Type.Literal('chart'),
@@ -618,11 +626,16 @@ export const ChartTile = Type.Object(
     anchor: Type.Optional(Type.Boolean()),
     /** The active route and the next waypoint (ADR-0037); on when omitted. */
     route: Type.Optional(Type.Boolean()),
+    /** Which way is up (ADR-0060); north when omitted. A button on the display cycles it. */
+    orientation: Type.Optional(ChartOrientation),
     config: Type.Optional(
       Type.Object(
         {
           positionPath: Type.Optional(SkPath),
           headingPath: Type.Optional(SkPath),
+          /** Course and speed over ground, for course up (ADR-0060). */
+          cogPath: Type.Optional(SkPath),
+          sogPath: Type.Optional(SkPath),
           anchorPositionPath: Type.Optional(SkPath),
           anchorRadiusPath: Type.Optional(SkPath),
           anchorAlarmPath: Type.Optional(SkPath),
@@ -642,8 +655,11 @@ export const ChartTile = Type.Object(
 export const CHART_DEFAULTS = {
   zoom: 15,
   anchor: true,
+  orientation: 'north',
   positionPath: 'navigation.position',
   headingPath: 'navigation.headingTrue',
+  cogPath: 'navigation.courseOverGroundTrue',
+  sogPath: 'navigation.speedOverGround',
   anchorPositionPath: 'navigation.anchor.position',
   anchorRadiusPath: 'navigation.anchor.maxRadius',
   anchorAlarmPath: 'notifications.navigation.anchor',

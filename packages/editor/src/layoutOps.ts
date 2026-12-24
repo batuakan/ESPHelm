@@ -611,6 +611,7 @@ export function updateChartTile(
     zoom?: number;
     anchor?: boolean;
     route?: boolean;
+    orientation?: ChartTile['orientation'];
     config?: Record<string, unknown>;
   },
 ): Layout {
@@ -824,7 +825,7 @@ export interface PathRef {
   at: (string | number)[];
 }
 
-const CHART_PATH_KEYS = ['positionPath', 'headingPath'] as const;
+const CHART_PATH_KEYS = ['positionPath', 'headingPath', 'cogPath', 'sogPath'] as const;
 const CHART_ANCHOR_PATH_KEYS = [
   'anchorPositionPath',
   'anchorRadiusPath',

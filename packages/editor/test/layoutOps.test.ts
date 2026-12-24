@@ -370,6 +370,11 @@ describe('chart tiles (ADR-0030)', () => {
       anchor: false,
     });
     expect(validateLayout(l).errors).toEqual([]);
+    // Heading up is written; north up, the default, isn't (ADR-0060).
+    l = updateChartTile(l, 1, 'chart-1-map', { orientation: 'heading' });
+    expect(l.pages[1]?.tiles[0]).toMatchObject({ orientation: 'heading' });
+    l = updateChartTile(l, 1, 'chart-1-map', { orientation: undefined });
+    expect(l.pages[1]?.tiles[0]).not.toHaveProperty('orientation');
     // Chart edits leave other tiles alone.
     expect(updateChartTile(l, 0, 'tile-1', { chart: 'x' })).toEqual(l);
   });

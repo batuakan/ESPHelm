@@ -1,12 +1,14 @@
 // Chart tile (ADR-0030; a page until then, ADR-0012): map tiles of a SignalK chart centred on
-// the vessel, north up (or panned by a drag, ADR-0059), with the vessel, the anchor position and alarm radius when anchor watch
+// the vessel, north up, heading up or course up (ADR-0060), panned by a drag (ADR-0059), with the vessel, the anchor position and alarm radius when anchor watch
 // is on, and the active route and the next waypoint from SignalK's course API (ADR-0037).
 //
 // The Web-Mercator maths are ported from ESPTiles (github.com/batuakan/ESPTiles, Batu Akan,
 // MIT). Map tiles come from the signalk-esphelm plugin (GET .../tiles/<chart>/<z>/<x>/<y>, raw
 // RGB565) through the ChartTileStore, which every chart on the display shares: a chart says
 // which tiles cover its view and draws those the store has, straight from it, so a second chart
-// of the same chart and zoom costs no tile memory. Main loop only.
+// of the same chart and zoom costs no tile memory. Turned heading or course up, the tiles are first
+// drawn north up into one map buffer, which is then drawn turned in one pass (ADR-0060). Main
+// loop only.
 
 #include <algorithm>
 #include <cmath>
@@ -15,6 +17,11 @@
 #include <cstdlib>
 #include <cstring>
 
+#ifdef USE_ESP32_FRAMEWORK_ESP_IDF
+#include <esp_heap_caps.h>
+#endif
+#include <new>
+
 #include "esphome/core/hal.h"
 #include "esphome/core/log.h"
 #include "esphome/components/esphelm_runtime/chart_store.h"
@@ -22,6 +29,7 @@
 #include "esphome/components/esphelm_runtime/esphelm_chart_view.h"
 #include "esphome/components/esphelm_runtime/esphelm_sizes.h"
 #include "esphome/components/esphelm_runtime/widgets.h"
+#include "src/misc/cache/instance/lv_image_cache.h"
 
 namespace esphome {
 namespace esphelm_runtime {
@@ -101,6 +109,8 @@ static bool read_position(ArduinoJson::JsonVariantConst v, double &lat, double &
   return std::isfinite(lat) && std::isfinite(lon) && std::fabs(lat) <= 85.0 && std::fabs(lon) <= 180.0;
 }
 
+static const char *const ORIENTATION_NAMES[] = {"north up", "heading up", "course up"};
+
 static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, lv_color_t color, const char *text) {
   lv_obj_t *l = lv_label_create(parent);
   if (font != nullptr)
@@ -121,6 +131,9 @@ class ChartWidget : public Widget {
     anchor_ = cfg.anchor;
     position_path_ = cfg.position_path;
     heading_path_ = cfg.heading_path;
+    cog_path_ = cfg.cog_path;
+    sog_path_ = cfg.sog_path;
+    orientation_ = cfg.orientation;
     anchor_position_path_ = cfg.anchor_position_path;
     anchor_radius_path_ = cfg.anchor_radius_path;
     anchor_alarm_path_ = cfg.anchor_alarm_path;
@@ -141,6 +154,10 @@ class ChartWidget : public Widget {
       return;
     }
     chart_ = store_->chart_index(cfg.chart);
+    // Picked on the display earlier, while this layout stays (ADR-0060).
+    const int picked = store_->orientation(id_);
+    if (picked >= 0 && picked <= static_cast<int>(esphelm::ChartOrientation::COURSE))
+      orientation_ = static_cast<esphelm::ChartOrientation>(picked);
     fingers_ = env.fingers;
 #ifdef USE_HOST
     // The e2e shortens the return to the vessel (ADR-0059); desktop builds only.
@@ -205,13 +222,36 @@ class ChartWidget : public Widget {
                              lv_area_get_width(&a) * 0.28, 0.0, self->colors_.zone[2]);
         },
         LV_EVENT_DRAW_MAIN_END, this);
+    // North, heading or course up (ADR-0060): a needle pointing north and the mode's letter.
+    compass_ = lv_button_create(area_);
+    style_button_(compass_);
+    compass_label_ = label(compass_, fonts_.small, colors_.text, "N");
+    lv_obj_align(compass_label_, LV_ALIGN_BOTTOM_RIGHT, 4, 6);
+    lv_obj_add_event_cb(
+        compass_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->cycle_due_ = true; },
+        LV_EVENT_CLICKED, this);
+    lv_obj_add_event_cb(
+        compass_,
+        [](lv_event_t *e) {
+          auto *self = static_cast<ChartWidget *>(lv_event_get_user_data(e));
+          lv_area_t a;
+          lv_obj_get_coords(self->compass_, &a);
+          self->draw_needle_(lv_event_get_layer(e), (a.x1 + a.x2) / 2.0 - lv_area_get_width(&a) * 0.08,
+                             (a.y1 + a.y2) / 2.0 - lv_area_get_height(&a) * 0.08, lv_area_get_width(&a) * 0.3);
+        },
+        LV_EVENT_DRAW_MAIN_END, this);
   }
+
+  ~ChartWidget() override { free_map_(); }
 
   const std::string &id() const override { return id_; }
 
   void paths(std::vector<std::string> &out) const override {
     out.push_back(position_path_);
     out.push_back(heading_path_);
+    // Course up can be picked on the display at any time (ADR-0060).
+    out.push_back(cog_path_);
+    out.push_back(sog_path_);
     if (anchor_) {
       out.push_back(anchor_position_path_);
       out.push_back(anchor_radius_path_);
@@ -234,7 +274,7 @@ class ChartWidget : public Widget {
     const int32_t d = std::min(view_w_, view_h_);
     small_ = d < esphelm::sizes::CHART_BUTTONS;
     const int32_t b = std::max<int32_t>(48, d / 9);
-    for (lv_obj_t *btn : {zoom_in_, zoom_out_}) {
+    for (lv_obj_t *btn : {zoom_in_, zoom_out_, compass_}) {
       lv_obj_set_size(btn, b, b);
       if (small_)
         lv_obj_add_flag(btn, LV_OBJ_FLAG_HIDDEN);
@@ -245,6 +285,8 @@ class ChartWidget : public Widget {
     lv_obj_align(zoom_in_, LV_ALIGN_TOP_RIGHT, -8, 8);
     lv_obj_align(zoom_out_, LV_ALIGN_TOP_RIGHT, -8, 16 + b);
     lv_obj_align(centre_, LV_ALIGN_TOP_RIGHT, -8, 24 + 2 * b);
+    lv_obj_align(compass_, LV_ALIGN_TOP_LEFT, 8, 8);
+    free_map_();  // sized to the view's diagonal: made again for the new size
     // Only charts with buttons pan, so the way back is always there.
     if (small_ && panned_)
       centre_due_ = true;
@@ -265,10 +307,20 @@ class ChartWidget : public Widget {
         position_ms_ = now;
         dirty_ = true;
       }
-    } else if (path == heading_path_ && v.is<double>()) {
+    } else if (path == heading_path_ && v.is<double>() && std::isfinite(v.as<double>())) {
       heading_ = v.as<double>();
       has_heading_ = true;
+      heading_ms_ = now;
       dirty_ = true;
+    } else if (path == cog_path_ && v.is<double>() && std::isfinite(v.as<double>())) {
+      cog_ = v.as<double>();
+      has_cog_ = true;
+      cog_ms_ = now;
+      dirty_ = true;
+    } else if (path == sog_path_) {
+      has_sog_ = v.is<double>() && std::isfinite(v.as<double>());
+      sog_ = has_sog_ ? v.as<double>() : 0;
+      sog_ms_ = now;
     } else if (anchor_ && path == anchor_position_path_) {
       // A raised anchor shows up as null.
       has_anchor_ = read_position(v, anchor_lat_, anchor_lon_);
@@ -353,6 +405,18 @@ class ChartWidget : public Widget {
         dirty_ = true;
       }
     }
+    if (cycle_due_) {
+      cycle_due_ = false;
+      touch_ms_ = now;
+      orientation_ = static_cast<esphelm::ChartOrientation>((static_cast<int>(orientation_) + 1) % 3);
+      store_->set_orientation(id_, static_cast<int>(orientation_));
+      ESP_LOGI(TAG, "Chart %s: %s", id_.c_str(), ORIENTATION_NAMES[static_cast<int>(orientation_)]);
+      map_failed_ = false;  // tried again
+      if (orientation_ == esphelm::ChartOrientation::NORTH)
+        free_map_();
+      dirty_ = true;
+    }
+    turn_(now, pressed_ || pinching_);
     const bool stale = !has_position_ || now - position_ms_ > stale_ms_;
     if (stale != stale_) {
       stale_ = stale;
@@ -385,6 +449,8 @@ class ChartWidget : public Widget {
       zoom_step_ = -1;
     else if (part == "centre")
       centre_due_ = true;
+    else if (part == "orientation")
+      cycle_due_ = true;
     else if (part.rfind("pan:", 0) == 0) {
       // A drag of dx, dy pixels, for the e2e (ADR-0059).
       int dx = 0, dy = 0;
@@ -446,6 +512,172 @@ class ChartWidget : public Widget {
     return btn;
   }
 
+  /// Which way the map is turned (ADR-0060): north up; heading up while the heading is fresh;
+  /// course up while COG is fresh, holding its angle below 1 kn. Without its value the chart
+  /// shows north up. Not while fingers are down: a drag or pinch keeps the map still.
+  void turn_(uint32_t now, bool busy) {
+    using esphelm::ChartOrientation;
+    bool turned = false, hold = false;
+    double target = 0;
+    if (map_failed_) {
+      // No memory for the map buffer: north up (logged once).
+    } else if (orientation_ == ChartOrientation::HEADING && has_heading_ && now - heading_ms_ <= stale_ms_) {
+      turned = true;
+      target = heading_;
+    } else if (orientation_ == ChartOrientation::COURSE && has_cog_ && now - cog_ms_ <= stale_ms_) {
+      turned = true;
+      target = cog_;
+      hold = esphelm::chart_view::course_hold(has_sog_ && now - sog_ms_ <= stale_ms_, sog_);
+    }
+    if (turned != turned_) {
+      // Into or out of a turned view: at once.
+      turned_ = turned;
+      up_ = turned ? target : 0;
+      turn_ms_ = now;
+      ESP_LOGI(TAG, "Chart %s: %s", id_.c_str(), turned ? "turned" : "shown north up");
+      dirty_ = true;
+      return;
+    }
+    if (!turned || busy || hold)
+      return;
+    if (esphelm::chart_view::turn_due(up_, target, turn_ms_, now)) {
+      up_ = std::fmod(std::fmod(target, 2 * M_PI) + 2 * M_PI, 2 * M_PI);
+      turn_ms_ = now;
+      dirty_ = true;
+    }
+  }
+
+  /// The orientation wanted but not shown, its value missing or stale.
+  bool turn_missing_() const { return orientation_ != esphelm::ChartOrientation::NORTH && !turned_; }
+
+  /// A screen offset as a map offset, and back, on the map as turned.
+  void to_map_(double sx, double sy, double &x, double &y) const {
+    if (!turned_) {
+      x = sx;
+      y = sy;
+      return;
+    }
+    esphelm::chart_view::to_map(sx, sy, up_, x, y);
+  }
+  void to_screen_(double x, double y, double &sx, double &sy) const {
+    if (!turned_) {
+      sx = x;
+      sy = y;
+      return;
+    }
+    esphelm::chart_view::to_screen(x, y, up_, sx, sy);
+  }
+
+  /// The side of the square map buffer of a turned chart: the view's diagonal, even, so the
+  /// turned map leaves no corner of the view empty.
+  int32_t map_side_() const {
+    const int32_t d = static_cast<int32_t>(std::ceil(std::hypot(view_w_, view_h_))) + 2;
+    return d + (d & 1);
+  }
+
+  void free_map_() {
+    if (map_canvas_ != nullptr) {
+      lv_obj_t *c = map_canvas_;
+      map_canvas_ = nullptr;
+      lv_obj_delete(c);
+    }
+    if (map_data_ == nullptr)
+      return;
+    lv_image_cache_drop(&map_buf_);
+#ifdef USE_ESP32_FRAMEWORK_ESP_IDF
+    heap_caps_free(map_data_);
+#else
+    delete[] map_data_;
+#endif
+    map_data_ = nullptr;
+    map_side_px_ = 0;
+    map_zoom_ = -1;
+  }
+
+  /// The map buffer of a turned chart, made when first needed (PSRAM; ADR-0060). False when
+  /// there is no memory for it: the chart then shows north up.
+  bool ensure_map_() {
+    const int32_t side = map_side_();
+    if (map_data_ != nullptr && map_side_px_ == side)
+      return true;
+    free_map_();
+    const size_t bytes = static_cast<size_t>(side) * side * 2;
+#ifdef USE_ESP32_FRAMEWORK_ESP_IDF
+    map_data_ = static_cast<uint8_t *>(heap_caps_malloc(bytes, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT));
+#else
+    map_data_ = new (std::nothrow) uint8_t[bytes];
+#endif
+    if (map_data_ == nullptr) {
+      if (!map_failed_)
+        ESP_LOGW(TAG, "Chart %s: no memory to turn the map (%u KB); north up", id_.c_str(),
+                 static_cast<unsigned>(bytes / 1024));
+      map_failed_ = true;
+      return false;
+    }
+    map_failed_ = false;
+    map_side_px_ = side;
+    map_zoom_ = -1;
+    lv_draw_buf_init(&map_buf_, side, side, LV_COLOR_FORMAT_RGB565, side * 2, map_data_, bytes);
+    // Never shown: only drawn into, through its layer.
+    map_canvas_ = lv_canvas_create(area_);
+    lv_obj_add_flag(map_canvas_, LV_OBJ_FLAG_HIDDEN);
+    lv_canvas_set_draw_buf(map_canvas_, &map_buf_);
+    // The page may be cleared before this widget goes: then it's gone already.
+    lv_obj_add_event_cb(
+        map_canvas_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->map_canvas_ = nullptr; },
+        LV_EVENT_DELETE, this);
+    ESP_LOGI(TAG, "Chart %s: map buffer %dx%d (%u KB)", id_.c_str(), static_cast<int>(side), static_cast<int>(side),
+             static_cast<unsigned>(bytes / 1024));
+    return true;
+  }
+
+  /// Draws the map north up into the map buffer, centred on the middle of the view, when the
+  /// map moved, zoomed or got new tiles. Not during a pinch: the buffer is then drawn scaled.
+  void compose_map_() {
+    double fx, fy;
+    latlon_to_tile(view_lat_(), view_lon_(), zoom_, fx, fy);
+    if (map_zoom_ == zoom_ && map_fx_ == fx && map_fy_ == fy && map_version_ == store_->version())
+      return;
+    if (pinching_ && map_zoom_ == zoom_)
+      return;
+    const int32_t side = map_side_px_;
+    lv_layer_t layer;
+    lv_canvas_init_layer(map_canvas_, &layer);
+    lv_area_t box{0, 0, side - 1, side - 1};
+    lv_draw_rect_dsc_t bg;
+    lv_draw_rect_dsc_init(&bg);
+    bg.bg_color = colors_.background;
+    bg.bg_opa = LV_OPA_COVER;
+    lv_draw_rect(&layer, &bg, &box);
+    draw_tiles_(&layer, box, fx, fy, 1.0, side / 2.0, side / 2.0);
+    lv_canvas_finish_layer(map_canvas_, &layer);
+    lv_image_cache_drop(&map_buf_);
+    map_zoom_ = zoom_;
+    map_fx_ = fx;
+    map_fy_ = fy;
+    map_version_ = store_->version();
+  }
+
+  /// A north needle at cx, cy of half length `s`, turned with the map: red north, muted south.
+  void draw_needle_(lv_layer_t *layer, double cx, double cy, double s) {
+    const double a = turned_ ? -up_ : 0.0;
+    auto at = [&](double ang, double r) {
+      return lv_point_precise_t{static_cast<lv_value_precise_t>(cx + std::sin(a + ang) * r),
+                                static_cast<lv_value_precise_t>(cy - std::cos(a + ang) * r)};
+    };
+    lv_draw_triangle_dsc_t t;
+    lv_draw_triangle_dsc_init(&t);
+    t.opa = LV_OPA_COVER;
+    t.color = colors_.zone[static_cast<int>(esphelm::ZoneState::ALARM)];
+    t.p[0] = at(0, s);
+    t.p[1] = at(M_PI / 2, s * 0.3);
+    t.p[2] = at(-M_PI / 2, s * 0.3);
+    lv_draw_triangle(layer, &t);
+    t.color = colors_.muted;
+    t.p[0] = at(M_PI, s);
+    lv_draw_triangle(layer, &t);
+  }
+
   /// The middle of the view: the vessel, or where the chart was panned to (ADR-0059).
   double view_lat_() const { return panned_ ? centre_lat_ : lat_; }
   double view_lon_() const { return panned_ ? centre_lon_ : lon_; }
@@ -503,10 +735,11 @@ class ChartWidget : public Widget {
       // About the fingers: the map point under them stays under them, also when they move.
       lv_area_t box;
       lv_obj_get_coords(view_, &box);
-      double cx, cy;
-      esphelm::chart_view::focus_centre(pinch_c0x_, pinch_c0y_, pinch_m0x_, pinch_m0y_,
-                                        (f.x[0] + f.x[1]) / 2.0 - (box.x1 + box.x2 + 1) / 2.0,
-                                        (f.y[0] + f.y[1]) / 2.0 - (box.y1 + box.y2 + 1) / 2.0, scale_, TILE, cx, cy);
+      double cx, cy, mx, my;
+      to_map_((f.x[0] + f.x[1]) / 2.0 - (box.x1 + box.x2 + 1) / 2.0,
+              (f.y[0] + f.y[1]) / 2.0 - (box.y1 + box.y2 + 1) / 2.0, mx, my);
+      esphelm::chart_view::focus_centre(pinch_c0x_, pinch_c0y_, pinch_m0x_, pinch_m0y_, mx, my, scale_, TILE, cx,
+                                        cy);
       tile_to_latlon(cx, cy, zoom_, centre_lat_, centre_lon_);
     }
     touch_ms_ = now;
@@ -520,8 +753,7 @@ class ChartWidget : public Widget {
     pinching_ = true;
     pinch_lock_ = true;
     pinch_d0_ = d0;
-    pinch_m0x_ = m0x;
-    pinch_m0y_ = m0y;
+    to_map_(m0x, m0y, pinch_m0x_, pinch_m0y_);  // the map stays turned as it is while pinching
     pinch_follow_ = !panned_ || small_;
     latlon_to_tile(view_lat_(), view_lon_(), zoom_, pinch_c0x_, pinch_c0y_);
     pan_dx_ = pan_dy_ = 0;
@@ -543,10 +775,10 @@ class ChartWidget : public Widget {
   void pan_by_(int32_t dx, int32_t dy, uint32_t now) {
     if (!pannable_())
       return;
-    double fx, fy;
+    double fx, fy, mx, my;
     latlon_to_tile(view_lat_(), view_lon_(), zoom_, fx, fy);
-    tile_to_latlon(fx - static_cast<double>(dx) / TILE, fy - static_cast<double>(dy) / TILE, zoom_, centre_lat_,
-                   centre_lon_);
+    to_map_(dx, dy, mx, my);  // on a turned map the finger moves along the screen (ADR-0060)
+    tile_to_latlon(fx - mx / TILE, fy - my / TILE, zoom_, centre_lat_, centre_lon_);
     panned_ = true;
     touch_ms_ = now;
     dirty_ = true;
@@ -554,10 +786,12 @@ class ChartWidget : public Widget {
 
   /// The map tiles covering the view: columns x0..x1 and rows y0..y1 (unwrapped), and the
   /// fractional tile position of the middle of the view.
+  /// A turned chart covers the circle around the view (ADR-0060).
   void cover_(double &fx, double &fy, int &x0, int &x1, int &y0, int &y1) const {
     latlon_to_tile(view_lat_(), view_lon_(), zoom_, fx, fy);
     const double ts = TILE * scale_;  // a map tile's size on screen (a pinch scales it)
-    const double hw = view_w_ / 2.0 / ts, hh = view_h_ / 2.0 / ts;
+    const double r = std::hypot(view_w_, view_h_) / 2.0;
+    const double hw = (turned_ ? r : view_w_ / 2.0) / ts, hh = (turned_ ? r : view_h_ / 2.0) / ts;
     x0 = static_cast<int>(std::floor(fx - hw));
     x1 = static_cast<int>(std::floor(fx + hw));
     y0 = static_cast<int>(std::floor(fy - hh));
@@ -582,8 +816,10 @@ class ChartWidget : public Widget {
     double fx, fy, vfx, vfy;
     latlon_to_tile(lat, lon, zoom_, fx, fy);
     latlon_to_tile(view_lat_(), view_lon_(), zoom_, vfx, vfy);
-    vx = static_cast<int32_t>(std::lround(view_w_ / 2.0 + (fx - vfx) * TILE * scale_));
-    vy = static_cast<int32_t>(std::lround(view_h_ / 2.0 + (fy - vfy) * TILE * scale_));
+    double sx, sy;
+    to_screen_((fx - vfx) * TILE * scale_, (fy - vfy) * TILE * scale_, sx, sy);
+    vx = static_cast<int32_t>(std::lround(view_w_ / 2.0 + sx));
+    vy = static_cast<int32_t>(std::lround(view_h_ / 2.0 + sy));
   }
 
   /// Metres on the ground per screen pixel at the latitude of the middle of the view.
@@ -592,7 +828,14 @@ class ChartWidget : public Widget {
   }
 
   void redraw_() {
-    char text[96];
+    // A turned chart draws its map buffer first, here and not in the draw callback (ADR-0060).
+    if (turned_ && has_position_) {
+      if (ensure_map_())
+        compose_map_();
+      else
+        turned_ = false;
+    }
+    char text[112];
     if (!has_position_) {
       std::snprintf(text, sizeof(text), "no position   z%d", zoom_);
     } else if (panned_) {
@@ -605,8 +848,11 @@ class ChartWidget : public Widget {
                     centre_lat_ >= 0 ? 'N' : 'S', std::fabs(centre_lon_), centre_lon_ >= 0 ? 'E' : 'W', zoom_,
                     nm < 10 ? 2 : nm < 100 ? 1 : 0, nm);
     } else
-      std::snprintf(text, sizeof(text), "%.4f %c  %.4f %c   z%d%s", std::fabs(lat_), lat_ >= 0 ? 'N' : 'S',
-                    std::fabs(lon_), lon_ >= 0 ? 'E' : 'W', zoom_, stale_ ? "   position stale" : "");
+      std::snprintf(text, sizeof(text), "%.4f %c  %.4f %c   z%d%s%s", std::fabs(lat_), lat_ >= 0 ? 'N' : 'S',
+                    std::fabs(lon_), lon_ >= 0 ? 'E' : 'W', zoom_, stale_ ? "   position stale" : "",
+                    !turn_missing_()                                        ? ""
+                    : orientation_ == esphelm::ChartOrientation::HEADING ? "   no heading"
+                                                                         : "   no course");
     if (shown_ != text) {
       shown_ = text;
       lv_label_set_text(info_, text);
@@ -624,20 +870,58 @@ class ChartWidget : public Widget {
       lv_obj_remove_flag(centre_, LV_OBJ_FLAG_HIDDEN);
     else
       lv_obj_add_flag(centre_, LV_OBJ_FLAG_HIDDEN);
+    if (small_)
+      lv_obj_add_flag(compass_, LV_OBJ_FLAG_HIDDEN);
+    else
+      lv_obj_remove_flag(compass_, LV_OBJ_FLAG_HIDDEN);
+    // The mode's letter; muted while its value is missing, the map then north up.
+    static const char *const LETTERS[] = {"N", "H", "C"};
+    lv_label_set_text_static(compass_label_, LETTERS[static_cast<int>(orientation_)]);
+    lv_obj_set_style_text_color(compass_label_, turn_missing_() ? colors_.muted : colors_.text, LV_PART_MAIN);
+    lv_obj_invalidate(compass_);
     lv_obj_invalidate(view_);
   }
 
   void draw_map_(lv_layer_t *layer, const lv_area_t &box) {
     double fx, fy;
-    int x0, x1, y0, y1;
-    cover_(fx, fy, x0, x1, y0, y1);
-    const int n = 1 << zoom_;
+    latlon_to_tile(view_lat_(), view_lon_(), zoom_, fx, fy);
     const double cx = (box.x1 + box.x2 + 1) / 2.0, cy = (box.y1 + box.y2 + 1) / 2.0;
-    const double ts = TILE * scale_;
+    if (!turned_ || map_data_ == nullptr || map_zoom_ < 0) {
+      draw_tiles_(layer, box, fx, fy, scale_, cx, cy);
+      return;
+    }
+    // Turned (ADR-0060): the map buffer, drawn north up about its middle, turned and scaled in
+    // one pass. Its middle is where the view's middle was when it was drawn; the view may have
+    // moved since (a pinch), so it goes where that point is now.
+    const int32_t half = map_side_px_ / 2;
+    double sx, sy;
+    to_screen_((map_fx_ - fx) * TILE * scale_, (map_fy_ - fy) * TILE * scale_, sx, sy);
+    const int32_t px = static_cast<int32_t>(std::lround(cx + sx)), py = static_cast<int32_t>(std::lround(cy + sy));
     lv_draw_image_dsc_t img;
     lv_draw_image_dsc_init(&img);
-    if (scale_ != 1.0) {
-      img.scale_x = img.scale_y = static_cast<int32_t>(std::lround(LV_SCALE_NONE * scale_));
+    img.src = &map_buf_;
+    img.pivot = {half, half};
+    int32_t rot = static_cast<int32_t>(std::lround(-up_ * 1800.0 / M_PI)) % 3600;
+    img.rotation = rot < 0 ? rot + 3600 : rot;
+    img.scale_x = img.scale_y = static_cast<int32_t>(std::lround(LV_SCALE_NONE * scale_));
+    lv_area_t a{px - half, py - half, px - half + map_side_px_ - 1, py - half + map_side_px_ - 1};
+    lv_draw_image(layer, &img, &a);
+  }
+
+  /// The map tiles north up with the middle of the view (tile fx, fy) at cx, cy of `box`, each
+  /// tile `scale` times its size; the empty grid where a tile isn't there.
+  void draw_tiles_(lv_layer_t *layer, const lv_area_t &box, double fx, double fy, double scale, double cx,
+                   double cy) {
+    const int n = 1 << zoom_;
+    const double ts = TILE * scale;
+    const int x0 = static_cast<int>(std::floor(fx - (cx - box.x1) / ts));
+    const int x1 = static_cast<int>(std::floor(fx + (box.x2 + 1 - cx) / ts));
+    const int y0 = static_cast<int>(std::floor(fy - (cy - box.y1) / ts));
+    const int y1 = static_cast<int>(std::floor(fy + (box.y2 + 1 - cy) / ts));
+    lv_draw_image_dsc_t img;
+    lv_draw_image_dsc_init(&img);
+    if (scale != 1.0) {
+      img.scale_x = img.scale_y = static_cast<int32_t>(std::lround(LV_SCALE_NONE * scale));
       img.pivot = {0, 0};
     }
     if (night_) {
@@ -717,7 +1001,13 @@ class ChartWidget : public Widget {
     const double s = std::max<int32_t>(small_ ? 10 : 18, std::min(view_w_, view_h_) / 16);
     // Red (the alarm zone's colour), which stands out on the blues of a chart by day.
     const lv_color_t vessel = stale_ ? colors_.muted : colors_.zone[static_cast<int>(esphelm::ZoneState::ALARM)];
-    const double h = (has_heading_ ? heading_ : 0.0);
+    // On a turned map, the heading as seen on it: up when heading up (ADR-0060).
+    const double h = (has_heading_ ? heading_ : has_cog_ ? cog_ : 0.0) - (turned_ ? up_ : 0.0);
+    if (small_ && turned_) {
+      // No buttons: the needle alone shows where north is.
+      const double r = std::max<int32_t>(10, std::min(view_w_, view_h_) / 14);
+      draw_needle_(layer, box.x1 + 6 + r, box.y1 + 6 + r, r);
+    }
     if (!panned_) {
       draw_vessel_(layer, (box.x1 + box.x2) / 2.0, (box.y1 + box.y2) / 2.0, s, h, vessel);
       return;
@@ -946,7 +1236,7 @@ class ChartWidget : public Widget {
   uint32_t store_version_{0};
 
   lv_obj_t *view_{nullptr}, *banner_{nullptr}, *info_{nullptr}, *message_{nullptr};
-  lv_obj_t *zoom_in_{nullptr}, *zoom_out_{nullptr}, *centre_{nullptr};
+  lv_obj_t *zoom_in_{nullptr}, *zoom_out_{nullptr}, *centre_{nullptr}, *compass_{nullptr}, *compass_label_{nullptr};
   int32_t view_w_{0}, view_h_{0};
   bool small_{false};
   int zoom_step_{0};
@@ -962,6 +1252,23 @@ class ChartWidget : public Widget {
   int32_t pan_dx_{0}, pan_dy_{0};
   uint32_t touch_ms_{0};
   uint32_t pan_return_ms_{PAN_RETURN_MS};
+  // Heading up / course up (ADR-0060): the mode, whether the map is shown turned and by how much
+  // (the direction up, radians), and the map buffer it is drawn from.
+  esphelm::ChartOrientation orientation_{esphelm::ChartOrientation::NORTH};
+  bool cycle_due_{false}, turned_{false}, map_failed_{false};
+  double up_{0};
+  uint32_t turn_ms_{0};
+  std::string cog_path_, sog_path_;
+  double cog_{0}, sog_{0};
+  bool has_cog_{false}, has_sog_{false};
+  uint32_t heading_ms_{0}, cog_ms_{0}, sog_ms_{0};
+  lv_obj_t *map_canvas_{nullptr};
+  lv_draw_buf_t map_buf_{};
+  uint8_t *map_data_{nullptr};
+  int32_t map_side_px_{0};
+  int map_zoom_{-1};
+  double map_fx_{0}, map_fy_{0};
+  uint32_t map_version_{0};
 
   double lat_{0}, lon_{0}, heading_{0}, anchor_lat_{0}, anchor_lon_{0}, anchor_radius_{0};
   bool has_position_{false}, has_heading_{false}, has_anchor_{false}, alarm_{false}, stale_{true};

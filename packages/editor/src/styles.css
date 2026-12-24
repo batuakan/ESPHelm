@@ -1706,6 +1706,16 @@ fieldset.modes {
   font-size: 30px;
   text-anchor: middle;
 }
+/* The compass button (ADR-0060): a north needle and the orientation's letter. */
+.chart-compass .north {
+  fill: var(--zone-alarm);
+}
+.chart-compass .south {
+  fill: var(--tile-muted);
+}
+.chart-compass text.letter {
+  font-size: 18px;
+}
 
 /* Display settings drawer (ADR-0015) */
 .settings-group {

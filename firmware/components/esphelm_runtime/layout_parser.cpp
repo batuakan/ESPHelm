@@ -530,6 +530,8 @@ void check_time_zone(Checker &chk, JsonVariantConst v, const std::string &ptr, S
   }
 }
 
+const char *const CHART_ORIENTATIONS[] = {"north", "heading", "course"};
+
 void check_chart(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile &tile) {
   auto chart = std::make_shared<ChartConfig>();
   string_field(chk, obj, ptr, "chart", true, StrKind::CHART_ID, chart->chart);
@@ -548,6 +550,9 @@ void check_chart(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile
     else
       chart->route = obj["route"].as<bool>();
   }
+  const int orientation = enum_field(chk, obj, ptr, "orientation", false, CHART_ORIENTATIONS, 3);
+  if (orientation >= 0)
+    chart->orientation = static_cast<ChartOrientation>(orientation);
   if (has(obj, "config")) {
     JsonVariantConst config = obj["config"];
     const std::string cp = ptr + "/config";
@@ -557,6 +562,8 @@ void check_chart(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile
       JsonObjectConst c = config.as<JsonObjectConst>();
       string_field(chk, c, cp, "positionPath", false, StrKind::PATH, chart->position_path);
       string_field(chk, c, cp, "headingPath", false, StrKind::PATH, chart->heading_path);
+      string_field(chk, c, cp, "cogPath", false, StrKind::PATH, chart->cog_path);
+      string_field(chk, c, cp, "sogPath", false, StrKind::PATH, chart->sog_path);
       string_field(chk, c, cp, "anchorPositionPath", false, StrKind::PATH, chart->anchor_position_path);
       string_field(chk, c, cp, "anchorRadiusPath", false, StrKind::PATH, chart->anchor_radius_path);
       string_field(chk, c, cp, "anchorAlarmPath", false, StrKind::PATH, chart->anchor_alarm_path);
