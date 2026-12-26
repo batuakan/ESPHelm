@@ -78,6 +78,8 @@ std::unique_ptr<Widget> make_weather_widget(lv_obj_t *cell, const esphelm::Tile 
 std::unique_ptr<Widget> make_forecast_widget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 std::unique_ptr<Widget> make_tide_widget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 std::unique_ptr<Widget> make_engine_widget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
+std::unique_ptr<Widget> make_performance_widget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
+std::unique_ptr<Widget> make_tack_widget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 
 }  // namespace esphelm_runtime
 }  // namespace esphome

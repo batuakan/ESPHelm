@@ -241,6 +241,14 @@ function renderSizesHeader(
   },
   tideKeel: { shallow: number; maxSpeed: number },
   font: { referenceLine: number },
+  sailing: {
+    linePercent: number;
+    lineWidths: number;
+    minBody: number;
+    deadband: number;
+    nowSeconds: number;
+    minSpeed: number;
+  },
 ): string {
   return [
     `// ${GENERATED_NOTE}`,
@@ -363,6 +371,17 @@ function renderSizesHeader(
     '// m (the tile can say otherwise), hidden above MAX_SPEED m/s over ground.',
     `inline constexpr double TIDE_KEEL_SHALLOW = ${tideKeel.shallow.toFixed(1)};`,
     `inline constexpr double TIDE_KEEL_MAX_SPEED = ${tideKeel.maxSpeed.toFixed(1)};`,
+    '',
+    "// Performance and tack tiles (ADR-0062): the rows' font (at most this % of the height, its line",
+    "// height this many times in the width), the big value's least height before a row is dropped,",
+    '// the steering hint\'s dead band (degrees), "Tack now" this many seconds before the layline, and no',
+    '// time to it below MIN_SPEED m/s.',
+    `inline constexpr int SAILING_LINE_PERCENT = ${sailing.linePercent};`,
+    `inline constexpr int SAILING_LINE_WIDTHS = ${sailing.lineWidths};`,
+    `inline constexpr int SAILING_MIN_BODY = ${sailing.minBody};`,
+    `inline constexpr double SAILING_DEADBAND = ${sailing.deadband.toFixed(1)};`,
+    `inline constexpr double SAILING_NOW_SECONDS = ${sailing.nowSeconds.toFixed(1)};`,
+    `inline constexpr double SAILING_MIN_SPEED = ${sailing.minSpeed.toFixed(2)};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -624,6 +643,7 @@ export async function renderAll(): Promise<Record<string, string>> {
     TIDE_FETCH,
     TIDE_KEEL,
     FONT_FIT,
+    SAILING_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
   const { WEATHER_ICON_NAMES, WEATHER_ICONS } = await import('../src/weather.js');
@@ -662,6 +682,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       TIDE_FETCH,
       TIDE_KEEL,
       FONT_FIT,
+      SAILING_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
       WIND_ROSE_FIT,
@@ -684,6 +705,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       TIDE_FETCH,
       TIDE_KEEL,
       FONT_FIT,
+      SAILING_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
     '../../firmware/components/esphelm_runtime/esphelm_engine_shapes.h': engineShapes,

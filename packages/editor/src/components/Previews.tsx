@@ -54,6 +54,7 @@ import { CENTER_SLOTS, CORNER_SLOTS, headingTapeSettings, type SlotName } from '
 import type { ChartInfo } from '../api';
 import { ChartPreview } from './ChartPreview';
 import { BatteryPreview } from './BatteryPreview';
+import { PerformancePreview, TackPreview } from './SailingPreview';
 import { WeatherPreview } from './WeatherPreview';
 import { ForecastPreview } from './ForecastPreview';
 import { TidePreview } from './TidePreview';
@@ -404,6 +405,8 @@ export function TilePreview(props: {
         timeZone={props.timeZone}
       />
     );
+  if (tile.type === 'performance') return <PerformancePreview tile={tile} values={values} />;
+  if (tile.type === 'tack') return <TackPreview tile={tile} values={values} />;
   if (tile.type === 'engine')
     return (
       <EnginePreview

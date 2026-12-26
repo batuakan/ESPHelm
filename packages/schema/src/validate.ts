@@ -253,7 +253,12 @@ function validateSemantics(layout: Layout): ValidationError[] {
           });
         }
       }
-      if (tile.type === 'value' || tile.type === 'graph' || tile.type === 'battery') {
+      if (
+        tile.type === 'value' ||
+        tile.type === 'graph' ||
+        tile.type === 'battery' ||
+        tile.type === 'performance'
+      ) {
         // Open-ended ranges: at least one end, and from below to when both are given.
         (tile.zones ?? []).forEach((zone, k) => {
           const zp = `${tbase}/zones/${k}`;

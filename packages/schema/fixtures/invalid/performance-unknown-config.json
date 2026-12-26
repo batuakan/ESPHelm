@@ -1,0 +1,38 @@
+{
+  "description": "a performance tile's config has no heading",
+  "expect": [
+    {
+      "code": "UNKNOWN_FIELD",
+      "pointer": "/pages/0/tiles/0/config/heading"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "sailing",
+        "title": "Sailing",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "performance",
+            "id": "p",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "config": {
+              "heading": "navigation.headingTrue"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

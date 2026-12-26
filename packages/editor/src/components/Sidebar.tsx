@@ -235,6 +235,19 @@ const ICONS: Record<string, JSX.Element> = {
       <path d="M8.5 3v14" strokeDasharray="1.5 1.5" />
     </svg>
   ),
+  performance: (
+    <svg viewBox="0 0 20 20">
+      <path d="M2.5 14.5a7.5 7.5 0 0 1 15 0" />
+      <path d="M10 14.5l4-5" />
+      <rect x="2.5" y="16.5" width="15" height="1.5" className="fill" />
+    </svg>
+  ),
+  tack: (
+    <svg viewBox="0 0 20 20">
+      <path d="M5 17l3-12 3 6 4-8" />
+      <path d="M12.5 3H15v2.5" />
+    </svg>
+  ),
   clock: (
     <svg viewBox="0 0 20 20">
       <circle cx="10" cy="10" r="7.5" />
@@ -277,6 +290,8 @@ const TILE_INFO: Record<string, { title: string }> = {
   weather: { title: 'Weather' },
   forecast: { title: 'Weather forecast' },
   tide: { title: 'Tide' },
+  performance: { title: 'Performance' },
+  tack: { title: 'Tack helper' },
   wind_rose: { title: 'Wind rose' },
   autopilot: { title: 'Autopilot' },
   chart: { title: 'Chart' },

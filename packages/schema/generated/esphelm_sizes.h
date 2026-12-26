@@ -119,6 +119,17 @@ inline constexpr int TIDE_STATION_MAX = 24;
 inline constexpr double TIDE_KEEL_SHALLOW = 2.0;
 inline constexpr double TIDE_KEEL_MAX_SPEED = 0.5;
 
+// Performance and tack tiles (ADR-0062): the rows' font (at most this % of the height, its line
+// height this many times in the width), the big value's least height before a row is dropped,
+// the steering hint's dead band (degrees), "Tack now" this many seconds before the layline, and no
+// time to it below MIN_SPEED m/s.
+inline constexpr int SAILING_LINE_PERCENT = 14;
+inline constexpr int SAILING_LINE_WIDTHS = 9;
+inline constexpr int SAILING_MIN_BODY = 36;
+inline constexpr double SAILING_DEADBAND = 2.0;
+inline constexpr double SAILING_NOW_SECONDS = 30.0;
+inline constexpr double SAILING_MIN_SPEED = 0.25;
+
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;
 

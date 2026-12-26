@@ -7,6 +7,10 @@ import {
   AUTOPILOT_DEFAULTS,
   ALARMS_DEFAULTS,
   batteryDefaults,
+  PERFORMANCE_DEFAULTS,
+  TACK_DEFAULTS,
+  type PerformanceTile,
+  type TackTile,
   FORECAST_DEFAULTS,
   TIDE_DEFAULTS,
   weatherForecastDefaults,
@@ -182,6 +186,7 @@ export function tilePaths(tile: Tile): string[] {
   }
   if (tile.type === 'engine') return [tile.path, ...Object.values(tile.slots).map((s) => s.path)];
   if (tile.type === 'battery') return batteryPaths(tile);
+  if (tile.type === 'performance' || tile.type === 'tack') return sailingPaths(tile);
   if (tile.type === 'weather') return weatherPaths(tile);
   if (tile.type !== 'wind_rose') return [tile.path];
   const cfg = { ...WIND_ROSE_DEFAULTS, ...tile.config };
@@ -272,6 +277,10 @@ function newTile(
       return { type, ...place, label: FORECAST_DEFAULTS.label };
     case 'tide':
       return { type, ...place, label: TIDE_DEFAULTS.label };
+    case 'performance':
+    case 'tack':
+      // A polar plugin's paths and the course API's (ADR-0062), so they show something at once.
+      return { type, ...place };
     case 'chart':
       // The chart starts unset: the validator asks for one until it is picked.
       return { type, ...place, chart: '' };
@@ -338,7 +347,11 @@ export function addTile(
                             ? 'forecast'
                             : type === 'tide'
                               ? 'tide'
-                              : 'tile';
+                              : type === 'performance'
+                                ? 'perf'
+                                : type === 'tack'
+                                  ? 'tack'
+                                  : 'tile';
   const id = nextId(usedIds(layout), prefix);
   const tile = newTile(type, id, cell, opts);
   const big =
@@ -351,6 +364,8 @@ export function addTile(
   if (big && fits(page, { ...cell, w: 2, h: 2 })) {
     tile.w = 2;
     tile.h = 2;
+  } else if ((type === 'performance' || type === 'tack') && fits(page, { ...cell, w: 1, h: 2 })) {
+    tile.h = 2; // a big value over rows of text reads better tall
   } else if (type === 'forecast' && fits(page, { ...cell, w: 3, h: 1 })) {
     tile.w = 3; // a row of days
   } else if (
@@ -807,7 +822,11 @@ export function setTileConfig(
     tiles: p.tiles.map((t) => {
       if (
         t.id !== id ||
-        (t.type !== 'wind_rose' && t.type !== 'autopilot' && t.type !== 'heading_tape')
+        (t.type !== 'wind_rose' &&
+          t.type !== 'autopilot' &&
+          t.type !== 'heading_tape' &&
+          t.type !== 'performance' &&
+          t.type !== 'tack')
       )
         return t;
       const config = merge<Record<string, unknown>>(t.config ?? {}, patch);
@@ -910,6 +929,11 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
           }
           if (t.chargingModePath) add(t.chargingModePath, ...at, 'chargingModePath');
           return;
+        case 'performance':
+        case 'tack':
+          for (const [k, path] of Object.entries(sailingPathConfig(t)))
+            add(path, ...at, 'config', k);
+          return;
         case 'weather':
           for (const k of WEATHER_TEXT_PATHS) {
             const p = t[k];
@@ -985,4 +1009,34 @@ export function targetForPointer(layout: Layout, pointer: string): ProblemTarget
     ? (m[3] as SlotName | EngineSlotName)
     : undefined;
   return { page: index, tileId, ...(slot ? { slot } : {}) };
+}
+
+// ---- performance and tack tiles (ADR-0062) ----
+
+const PERFORMANCE_PATH_KEYS = Object.keys(
+  PERFORMANCE_DEFAULTS,
+) as (keyof typeof PERFORMANCE_DEFAULTS)[];
+const TACK_PATH_KEYS = [
+  'heading',
+  'trueDirection',
+  'beatAngle',
+  'gybeAngle',
+  'waypointBearing',
+  'waypointDistance',
+  'speedOverGround',
+] as const;
+
+/** A performance or tack tile's paths by config key, with the defaults filled in. */
+export function sailingPathConfig(tile: PerformanceTile | TackTile): Record<string, string> {
+  if (tile.type === 'performance') {
+    const c = { ...PERFORMANCE_DEFAULTS, ...tile.config };
+    return Object.fromEntries(PERFORMANCE_PATH_KEYS.map((k) => [k, c[k]]));
+  }
+  const c = { ...TACK_DEFAULTS, ...tile.config };
+  return Object.fromEntries(TACK_PATH_KEYS.map((k) => [k, c[k]]));
+}
+
+/** The paths a performance or tack tile follows. */
+function sailingPaths(tile: PerformanceTile | TackTile): string[] {
+  return Object.values(sailingPathConfig(tile));
 }

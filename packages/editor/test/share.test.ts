@@ -140,6 +140,14 @@ describe('layoutPathRefs and replacePath', () => {
         'windDirectionPath', // weather (ADR-0054)
         'depth',
         'speed', // the keel on a tide tile (ADR-0058)
+        'ratio',
+        'polarSpeed',
+        'targetSpeed',
+        'vmg',
+        'targetVmg',
+        'trueWindAngle', // performance (ADR-0062)
+        'waypointDistance',
+        'speedOverGround', // tack (ADR-0062)
         'autoThemePath',
         'clockPath', // settings
       ].sort(),

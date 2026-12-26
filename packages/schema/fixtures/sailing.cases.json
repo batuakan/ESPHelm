@@ -1,0 +1,958 @@
+{
+  "description": "Performance and tack tiles (ADR-0062): every function in src/sailing.ts and esphelm_sailing.h must reproduce these. Angles in degrees, distances in metres, speeds in m/s.",
+  "polarPercent": [
+    {
+      "ratio": 0.97,
+      "speed": null,
+      "polarSpeed": null,
+      "expected": 97,
+      "text": "97%"
+    },
+    {
+      "ratio": null,
+      "speed": 3.29,
+      "polarSpeed": 3.4,
+      "expected": 96.764705882,
+      "text": "97%"
+    },
+    {
+      "ratio": 1.05,
+      "speed": 3,
+      "polarSpeed": 6,
+      "expected": 105,
+      "text": "105%"
+    },
+    {
+      "ratio": null,
+      "speed": null,
+      "polarSpeed": 3.4,
+      "expected": null,
+      "text": "--%"
+    },
+    {
+      "ratio": null,
+      "speed": 3,
+      "polarSpeed": 0,
+      "expected": null,
+      "text": "--%"
+    },
+    {
+      "ratio": 12,
+      "speed": null,
+      "polarSpeed": null,
+      "expected": null,
+      "text": "--%"
+    },
+    {
+      "ratio": -0.1,
+      "speed": null,
+      "polarSpeed": null,
+      "expected": null,
+      "text": "--%"
+    },
+    {
+      "ratio": null,
+      "speed": 3,
+      "polarSpeed": null,
+      "expected": null,
+      "text": "--%"
+    }
+  ],
+  "steerHint": [
+    {
+      "twa": 44,
+      "target": 41,
+      "expected": "up",
+      "text": "Head up"
+    },
+    {
+      "twa": -44,
+      "target": 41,
+      "expected": "up",
+      "text": "Head up"
+    },
+    {
+      "twa": 38,
+      "target": 41,
+      "expected": "down",
+      "text": "Bear away"
+    },
+    {
+      "twa": 42,
+      "target": 41,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": 43,
+      "target": 41,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": 39,
+      "target": 41,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": 160,
+      "target": 150,
+      "expected": "up",
+      "text": "Head up"
+    },
+    {
+      "twa": 140,
+      "target": 150,
+      "expected": "down",
+      "text": "Bear away"
+    },
+    {
+      "twa": 151,
+      "target": -150,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": null,
+      "target": 41,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": 44,
+      "target": null,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": 44,
+      "target": 0,
+      "expected": null,
+      "text": ""
+    },
+    {
+      "twa": 44,
+      "target": 180,
+      "expected": null,
+      "text": ""
+    }
+  ],
+  "fallbackVmg": [
+    {
+      "speed": 3.3,
+      "twa": 0.75,
+      "expected": 2.414573267
+    },
+    {
+      "speed": 3.3,
+      "twa": -0.75,
+      "expected": 2.414573267
+    },
+    {
+      "speed": 2.5,
+      "twa": 2.6,
+      "expected": -2.142221883
+    },
+    {
+      "speed": 0,
+      "twa": 1,
+      "expected": 0
+    }
+  ],
+  "speedText": [
+    {
+      "si": 3.29,
+      "unit": "kn",
+      "expected": "6.4"
+    },
+    {
+      "si": 3.29,
+      "unit": "mps",
+      "expected": "3.3"
+    },
+    {
+      "si": 3.29,
+      "unit": "kmh",
+      "expected": "11.8"
+    },
+    {
+      "si": 3.29,
+      "unit": "mph",
+      "expected": "7.4"
+    },
+    {
+      "si": null,
+      "unit": "kn",
+      "expected": "--"
+    }
+  ],
+  "angleText": [
+    {
+      "deg": 44.4,
+      "expected": "44°"
+    },
+    {
+      "deg": -44.6,
+      "expected": "45°"
+    },
+    {
+      "deg": 0,
+      "expected": "0°"
+    },
+    {
+      "deg": 180,
+      "expected": "180°"
+    },
+    {
+      "deg": null,
+      "expected": "--"
+    },
+    {
+      "deg": 400,
+      "expected": "--"
+    }
+  ],
+  "tackHeadings": [
+    {
+      "twd": 0,
+      "heading": 315,
+      "beat": 42,
+      "gybe": null,
+      "expected": {
+        "upwind": true,
+        "starboard": true,
+        "angle": 42,
+        "current": 318,
+        "next": 42
+      }
+    },
+    {
+      "twd": 0,
+      "heading": 45,
+      "beat": 42,
+      "gybe": null,
+      "expected": {
+        "upwind": true,
+        "starboard": false,
+        "angle": 42,
+        "current": 42,
+        "next": 318
+      }
+    },
+    {
+      "twd": 0,
+      "heading": 0,
+      "beat": 42,
+      "gybe": null,
+      "expected": {
+        "upwind": true,
+        "starboard": true,
+        "angle": 42,
+        "current": 318,
+        "next": 42
+      }
+    },
+    {
+      "twd": 200,
+      "heading": 160,
+      "beat": 10,
+      "gybe": null,
+      "expected": {
+        "upwind": true,
+        "starboard": true,
+        "angle": 45,
+        "current": 155,
+        "next": 245
+      }
+    },
+    {
+      "twd": 0,
+      "heading": 160,
+      "beat": null,
+      "gybe": 150,
+      "expected": {
+        "upwind": false,
+        "starboard": false,
+        "angle": 150,
+        "current": 150,
+        "next": 210
+      }
+    },
+    {
+      "twd": 0,
+      "heading": 200,
+      "beat": null,
+      "gybe": 160,
+      "expected": {
+        "upwind": false,
+        "starboard": true,
+        "angle": 160,
+        "current": 200,
+        "next": 160
+      }
+    },
+    {
+      "twd": 270,
+      "heading": 100,
+      "beat": null,
+      "gybe": 90,
+      "expected": {
+        "upwind": false,
+        "starboard": true,
+        "angle": 150,
+        "current": 120,
+        "next": 60
+      }
+    },
+    {
+      "twd": 90,
+      "heading": 10,
+      "beat": null,
+      "gybe": null,
+      "expected": {
+        "upwind": true,
+        "starboard": true,
+        "angle": 45,
+        "current": 45,
+        "next": 135
+      }
+    }
+  ],
+  "laylineLegs": [
+    {
+      "bearing": 0,
+      "distance": 1852,
+      "current": 318,
+      "next": 42,
+      "expected": {
+        "a": 1246.055908,
+        "b": 1246.055908
+      }
+    },
+    {
+      "bearing": 300,
+      "distance": 1852,
+      "current": 318,
+      "next": 42,
+      "expected": {
+        "a": 1821.507767,
+        "b": -575.451859
+      }
+    },
+    {
+      "bearing": 90,
+      "distance": 1852,
+      "current": 318,
+      "next": 42,
+      "expected": {
+        "a": -1383.885285,
+        "b": 1383.885285
+      }
+    },
+    {
+      "bearing": 180,
+      "distance": 1852,
+      "current": 318,
+      "next": 42,
+      "expected": {
+        "a": -1246.055908,
+        "b": -1246.055908
+      }
+    },
+    {
+      "bearing": 42,
+      "distance": 1852,
+      "current": 318,
+      "next": 42,
+      "expected": {
+        "a": 0,
+        "b": 1852
+      }
+    },
+    {
+      "bearing": 180,
+      "distance": 3704,
+      "current": 150,
+      "next": 210,
+      "expected": {
+        "a": 2138.505397,
+        "b": 2138.505397
+      }
+    },
+    {
+      "bearing": 170,
+      "distance": 1852,
+      "current": 150,
+      "next": 210,
+      "expected": {
+        "a": 1374.604772,
+        "b": 731.411922
+      }
+    }
+  ],
+  "tackAdvice": [
+    {
+      "a": 1252,
+      "b": 1252,
+      "sog": 3,
+      "expected": {
+        "state": "sail",
+        "toLayline": 1252,
+        "after": 1252,
+        "seconds": 417.3333333333333
+      }
+    },
+    {
+      "a": 1252,
+      "b": 1252,
+      "sog": 0.1,
+      "expected": {
+        "state": "sail",
+        "toLayline": 1252,
+        "after": 1252,
+        "seconds": null
+      }
+    },
+    {
+      "a": 1252,
+      "b": 1252,
+      "sog": null,
+      "expected": {
+        "state": "sail",
+        "toLayline": 1252,
+        "after": 1252,
+        "seconds": null
+      }
+    },
+    {
+      "a": 60,
+      "b": 1252,
+      "sog": 3,
+      "expected": {
+        "state": "now",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      }
+    },
+    {
+      "a": -10,
+      "b": 1252,
+      "sog": 3,
+      "expected": {
+        "state": "now",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      }
+    },
+    {
+      "a": 800,
+      "b": -5,
+      "sog": 3,
+      "expected": {
+        "state": "laying",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      }
+    },
+    {
+      "a": -10,
+      "b": -10,
+      "sog": 3,
+      "expected": {
+        "state": "off",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      }
+    },
+    {
+      "a": 0,
+      "b": 0,
+      "sog": 3,
+      "expected": {
+        "state": "now",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      }
+    }
+  ],
+  "headingText": [
+    {
+      "deg": 15.4,
+      "expected": "015°"
+    },
+    {
+      "deg": 359.6,
+      "expected": "000°"
+    },
+    {
+      "deg": -1,
+      "expected": "359°"
+    },
+    {
+      "deg": 0,
+      "expected": "000°"
+    },
+    {
+      "deg": 312,
+      "expected": "312°"
+    },
+    {
+      "deg": null,
+      "expected": "--"
+    }
+  ],
+  "distanceText": [
+    {
+      "m": 1520,
+      "unit": "nmi",
+      "expected": "0.82 nm"
+    },
+    {
+      "m": 18520,
+      "unit": "nmi",
+      "expected": "10.0 nm"
+    },
+    {
+      "m": 185200,
+      "unit": "nmi",
+      "expected": "100 nm"
+    },
+    {
+      "m": 500000,
+      "unit": "km",
+      "expected": "500 km"
+    },
+    {
+      "m": -5,
+      "unit": "nmi",
+      "expected": "0.00 nm"
+    },
+    {
+      "m": 900,
+      "unit": "km",
+      "expected": "0.90 km"
+    },
+    {
+      "m": 1852,
+      "unit": "nmi",
+      "expected": "1.0 nm"
+    }
+  ],
+  "texts": [
+    {
+      "advice": {
+        "state": "sail",
+        "toLayline": 1520,
+        "after": 3890,
+        "seconds": 400
+      },
+      "upwind": true,
+      "starboard": true,
+      "unit": "nmi",
+      "caption": "After tack",
+      "advice_texts": {
+        "left": "Layline 0.82 nm",
+        "right": "6 min"
+      },
+      "after": "then 2.1 nm on port"
+    },
+    {
+      "advice": {
+        "state": "sail",
+        "toLayline": 1520,
+        "after": 3890,
+        "seconds": null
+      },
+      "upwind": false,
+      "starboard": true,
+      "unit": "km",
+      "caption": "After gybe",
+      "advice_texts": {
+        "left": "Layline 1.5 km",
+        "right": ""
+      },
+      "after": "then 3.9 km on port"
+    },
+    {
+      "advice": {
+        "state": "sail",
+        "toLayline": 15200,
+        "after": 3890,
+        "seconds": 9000
+      },
+      "upwind": true,
+      "starboard": false,
+      "unit": "nmi",
+      "caption": "After tack",
+      "advice_texts": {
+        "left": "Layline 8.2 nm",
+        "right": "2 h 30"
+      },
+      "after": "then 2.1 nm on stbd"
+    },
+    {
+      "advice": {
+        "state": "laying",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      },
+      "upwind": true,
+      "starboard": true,
+      "unit": "nmi",
+      "caption": "After tack",
+      "advice_texts": {
+        "left": "Laying the mark",
+        "right": ""
+      },
+      "after": ""
+    },
+    {
+      "advice": {
+        "state": "now",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      },
+      "upwind": true,
+      "starboard": true,
+      "unit": "nmi",
+      "caption": "After tack",
+      "advice_texts": {
+        "left": "Tack now",
+        "right": ""
+      },
+      "after": ""
+    },
+    {
+      "advice": {
+        "state": "now",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      },
+      "upwind": false,
+      "starboard": false,
+      "unit": "nmi",
+      "caption": "After gybe",
+      "advice_texts": {
+        "left": "Gybe now",
+        "right": ""
+      },
+      "after": ""
+    },
+    {
+      "advice": {
+        "state": "off",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      },
+      "upwind": true,
+      "starboard": true,
+      "unit": "nmi",
+      "caption": "After tack",
+      "advice_texts": {
+        "left": "Mark downwind",
+        "right": ""
+      },
+      "after": ""
+    },
+    {
+      "advice": {
+        "state": "off",
+        "toLayline": 0,
+        "after": 0,
+        "seconds": null
+      },
+      "upwind": false,
+      "starboard": true,
+      "unit": "nmi",
+      "caption": "After gybe",
+      "advice_texts": {
+        "left": "Mark upwind",
+        "right": ""
+      },
+      "after": ""
+    }
+  ],
+  "rows": [
+    {
+      "tile": "performance",
+      "width": 228,
+      "height": 228,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 25,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 25,
+        "height": 103
+      }
+    },
+    {
+      "tile": "performance",
+      "width": 228,
+      "height": 108,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "show": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "top": 16,
+        "height": 44
+      }
+    },
+    {
+      "tile": "performance",
+      "width": 108,
+      "height": 108,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "show": [
+          true,
+          true,
+          false,
+          true,
+          true
+        ],
+        "top": 16,
+        "height": 44
+      }
+    },
+    {
+      "tile": "performance",
+      "width": 468,
+      "height": 228,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 30,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 30,
+        "height": 78
+      }
+    },
+    {
+      "tile": "performance",
+      "width": 228,
+      "height": 60,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "show": [
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "top": 16,
+        "height": 44
+      }
+    },
+    {
+      "tile": "tack",
+      "width": 228,
+      "height": 228,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 25,
+        "show": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 25,
+        "height": 128
+      }
+    },
+    {
+      "tile": "tack",
+      "width": 228,
+      "height": 108,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "show": [
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 16,
+        "height": 44
+      }
+    },
+    {
+      "tile": "tack",
+      "width": 228,
+      "height": 108,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        false,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "show": [
+          true,
+          true,
+          false,
+          true
+        ],
+        "top": 16,
+        "height": 60
+      }
+    },
+    {
+      "tile": "tack",
+      "width": 108,
+      "height": 60,
+      "ladder": [
+        16,
+        21,
+        25,
+        30,
+        38
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "show": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "top": 0,
+        "height": 44
+      }
+    }
+  ]
+}

@@ -723,6 +723,24 @@ void check_weather(Checker &chk, JsonObjectConst obj, const std::string &ptr, We
   }
 }
 
+/// The speed and distance units of performance and tack tiles (SAILING_SPEED_UNITS,
+/// SAILING_DISTANCE_UNITS in the schema).
+const char *const SAILING_SPEED_UNITS[] = {"kn", "mps", "kmh", "mph"};
+const char *const SAILING_DISTANCE_UNITS[] = {"nmi", "km"};
+
+/// A tile's optional `config` object into `out` (its pointer in `cp`); false when absent or not an object.
+bool config_object(Checker &chk, JsonObjectConst obj, const std::string &ptr, JsonObjectConst &out, std::string &cp) {
+  if (!has(obj, "config"))
+    return false;
+  cp = ptr + "/config";
+  if (!obj["config"].is<JsonObjectConst>()) {
+    chk.add(cp, "INVALID_TYPE");
+    return false;
+  }
+  out = obj["config"].as<JsonObjectConst>();
+  return true;
+}
+
 void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile &tile) {
   JsonVariantConst type = obj["type"];
   const char *t = type.is<const char *>() ? type.as<const char *>() : nullptr;
@@ -760,6 +778,10 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::FORECAST;
   } else if (t != nullptr && std::strcmp(t, "tide") == 0) {
     tile.type = TileType::TIDE;
+  } else if (t != nullptr && std::strcmp(t, "performance") == 0) {
+    tile.type = TileType::PERFORMANCE;
+  } else if (t != nullptr && std::strcmp(t, "tack") == 0) {
+    tile.type = TileType::TACK;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -848,6 +870,45 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
       else
         tile.tide.shallow = shallow;
     }
+    return;
+  }
+  if (tile.type == TileType::PERFORMANCE) {
+    // ADR-0062: paths with defaults, a speed unit and zones of the polar %.
+    string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
+    auto perf = std::make_shared<PerformanceConfig>();
+    const int su = enum_field(chk, obj, ptr, "speedUnit", false, SAILING_SPEED_UNITS, 4);
+    if (su >= 0)
+      perf->speed_unit = units::find_unit(SAILING_SPEED_UNITS[su]);
+    zones_field(chk, obj, ptr, true, tile.zones);
+    JsonObjectConst c;
+    std::string cp;
+    if (config_object(chk, obj, ptr, c, cp)) {
+      for (int i = 0; i < PerformanceConfig::PATHS; i++)
+        string_field(chk, c, cp, PERFORMANCE_PATH_NAMES[i], false, StrKind::PATH, perf->paths[i]);
+    }
+    tile.performance = std::move(perf);
+    return;
+  }
+  if (tile.type == TileType::TACK) {
+    auto tack = std::make_shared<TackConfig>();
+    const int su = enum_field(chk, obj, ptr, "speedUnit", false, SAILING_SPEED_UNITS, 4);
+    if (su >= 0)
+      tack->speed_unit = units::find_unit(SAILING_SPEED_UNITS[su]);
+    const int du = enum_field(chk, obj, ptr, "distanceUnit", false, SAILING_DISTANCE_UNITS, 2);
+    if (du >= 0)
+      tack->distance_unit = units::find_unit(SAILING_DISTANCE_UNITS[du]);
+    JsonObjectConst c;
+    std::string cp;
+    if (config_object(chk, obj, ptr, c, cp)) {
+      for (int i = 0; i < TackConfig::PATHS; i++)
+        string_field(chk, c, cp, TACK_PATH_NAMES[i], false, StrKind::PATH, tack->paths[i]);
+      long long angle;
+      if (int_field(chk, c, cp, "fixedBeat", false, sizes::WIND_ROSE_BEAT_MIN, sizes::WIND_ROSE_BEAT_MAX, angle))
+        tack->fixed_beat = static_cast<int>(angle);
+      if (int_field(chk, c, cp, "fixedGybe", false, sizes::WIND_ROSE_GYBE_MIN, sizes::WIND_ROSE_GYBE_MAX, angle))
+        tack->fixed_gybe = static_cast<int>(angle);
+    }
+    tile.tack = std::move(tack);
     return;
   }
   if (tile.type == TileType::ALARMS) {
@@ -1161,7 +1222,8 @@ void check_semantics(Checker &chk, const Layout &layout) {
       }
       if (t.type == TileType::GRAPH && t.has_range && !(t.min < t.max))
         chk.add(tp + (std::isnan(t.min) ? "/min" : "/max"), "INVALID_RANGE");  // the missing end, else max
-      if (t.type == TileType::VALUE || t.type == TileType::GRAPH || t.type == TileType::BATTERY) {
+      if (t.type == TileType::VALUE || t.type == TileType::GRAPH || t.type == TileType::BATTERY ||
+          t.type == TileType::PERFORMANCE) {
         for (size_t k = 0; k < t.zones.size(); k++) {
           const Zone &z = t.zones[k];
           // Missing ends are infinite: both infinite means neither was given.

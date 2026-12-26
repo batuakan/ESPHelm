@@ -5,6 +5,10 @@ import type {
   AlarmSoundInput,
   BatteryRows,
   BatteryState,
+  SailingRows,
+  SteerHint,
+  TackAdvice,
+  TackHeadings,
   ValueZone,
 } from '../src/index.js';
 import { PACKAGE_ROOT } from '../scripts/render.js';
@@ -379,3 +383,61 @@ export function historyBackfillBody(c: HistoryBackfillCase): string {
   }
   return `{"key":${JSON.stringify(b.key)},"windows":[${windows.join(',')}]}`;
 }
+
+/** Performance and tack tile cases (ADR-0062), shared by sailing.test.ts and sailing.cpp.test.ts. */
+export interface SailingCases {
+  polarPercent: {
+    ratio: number | null;
+    speed: number | null;
+    polarSpeed: number | null;
+    expected: number | null;
+    text: string;
+  }[];
+  steerHint: {
+    twa: number | null;
+    target: number | null;
+    expected: SteerHint | null;
+    text: string;
+  }[];
+  fallbackVmg: { speed: number; twa: number; expected: number }[];
+  speedText: { si: number | null; unit: 'kn' | 'mps' | 'kmh' | 'mph'; expected: string }[];
+  angleText: { deg: number | null; expected: string }[];
+  tackHeadings: {
+    twd: number;
+    heading: number;
+    beat: number | null;
+    gybe: number | null;
+    expected: TackHeadings;
+  }[];
+  laylineLegs: {
+    bearing: number;
+    distance: number;
+    current: number;
+    next: number;
+    expected: { a: number; b: number };
+  }[];
+  tackAdvice: { a: number; b: number; sog: number | null; expected: TackAdvice }[];
+  headingText: { deg: number | null; expected: string }[];
+  distanceText: { m: number; unit: 'nmi' | 'km'; expected: string }[];
+  texts: {
+    advice: TackAdvice;
+    upwind: boolean;
+    starboard: boolean;
+    unit: 'nmi' | 'km';
+    caption: string;
+    advice_texts: { left: string; right: string };
+    after: string;
+  }[];
+  rows: {
+    tile: 'performance' | 'tack';
+    width: number;
+    height: number;
+    ladder: number[];
+    want: boolean[];
+    expected: SailingRows;
+  }[];
+}
+
+export const SAILING_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'sailing.cases.json'), 'utf8'),
+) as SailingCases;
