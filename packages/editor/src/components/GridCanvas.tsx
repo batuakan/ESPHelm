@@ -234,7 +234,9 @@ export function GridCanvas(props: Props) {
                 tile.type === 'battery' ||
                 tile.type === 'weather' ||
                 tile.type === 'forecast' ||
-                tile.type === 'tide'
+                tile.type === 'tide' ||
+                tile.type === 'performance' ||
+                tile.type === 'tack'
                   ? ''
                   : tile.type === 'clock'
                     ? [tile.label, tile.utc ? 'UTC' : ''].filter(Boolean).join(' ')

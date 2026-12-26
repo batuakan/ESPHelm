@@ -136,6 +136,31 @@ const BATTERY_CHARGING: Record<string, number | string> = {
   'electrical.chargers.main.chargingMode': 'bulk',
 };
 
+/** Degrees to SignalK radians, for the sailing values. */
+const rad = (deg: number) => (deg * Math.PI) / 180;
+/**
+ * Performance and tack tiles (ADR-0062), on starboard tack upwind: heading 315, wind from 0, TWA
+ * 44 against a target of 41 (so "Head up"), 6.4 kn at 90 % of the polar (warn), the mark 1.9 nm
+ * away on 010 (the layline 1865 m on, 9 min at 3.2 m/s).
+ */
+const SAILING_UPWIND: Record<string, number> = {
+  'navigation.headingTrue': rad(315),
+  'environment.wind.directionTrue': 0,
+  'environment.wind.angleTrueWater': rad(44),
+  'navigation.speedThroughWater': 3.29,
+  'navigation.speedOverGround': 3.2,
+  'performance.polarSpeedRatio': 0.9,
+  'performance.polarSpeed': 3.66,
+  'performance.targetSpeed': 3.4,
+  'performance.velocityMadeGood': 2.37,
+  'performance.targetVelocityMadeGood': 2.47,
+  'performance.targetAngle': rad(41),
+  'performance.beatAngle': rad(42),
+  'performance.gybeAngle': rad(150),
+  'navigation.course.calcValues.bearingTrue': rad(10),
+  'navigation.course.calcValues.distance': 3500,
+};
+
 class Firmware {
   private proc: ChildProcess | undefined;
   private out = '';
@@ -1048,6 +1073,48 @@ async function main(): Promise<void> {
     publish(BATTERY_VALUES);
     await sleep(1500);
     await fw.screenshot('98-battery-night', shots);
+
+    // 9b3b. Performance and tack tiles (ADR-0062): first a boat without a polar plugin or a
+    //       waypoint (STW, TWA and a VMG from them; "No waypoint"); then upwind below target with
+    //       the layline 9 min on; on the layline ("Tack now", on target); downwind on port gybe.
+    const sailing = { ...fixture('valid/sailing.json'), id: 'sailing' };
+    await json('PUT', '/plugins/esphelm/api/layouts/sailing', admin, sailing);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'sailing' });
+    check(
+      'sailing: the layout renders',
+      await fw.waitLog(/Showing fetched layout "sailing" \(1 pages/),
+    );
+    await sleep(1500); // subscribed
+    publish({
+      'navigation.headingTrue': rad(315),
+      'environment.wind.directionTrue': 0,
+      'environment.wind.angleTrueWater': rad(44),
+      'navigation.speedThroughWater': 3.29,
+    });
+    await sleep(1500);
+    await fw.screenshot('99a-sailing-no-polar', shots);
+    publish(SAILING_UPWIND);
+    await sleep(1500);
+    await fw.screenshot('99b-sailing-upwind', shots);
+    publish({
+      ...SAILING_UPWIND,
+      'environment.wind.angleTrueWater': rad(41),
+      'performance.polarSpeedRatio': 1.01,
+      'navigation.course.calcValues.bearingTrue': rad(41), // 61 m from the layline: 19 s
+    });
+    await sleep(1500);
+    await fw.screenshot('99c-sailing-tack-now', shots);
+    publish({
+      ...SAILING_UPWIND,
+      'navigation.headingTrue': rad(160), // port gybe, TWA -160
+      'environment.wind.angleTrueWater': rad(-160),
+      'performance.targetAngle': rad(150),
+      'performance.polarSpeedRatio': 0.8, // alarm
+      'navigation.course.calcValues.bearingTrue': rad(175),
+      'navigation.course.calcValues.distance': 5000,
+    });
+    await sleep(1500);
+    await fw.screenshot('99d-sailing-downwind', shots);
 
     // 9b4. Weather tiles (ADR-0054): the next hour from a forecast plugin's paths (an OpenWeather
     //      icon id) with every row, then a page of a WMO code, a group text and the boat's own
@@ -2219,7 +2286,6 @@ async function main(): Promise<void> {
       'heading tape: the layout renders',
       await fw.waitLog(/Showing fetched layout "heading-tape" \(1 pages/),
     );
-    const rad = (deg: number) => (deg * Math.PI) / 180;
     const tapeValues = (heading: number) => ({
       'navigation.headingTrue': rad(heading),
       'navigation.headingMagnetic': rad(heading - 3),
@@ -3073,10 +3139,10 @@ async function main(): Promise<void> {
     }[];
     const monoHello = monoDevices.find((d) => d.id === MONO_ID)?.hello;
     check(
-      'mono: hello says mono and lists its eleven tile types',
+      'mono: hello says mono and lists its thirteen tile types',
       monoHello?.display.kind === 'mono' &&
         JSON.stringify(monoHello.widgets) ===
-          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tide"]',
+          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tide","performance","tack"]',
       JSON.stringify(monoHello),
     );
     const monoLayout = fixture('valid/mono-400.json');
@@ -3419,6 +3485,30 @@ async function main(): Promise<void> {
     publishMono(BATTERY_CHARGING);
     await sleep(2500);
     await monoShot('mono-14-battery-charging');
+
+    // 15a2b. The mono performance and tack tiles (ADR-0062): upwind below target (a heavy frame
+    //        for the warn zone), then "Tack now" inverted.
+    await mono.json('PUT', '/plugins/esphelm/api/layouts/mono-sailing', mono.admin, {
+      ...fixture('valid/sailing.json'),
+      id: 'mono-sailing',
+    });
+    await mono.json('PUT', `/plugins/esphelm/api/devices/${MONO_ID}`, mono.admin, {
+      layoutId: 'mono-sailing',
+    });
+    check(
+      'mono: the sailing layout is shown',
+      await fwMono.waitLog(/Showing fetched layout "mono-sailing" \(1 pages/),
+    );
+    await sleep(1500); // subscribed
+    publishMono(SAILING_UPWIND);
+    await sleep(2500);
+    await monoShot('mono-15-sailing');
+    publishMono({
+      ...SAILING_UPWIND,
+      'navigation.course.calcValues.bearingTrue': rad(41),
+    });
+    await sleep(2500);
+    await monoShot('mono-16-sailing-tack-now');
 
     // 15a3. The mono tide tile (ADR-0057): the same tide at the same fixed time, in the ink. The
     // vessel's time first, so the plugin's answer is for it (the clock tests left July 2026).

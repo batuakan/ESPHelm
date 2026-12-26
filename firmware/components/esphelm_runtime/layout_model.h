@@ -43,7 +43,9 @@ enum class TileType : uint8_t {
   BATTERY,
   WEATHER,
   FORECAST,
-  TIDE
+  TIDE,
+  PERFORMANCE,
+  TACK
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -228,6 +230,41 @@ struct TideConfig {
   double shallow{sizes::TIDE_KEEL_SHALLOW};
 };
 
+/// A performance tile's paths (ADR-0062); its caption is Tile::data.label and its zones, in %, are
+/// Tile::zones (none: PERFORMANCE_ZONES).
+struct PerformanceConfig {
+  static constexpr int PATHS = 8;
+  static constexpr int RATIO = 0, POLAR_SPEED = 1, SPEED = 2, TARGET_SPEED = 3, VMG = 4, TARGET_VMG = 5, TWA = 6,
+                       TARGET_ANGLE = 7;
+  std::string paths[PATHS]{"performance.polarSpeedRatio",       "performance.polarSpeed",
+                           "navigation.speedThroughWater",      "performance.targetSpeed",
+                           "performance.velocityMadeGood",      "performance.targetVelocityMadeGood",
+                           "environment.wind.angleTrueWater",   "performance.targetAngle"};
+  const units::UnitDef *speed_unit{units::find_unit("kn")};
+};
+/// A performance tile's `config` names, in PerformanceConfig order (PERFORMANCE_DEFAULTS).
+inline constexpr const char *PERFORMANCE_PATH_NAMES[PerformanceConfig::PATHS] = {
+    "ratio", "polarSpeed", "speed", "targetSpeed", "vmg", "targetVmg", "trueWindAngle", "targetAngle"};
+
+/// A tack tile's paths and angles (ADR-0062), the wind rose's laylines (TACK_DEFAULTS).
+struct TackConfig {
+  static constexpr int PATHS = 7;
+  static constexpr int HEADING = 0, TRUE_DIRECTION = 1, BEAT = 2, GYBE = 3, BEARING = 4, DISTANCE = 5, SOG = 6;
+  std::string paths[PATHS]{"navigation.headingTrue",
+                           "environment.wind.directionTrue",
+                           "performance.beatAngle",
+                           "performance.gybeAngle",
+                           "navigation.course.calcValues.bearingTrue",
+                           "navigation.course.calcValues.distance",
+                           "navigation.speedOverGround"};
+  int fixed_beat{sizes::WIND_ROSE_BEAT_FIXED}, fixed_gybe{sizes::WIND_ROSE_GYBE_FIXED};
+  const units::UnitDef *speed_unit{units::find_unit("kn")};
+  const units::UnitDef *distance_unit{units::find_unit("nmi")};
+};
+/// A tack tile's `config` path names, in TackConfig order.
+inline constexpr const char *TACK_PATH_NAMES[TackConfig::PATHS] = {
+    "heading", "trueDirection", "beatAngle", "gybeAngle", "waypointBearing", "waypointDistance", "speedOverGround"};
+
 struct Tile {
   TileType type;
   std::string id;
@@ -269,6 +306,9 @@ struct Tile {
   ForecastConfig forecast;
   // tide (data.label is its caption)
   TideConfig tide;
+  // performance (data.label is its caption, zones its %) and tack (ADR-0062)
+  std::shared_ptr<const PerformanceConfig> performance;
+  std::shared_ptr<const TackConfig> tack;
 };
 
 /// A grid page, the only page kind (the wind rose and the chart were page kinds; ADR-0010, ADR-0030).

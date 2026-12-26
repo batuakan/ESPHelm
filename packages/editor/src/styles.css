@@ -2404,3 +2404,65 @@ button.link {
 .weather-muted {
   fill: var(--tile-muted);
 }
+
+/* Performance and tack tiles (ADR-0062), the HTML fallback preview. */
+.sailing-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  height: 100%;
+  font-size: 0.8em;
+}
+.sailing-caption,
+.sailing-row.muted {
+  color: var(--muted);
+}
+.sailing-big {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 2.2em;
+  font-weight: 600;
+}
+.sailing-big.stale {
+  color: var(--muted);
+}
+.sailing-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  overflow: hidden;
+}
+.sailing-fill {
+  height: 100%;
+  background: var(--zone-normal, #3fa34d);
+}
+.sailing-fill.zone-warn {
+  background: var(--zone-warn);
+}
+.sailing-fill.zone-alarm,
+.sailing-fill.zone-emergency {
+  background: var(--zone-alarm);
+}
+.sailing-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.sailing-right {
+  color: var(--muted);
+}
+.sailing-now {
+  background: var(--zone-warn);
+  color: var(--bg, #000);
+  font-weight: 600;
+}
+.sailing-hint {
+  text-align: center;
+  color: var(--accent);
+  min-height: 1.2em;
+}

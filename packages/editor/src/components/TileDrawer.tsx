@@ -75,6 +75,13 @@ import {
   VALUE_COLORS,
   type WindRoseTile,
   type Zone,
+  PERFORMANCE_DEFAULTS,
+  PERFORMANCE_ZONES,
+  TACK_DEFAULTS,
+  SAILING_SPEED_UNITS,
+  SAILING_DISTANCE_UNITS,
+  type PerformanceTile,
+  type TackTile,
 } from '@esphelm/schema';
 import type { ChartInfo, PathInfo } from '../api';
 import { preferredUnit } from '../format';
@@ -1395,6 +1402,190 @@ function ForecastFields(
 }
 
 /** Tide tiles (ADR-0057): label, height unit and 12-hour times; no paths. */
+/** Performance (ADR-0062): label, speed unit, zones of the polar % and its paths. */
+const PERFORMANCE_PATHS: { key: keyof typeof PERFORMANCE_DEFAULTS; label: string }[] = [
+  { key: 'ratio', label: 'Polar speed ratio' },
+  { key: 'polarSpeed', label: 'Polar speed (when there is no ratio)' },
+  { key: 'speed', label: 'Speed through water' },
+  { key: 'targetSpeed', label: 'Target speed' },
+  { key: 'vmg', label: 'VMG' },
+  { key: 'targetVmg', label: 'Target VMG' },
+  { key: 'trueWindAngle', label: 'True wind angle' },
+  { key: 'targetAngle', label: 'Target true wind angle' },
+];
+const TACK_PATHS: { key: Exclude<keyof typeof TACK_DEFAULTS, 'fixedBeat' | 'fixedGybe'>; label: string }[] = [
+  { key: 'heading', label: 'Heading (true)' },
+  { key: 'trueDirection', label: 'True wind direction' },
+  { key: 'beatAngle', label: 'Beat angle' },
+  { key: 'gybeAngle', label: 'Gybe angle' },
+  { key: 'waypointBearing', label: 'Bearing to the waypoint (true)' },
+  { key: 'waypointDistance', label: 'Distance to the waypoint' },
+  { key: 'speedOverGround', label: 'Speed over ground' },
+];
+
+/** Config paths with their defaults, each with a "use the default" link once changed. */
+function SailingPathFields<K extends string>(
+  props: Common & {
+    title: string;
+    testId: string;
+    list: { key: K; label: string }[];
+    config: Partial<Record<K, string>>;
+    defaults: Record<K, string>;
+    onConfig(patch: Patch): void;
+  },
+) {
+  return (
+    <details className="slot-section" data-testid={props.testId}>
+      <summary>{props.title}</summary>
+      {props.list.map(({ key, label }) => (
+        <div key={key}>
+          <PathPicker
+            path={props.config[key] ?? ''}
+            paths={props.paths}
+            values={props.values}
+            label={label}
+            placeholder={`default: ${props.defaults[key]}`}
+            onPick={(path) => props.onConfig({ [key]: path || undefined })}
+          />
+          {props.config[key] && (
+            <button className="link" onClick={() => props.onConfig({ [key]: undefined })}>
+              use the default ({props.defaults[key]})
+            </button>
+          )}
+        </div>
+      ))}
+    </details>
+  );
+}
+
+function SpeedUnitField(props: { unit?: string; onChange(patch: Patch): void }) {
+  return (
+    <label className="field">
+      <span>Speed</span>
+      <select
+        value={props.unit ?? 'kn'}
+        onChange={(e) =>
+          props.onChange({ speedUnit: e.target.value === 'kn' ? undefined : e.target.value })
+        }
+        aria-label="Speed unit"
+      >
+        {SAILING_SPEED_UNITS.map((u) => (
+          <option key={u} value={u}>
+            {UNITS[u].label}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function PerformanceFields(
+  props: Common & {
+    tile: PerformanceTile;
+    onChange(patch: Patch): void;
+    onConfig(patch: Patch): void;
+  },
+) {
+  const { tile, onChange } = props;
+  return (
+    <>
+      <p className="hint">
+        The boat speed as a % of the polar, with the targets and which way to steer. The values come
+        from a polar plugin such as signalk-polar-performance-plugin; without one the tile shows the
+        speed, the true wind angle and a VMG from them.
+      </p>
+      <LabelField label={tile.label ?? ''} placeholder="Polar" onChange={onChange} />
+      <SpeedUnitField unit={tile.speedUnit} onChange={onChange} />
+      <fieldset className="zones">
+        <legend>Zones</legend>
+        <small className="hint">
+          Of the polar %. Without zones: alarm under {PERFORMANCE_ZONES[0].to} %, warn under{' '}
+          {PERFORMANCE_ZONES[1].to} %.
+        </small>
+        <ZoneList
+          zones={tile.zones ?? []}
+          openEnds
+          onChange={(next) => onChange({ zones: next.length > 0 ? next : undefined })}
+          newZone={() => ({ to: 85, state: 'alarm' })}
+        />
+      </fieldset>
+      <SailingPathFields
+        {...props}
+        title="Sources"
+        testId="performance-sources"
+        list={PERFORMANCE_PATHS}
+        config={tile.config ?? {}}
+        defaults={PERFORMANCE_DEFAULTS}
+      />
+    </>
+  );
+}
+
+function TackFields(
+  props: Common & { tile: TackTile; onChange(patch: Patch): void; onConfig(patch: Patch): void },
+) {
+  const { tile, onChange } = props;
+  const config = tile.config ?? {};
+  return (
+    <>
+      <p className="hint">
+        The heading after a tack (upwind) or gybe (downwind), from the true wind and the beat or gybe
+        angle, as the wind rose's laylines. With an active waypoint: how far to the layline, and
+        "Tack now" once you reach it.
+      </p>
+      <SpeedUnitField unit={tile.speedUnit} onChange={onChange} />
+      <label className="field">
+        <span>Distance</span>
+        <select
+          value={tile.distanceUnit ?? 'nmi'}
+          onChange={(e) =>
+            onChange({ distanceUnit: e.target.value === 'nmi' ? undefined : e.target.value })
+          }
+          aria-label="Distance unit"
+        >
+          {SAILING_DISTANCE_UNITS.map((u) => (
+            <option key={u} value={u}>
+              {UNITS[u].label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="field">
+        <span>Beat angle when SignalK has none (degrees)</span>
+        <input
+          type="number"
+          min={WIND_ROSE_TACK.beat.min}
+          max={WIND_ROSE_TACK.beat.max}
+          placeholder={String(TACK_DEFAULTS.fixedBeat)}
+          value={config.fixedBeat !== undefined ? String(config.fixedBeat) : ''}
+          onChange={(e) => props.onConfig({ fixedBeat: numberOrUndefined(e.target.value) })}
+          aria-label="Fixed beat angle"
+        />
+      </label>
+      <label className="field">
+        <span>Gybe angle when SignalK has none (degrees)</span>
+        <input
+          type="number"
+          min={WIND_ROSE_TACK.gybe.min}
+          max={WIND_ROSE_TACK.gybe.max}
+          placeholder={String(TACK_DEFAULTS.fixedGybe)}
+          value={config.fixedGybe !== undefined ? String(config.fixedGybe) : ''}
+          onChange={(e) => props.onConfig({ fixedGybe: numberOrUndefined(e.target.value) })}
+          aria-label="Fixed gybe angle"
+        />
+      </label>
+      <SailingPathFields
+        {...props}
+        title="Sources"
+        testId="tack-sources"
+        list={TACK_PATHS}
+        config={config}
+        defaults={TACK_DEFAULTS}
+      />
+    </>
+  );
+}
+
 function TideFields(
   props: Common & { tile: TideTile; sizeHint?: string; onChange(patch: Patch): void },
 ) {
@@ -2307,6 +2498,10 @@ export function TileDrawer(
         ? tile.label || 'Weather forecast'
         : tile.type === 'tide'
         ? tile.label || 'Tide'
+        : tile.type === 'performance'
+        ? tile.label || 'Performance'
+        : tile.type === 'tack'
+        ? 'Tack helper'
         : tile.label ||
           (tile.type === 'position' ? 'Position' : tile.type === 'clock' ? 'Clock' : tile.id);
   return (
@@ -2373,6 +2568,24 @@ export function TileDrawer(
           values={props.values}
           sizeHint={props.sizeHint}
           onChange={onChange}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'performance' ? (
+        <PerformanceFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          onChange={onChange}
+          onConfig={props.onConfig}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'tack' ? (
+        <TackFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          onChange={onChange}
+          onConfig={props.onConfig}
           onClose={props.onClose}
         />
       ) : tile.type === 'tide' ? (

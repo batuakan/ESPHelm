@@ -88,6 +88,8 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
 | `forecast` | `label?`, `days?`, `temperatureUnit?`, `windUnit?`, `show?` | the next days from SignalK's Weather API through the plugin, a weekday, icon, high and low and the wind (arrow, speed and gust) or rain each; no paths, see below |
 | `tide` | `label?`, `unit?`, `hour12?` | the tide from signalk-tides through the plugin: a curve 6 h back to 18 h ahead with now marked, the height now and whether it rises, the next high and low; no paths, see below |
+| `performance` | `label?`, `speedUnit?`, `zones?` (of the %), `config?` | the boat speed as a % of the polar, with the speed, VMG and true wind angle against their targets and a steering hint, see below |
+| `tack` | `speedUnit?`, `distanceUnit?`, `config?` | the heading after a tack or gybe, and with a waypoint the distance to the layline and "Tack now", see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -449,6 +451,44 @@ The tide (ADR-0057) from the **signalk-tides** plugin's Tides API, which this pl
 ```json
 { "type": "tide", "id": "anchorage", "x": 0, "y": 0, "w": 2, "h": 2,
   "depth": "environment.depth.belowKeel", "speed": "navigation.speedOverGround", "shallow": 1.5 }
+```
+
+### Performance and tack tiles
+Two sailing tiles that read a polar plugin's paths and the course API (ADR-0062). Neither keeps a polar; every path in `config` is optional, with the defaults below.
+
+**`performance`**: the boat speed as a % of the polar, big, coloured by `zones` (value zones in %, open ends allowed; absent or empty: alarm under 85, warn under 95; the server's zones don't apply), with a bar under it, then the speed, VMG and true wind angle against their targets, and "Head up" or "Bear away" outside 2° of the target angle. `speedUnit`: `kn` (default), `mps`, `kmh`, `mph`.
+
+| `config` field | Default |
+|---|---|
+| `ratio` | `performance.polarSpeedRatio` (the %; else `speed` / `polarSpeed`) |
+| `polarSpeed` | `performance.polarSpeed` |
+| `speed` | `navigation.speedThroughWater` |
+| `targetSpeed` | `performance.targetSpeed` |
+| `vmg` | `performance.velocityMadeGood` (else STW·cos TWA) |
+| `targetVmg` | `performance.targetVelocityMadeGood` |
+| `trueWindAngle` | `environment.wind.angleTrueWater` |
+| `targetAngle` | `performance.targetAngle` |
+
+**`tack`**: the heading after a tack (upwind, |TWA| < 90) or gybe, from the true wind direction and the beat or gybe angle exactly as the wind rose's laylines (SignalK's angle while fresh and plausible, else `fixedBeat`/`fixedGybe`). With an active waypoint, the way to the mark split along both tacks: "Layline 0.82 nm" with the time at the speed over ground and "then 2.1 nm on port"; "Laying the mark"; "Tack now" / "Gybe now" past the layline or under 30 s from it; "Mark downwind" / "Mark upwind" when it is behind both headings. "No waypoint" without one. `speedUnit` as above, `distanceUnit`: `nmi` (default) or `km`.
+
+| `config` field | Default |
+|---|---|
+| `heading` | `navigation.headingTrue` |
+| `trueDirection` | `environment.wind.directionTrue` |
+| `beatAngle`, `gybeAngle` | `performance.beatAngle`, `performance.gybeAngle` |
+| `waypointBearing` | `navigation.course.calcValues.bearingTrue` |
+| `waypointDistance` | `navigation.course.calcValues.distance` |
+| `speedOverGround` | `navigation.speedOverGround` |
+| `fixedBeat`, `fixedGybe` | 45, 150 degrees (20–80, 100–175: `OUT_OF_RANGE`) |
+
+- **Text and maths** (`polarPercent()`, `steerHint()`, `tackHeadings()`, `laylineLegs()`, `tackAdvice()` and the text functions in `sailing.ts`, mirrored by `esphelm_sailing.h`, shared cases in `fixtures/sailing.cases.json`).
+- **Rows are the device's business** (`sailingRows()` with `SAILING_FIT`): their font is the largest at most 14 % of the content height whose line height fits 9 times in the width; rows are dropped (performance: VMG, the hint, the angle, the speed, the caption; tack: the mark, the leg after, the caption, the advice) while the big value would be under 36 px.
+- Each row shows only while its values are fresh.
+
+```json
+{ "type": "performance", "id": "perf", "x": 0, "y": 0, "w": 1, "h": 2, "label": "Polar" },
+{ "type": "tack", "id": "tack", "x": 1, "y": 0, "w": 1, "h": 2, "distanceUnit": "nmi",
+  "config": { "fixedBeat": 42 } }
 ```
 
 ### Autopilot tiles

@@ -1138,6 +1138,143 @@ export const TIDE_FETCH = {
   stationMax: 24,
 } as const;
 
+/** The speed units a performance or tack tile can show (ADR-0062). */
+export const SAILING_SPEED_UNITS = ['kn', 'mps', 'kmh', 'mph'] as const;
+export const SailingSpeedUnit = Type.Union(SAILING_SPEED_UNITS.map((u) => Type.Literal(u)));
+/** The distance units a tack tile can show (ADR-0062). */
+export const SAILING_DISTANCE_UNITS = ['nmi', 'km'] as const;
+export const SailingDistanceUnit = Type.Union(SAILING_DISTANCE_UNITS.map((u) => Type.Literal(u)));
+
+/**
+ * Performance (ADR-0062): the boat speed as a % of the polar, big and coloured by `zones` (in %),
+ * a bar under it, and rows for the speed, VMG and true wind angle against their targets with a
+ * steering hint ("Head up", "Bear away"). The values come from a polar plugin (such as
+ * signalk-polar-performance-plugin); without one the tile still shows the speed, the true wind
+ * angle and a VMG from them. performance.ts defines the text; the firmware mirrors it.
+ */
+export const PerformanceTile = Type.Object(
+  {
+    type: Type.Literal('performance'),
+    ...Placement,
+    label: Type.Optional(Label),
+    speedUnit: Type.Optional(SailingSpeedUnit),
+    zones: Type.Optional(
+      Type.Array(ValueZone, {
+        description: 'Ranges of the polar %. Absent or empty: alarm under 85, warn under 95.',
+      }),
+    ),
+    config: Type.Optional(
+      Type.Object(
+        {
+          ratio: Type.Optional(SkPath),
+          polarSpeed: Type.Optional(SkPath),
+          speed: Type.Optional(SkPath),
+          targetSpeed: Type.Optional(SkPath),
+          vmg: Type.Optional(SkPath),
+          targetVmg: Type.Optional(SkPath),
+          trueWindAngle: Type.Optional(SkPath),
+          targetAngle: Type.Optional(SkPath),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+/** Defaults for omitted performance config fields: signalk-polar-performance-plugin's paths. */
+export const PERFORMANCE_DEFAULTS = {
+  ratio: 'performance.polarSpeedRatio',
+  polarSpeed: 'performance.polarSpeed',
+  speed: 'navigation.speedThroughWater',
+  targetSpeed: 'performance.targetSpeed',
+  vmg: 'performance.velocityMadeGood',
+  targetVmg: 'performance.targetVelocityMadeGood',
+  trueWindAngle: 'environment.wind.angleTrueWater',
+  targetAngle: 'performance.targetAngle',
+} as const;
+
+/** A performance tile's zones when it has none, in %. */
+export const PERFORMANCE_ZONES = [
+  { to: 85, state: 'alarm' },
+  { from: 85, to: 95, state: 'warn' },
+] as const satisfies readonly ValueZone[];
+
+/**
+ * How a performance or tack tile shares its content height (ADR-0062), in device pixels, as the
+ * battery's (BATTERY_FIT): the rows' font is the largest at most `linePercent` % of the height
+ * whose line height fits `lineWidths` times in the width; rows are dropped while the big value's
+ * band would be under `minBody`. The performance tile's steering hint shows outside `deadband`
+ * degrees of the target angle. The tack tile says "Tack now" within `nowSeconds` of the layline
+ * and gives no time below `minSpeed` m/s. Generated into esphelm_sizes.h.
+ */
+export const SAILING_FIT = {
+  linePercent: 14,
+  lineWidths: 9,
+  minBody: 36,
+  deadband: 2,
+  nowSeconds: 30,
+  minSpeed: 0.25,
+} as const;
+
+/**
+ * Tack and gybe helper (ADR-0062): the heading after a tack (upwind) or gybe (downwind), big, by
+ * the wind rose's laylines (ADR-0029: SignalK's beat or gybe angle, else the fixed one); with an
+ * active waypoint, how far to sail before tacking onto its layline, how long that takes, how far
+ * after, and "Tack now" once the layline is reached. tack.ts defines the maths and text; the
+ * firmware mirrors it.
+ */
+export const TackTile = Type.Object(
+  {
+    type: Type.Literal('tack'),
+    ...Placement,
+    speedUnit: Type.Optional(SailingSpeedUnit),
+    distanceUnit: Type.Optional(SailingDistanceUnit),
+    config: Type.Optional(
+      Type.Object(
+        {
+          heading: Type.Optional(SkPath),
+          trueDirection: Type.Optional(SkPath),
+          beatAngle: Type.Optional(SkPath),
+          gybeAngle: Type.Optional(SkPath),
+          waypointBearing: Type.Optional(SkPath),
+          waypointDistance: Type.Optional(SkPath),
+          speedOverGround: Type.Optional(SkPath),
+          fixedBeat: Type.Optional(
+            Type.Integer({
+              minimum: WIND_ROSE_TACK.beat.min,
+              maximum: WIND_ROSE_TACK.beat.max,
+              description: `Beat angle in degrees when SignalK has none. Absent: ${WIND_ROSE_TACK.beat.fixed}.`,
+            }),
+          ),
+          fixedGybe: Type.Optional(
+            Type.Integer({
+              minimum: WIND_ROSE_TACK.gybe.min,
+              maximum: WIND_ROSE_TACK.gybe.max,
+              description: `Gybe angle in degrees when SignalK has none. Absent: ${WIND_ROSE_TACK.gybe.fixed}.`,
+            }),
+          ),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+/** Defaults for omitted tack config fields: the wind rose's paths and the course API's. */
+export const TACK_DEFAULTS = {
+  heading: WIND_ROSE_DEFAULTS.heading,
+  trueDirection: WIND_ROSE_DEFAULTS.trueDirection,
+  beatAngle: WIND_ROSE_DEFAULTS.beatAngle,
+  gybeAngle: WIND_ROSE_DEFAULTS.gybeAngle,
+  waypointBearing: WIND_ROSE_DEFAULTS.waypointBearing,
+  waypointDistance: 'navigation.course.calcValues.distance',
+  speedOverGround: 'navigation.speedOverGround',
+  fixedBeat: WIND_ROSE_TACK.beat.fixed,
+  fixedGybe: WIND_ROSE_TACK.gybe.fixed,
+} as const;
+
 /** Every grid tile type, keyed by its `type` value. Used by the validator to dispatch. */
 export const TILE_TYPES = {
   value: ValueTile,
@@ -1157,6 +1294,8 @@ export const TILE_TYPES = {
   weather: WeatherTile,
   forecast: ForecastTile,
   tide: TideTile,
+  performance: PerformanceTile,
+  tack: TackTile,
 } as const;
 export type TileType = keyof typeof TILE_TYPES;
 
@@ -1184,6 +1323,8 @@ export const Tile = Type.Union([
   WeatherTile,
   ForecastTile,
   TideTile,
+  PerformanceTile,
+  TackTile,
 ]);
 export type ValueTile = Type.Static<typeof ValueTile>;
 export type GaugeTile = Type.Static<typeof GaugeTile>;
@@ -1202,4 +1343,6 @@ export type BatteryTile = Type.Static<typeof BatteryTile>;
 export type WeatherTile = Type.Static<typeof WeatherTile>;
 export type ForecastTile = Type.Static<typeof ForecastTile>;
 export type TideTile = Type.Static<typeof TideTile>;
+export type PerformanceTile = Type.Static<typeof PerformanceTile>;
+export type TackTile = Type.Static<typeof TackTile>;
 export type Tile = Type.Static<typeof Tile>;
