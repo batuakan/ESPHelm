@@ -5,6 +5,7 @@
 import {
   AUTOPILOT_FIT,
   ENGINE_FIT,
+  HVAC_FIT,
   fitPx,
   fitValueText,
   fontSize,
@@ -116,6 +117,11 @@ export function autopilotTier(px: { width: number; height: number }): AutopilotT
   return px.width >= AUTOPILOT_FIT.controlsWidth && px.height >= AUTOPILOT_FIT.controlsHeight
     ? 'controls'
     : 'status';
+}
+
+/** Whether the display shows an hvac tile's switch and buttons at this content size (HVAC_FIT). */
+export function hvacControls(px: { width: number; height: number }): boolean {
+  return px.width >= HVAC_FIT.controlsWidth && px.height >= HVAC_FIT.controlsHeight;
 }
 
 export const AUTOPILOT_TIER_TEXT: Record<AutopilotTier, string> = {

@@ -240,6 +240,8 @@ function renderSizesHeader(
     stationMax: number;
   },
   tideKeel: { shallow: number; maxSpeed: number },
+  hvac: { controlsWidth: number; controlsHeight: number },
+  hvacMaxSteps: number,
   font: { referenceLine: number },
 ): string {
   return [
@@ -363,6 +365,11 @@ function renderSizesHeader(
     '// m (the tile can say otherwise), hidden above MAX_SPEED m/s over ground.',
     `inline constexpr double TIDE_KEEL_SHALLOW = ${tideKeel.shallow.toFixed(1)};`,
     `inline constexpr double TIDE_KEEL_MAX_SPEED = ${tideKeel.maxSpeed.toFixed(1)};`,
+    '// Hvac tile (ADR-0053): content box in pixels from which it shows its switch and buttons (else status only).',
+    `inline constexpr int HVAC_CONTROLS_WIDTH = ${hvac.controlsWidth};`,
+    `inline constexpr int HVAC_CONTROLS_HEIGHT = ${hvac.controlsHeight};`,
+    "// Most steps from an hvac setpoint's min to its max (HVAC_MAX_STEPS).",
+    `inline constexpr int HVAC_MAX_STEPS = ${hvacMaxSteps};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -623,6 +630,8 @@ export async function renderAll(): Promise<Record<string, string>> {
     TIDE_FIT,
     TIDE_FETCH,
     TIDE_KEEL,
+    HVAC_FIT,
+    HVAC_MAX_STEPS,
     FONT_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
@@ -661,6 +670,8 @@ export async function renderAll(): Promise<Record<string, string>> {
       TIDE_FIT,
       TIDE_FETCH,
       TIDE_KEEL,
+      HVAC_FIT,
+      HVAC_MAX_STEPS,
       FONT_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
@@ -683,6 +694,8 @@ export async function renderAll(): Promise<Record<string, string>> {
       TIDE_FIT,
       TIDE_FETCH,
       TIDE_KEEL,
+      HVAC_FIT,
+      HVAC_MAX_STEPS,
       FONT_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,

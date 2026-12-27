@@ -237,21 +237,26 @@ int enum_field(Checker &chk, JsonObjectConst obj, const std::string &ptr, const 
   return -1;
 }
 
+/// An optional display unit id (UnitId).
+void unit_field(Checker &chk, JsonObjectConst obj, const std::string &ptr, const units::UnitDef *&out) {
+  if (!has(obj, "unit"))
+    return;
+  JsonVariantConst v = obj["unit"];
+  const std::string fp = ptr + "/unit";
+  if (!v.is<const char *>()) {
+    // Like Ajv: the type failure plus the enum failure (which carries UNKNOWN_UNIT).
+    chk.add(fp, "INVALID_TYPE");
+    chk.add(fp, "UNKNOWN_UNIT");
+  } else {
+    out = units::find_unit(v.as<const char *>());
+    if (out == nullptr)
+      chk.add(fp, "UNKNOWN_UNIT");
+  }
+}
+
 void data_item_fields(Checker &chk, JsonObjectConst obj, const std::string &ptr, DataItem &item) {
   string_field(chk, obj, ptr, "path", true, StrKind::PATH, item.path);
-  if (has(obj, "unit")) {
-    JsonVariantConst v = obj["unit"];
-    const std::string fp = ptr + "/unit";
-    if (!v.is<const char *>()) {
-      // Like Ajv: the type failure plus the enum failure (which carries UNKNOWN_UNIT).
-      chk.add(fp, "INVALID_TYPE");
-      chk.add(fp, "UNKNOWN_UNIT");
-    } else {
-      item.unit = units::find_unit(v.as<const char *>());
-      if (item.unit == nullptr)
-        chk.add(fp, "UNKNOWN_UNIT");
-    }
-  }
+  unit_field(chk, obj, ptr, item.unit);
   long long decimals;
   if (int_field(chk, obj, ptr, "decimals", false, 0, 6, decimals))
     item.decimals = static_cast<int8_t>(decimals);
@@ -723,6 +728,92 @@ void check_weather(Checker &chk, JsonObjectConst obj, const std::string &ptr, We
   }
 }
 
+/// An hvac setpoint (HvacSetpoint): path, unit, decimals, min, max and a step above zero.
+void hvac_setpoint(Checker &chk, JsonObjectConst obj, const std::string &ptr, HvacSetpoint &sp) {
+  string_field(chk, obj, ptr, "path", true, StrKind::PATH, sp.data.path);
+  unit_field(chk, obj, ptr, sp.data.unit);
+  long long decimals;
+  if (int_field(chk, obj, ptr, "decimals", false, 0, 6, decimals))
+    sp.data.decimals = static_cast<int8_t>(decimals);
+  number_field(chk, obj, ptr, "min", true, sp.min);
+  number_field(chk, obj, ptr, "max", true, sp.max);
+  double step;
+  if (number_field(chk, obj, ptr, "step", false, step)) {
+    if (!(step > 0))
+      chk.add(ptr + "/step", "OUT_OF_RANGE");
+    else
+      sp.step = step;
+  }
+}
+
+/// An hvac tile (ADR-0053); its caption is parsed into the tile's data.label.
+void check_hvac(Checker &chk, JsonObjectConst obj, const std::string &ptr, HvacConfig &hvac) {
+  string_field(chk, obj, ptr, "powerPath", true, StrKind::PATH, hvac.power_path);
+  if (has(obj, "temperature")) {
+    if (!obj["temperature"].is<JsonObjectConst>()) {
+      chk.add(ptr + "/temperature", "INVALID_TYPE");
+    } else {
+      data_item_fields(chk, obj["temperature"].as<JsonObjectConst>(), ptr + "/temperature", hvac.temperature);
+      hvac.has_temperature = true;
+    }
+  }
+  for (const char *key : {"target", "level"}) {
+    if (!has(obj, key))
+      continue;
+    const std::string kp = ptr + "/" + key;
+    if (!obj[key].is<JsonObjectConst>()) {
+      chk.add(kp, "INVALID_TYPE");
+      continue;
+    }
+    const bool target = std::strcmp(key, "target") == 0;
+    hvac_setpoint(chk, obj[key].as<JsonObjectConst>(), kp, target ? hvac.target : hvac.level);
+    (target ? hvac.has_target : hvac.has_level) = true;
+  }
+  if (has(obj, "mode")) {
+    const std::string mp = ptr + "/mode";
+    if (!obj["mode"].is<JsonObjectConst>()) {
+      chk.add(mp, "INVALID_TYPE");
+    } else {
+      JsonObjectConst mode = obj["mode"].as<JsonObjectConst>();
+      string_field(chk, mode, mp, "path", true, StrKind::PATH, hvac.mode_path);
+      const std::string op = mp + "/options";
+      if (!has(mode, "options")) {
+        chk.add(op, "MISSING_FIELD");
+      } else if (!mode["options"].is<JsonArrayConst>()) {
+        chk.add(op, "INVALID_TYPE");
+      } else {
+        JsonArrayConst options = mode["options"].as<JsonArrayConst>();
+        // 2 to 4 modes: Ajv's minItems is TOO_FEW, its maxItems the generic INVALID_VALUE.
+        if (options.size() < 2)
+          chk.add(op, "TOO_FEW");
+        else if (options.size() > 4)
+          chk.add(op, "INVALID_VALUE");
+        size_t k = 0;
+        for (JsonVariantConst o : options) {
+          const std::string ip = op + "/" + std::to_string(k++);
+          if (!o.is<JsonObjectConst>()) {
+            chk.add(ip, "INVALID_TYPE");
+            continue;
+          }
+          JsonObjectConst oo = o.as<JsonObjectConst>();
+          HvacMode m;
+          // A label, 1 to 32 characters.
+          if (string_field(chk, oo, ip, "value", true, StrKind::LABEL, m.value) &&
+              (m.value.empty() || m.value.size() > 32))
+            chk.add(ip + "/value", "INVALID_LABEL");
+          string_field(chk, oo, ip, "label", false, StrKind::LABEL, m.label);
+          int a = enum_field(chk, oo, ip, "adjusts", true, hvac::ADJUSTS_NAMES, 3);
+          if (a >= 0)
+            m.adjusts = static_cast<hvac::Adjusts>(a);
+          if (hvac.modes.size() < 4)
+            hvac.modes.push_back(std::move(m));
+        }
+      }
+    }
+  }
+  string_field(chk, obj, ptr, "statusPath", false, StrKind::PATH, hvac.status_path);
+}
+
 void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile &tile) {
   JsonVariantConst type = obj["type"];
   const char *t = type.is<const char *>() ? type.as<const char *>() : nullptr;
@@ -760,6 +851,8 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::FORECAST;
   } else if (t != nullptr && std::strcmp(t, "tide") == 0) {
     tile.type = TileType::TIDE;
+  } else if (t != nullptr && std::strcmp(t, "hvac") == 0) {
+    tile.type = TileType::HVAC;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -886,6 +979,13 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
       else
         tile.data.stale_after = static_cast<float>(stale);
     }
+    return;
+  }
+  if (tile.type == TileType::HVAC) {
+    string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
+    auto hvac = std::make_shared<HvacConfig>();
+    check_hvac(chk, obj, ptr, *hvac);
+    tile.hvac = std::move(hvac);
     return;
   }
   if (tile.type == TileType::SWITCH) {
@@ -1173,6 +1273,20 @@ void check_semantics(Checker &chk, const Layout &layout) {
         chk.add(tp + "/min", "INVALID_RANGE");
       if (t.type == TileType::GAUGE || t.type == TileType::BAR || t.type == TileType::ENGINE)
         check_scale(chk, tp, t.min, t.max, t.zones);
+      if (t.type == TileType::HVAC && t.hvac) {
+        const HvacConfig &h = *t.hvac;
+        for (int k = 0; k < 2; k++) {
+          const HvacSetpoint &sp = k == 0 ? h.target : h.level;
+          if (!(k == 0 ? h.has_target : h.has_level))
+            continue;
+          const std::string sp_ptr = tp + (k == 0 ? "/target" : "/level");
+          // As checkSetpoint() in validate.ts: min below max, at most HVAC_MAX_STEPS steps.
+          if (!(sp.min < sp.max))
+            chk.add(sp_ptr + "/max", "INVALID_RANGE");
+          else if ((sp.max - sp.min) / sp.step > sizes::HVAC_MAX_STEPS)
+            chk.add(sp_ptr + "/step", "INVALID_RANGE");
+        }
+      }
       if (t.type == TileType::ENGINE && t.engine) {
         for (int k = 0; k < EngineConfig::SLOTS; k++) {
           const EngineSlot &slot = t.engine->slots[k];

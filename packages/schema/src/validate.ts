@@ -5,7 +5,7 @@ import { Hello } from './hello.js';
 import { HistoryBackfill } from './historyBackfill.js';
 import { Layout } from './layout.js';
 import { GridPage } from './pages.js';
-import { ENGINE_GAUGE_SLOTS, TILE_TYPES } from './tiles.js';
+import { ENGINE_GAUGE_SLOTS, HVAC_MAX_STEPS, type HvacSetpoint, TILE_TYPES } from './tiles.js';
 
 /**
  * Stable error codes. Structural codes come from the JSON Schema; semantic codes from the
@@ -286,6 +286,12 @@ function validateSemantics(layout: Layout): ValidationError[] {
       if (tile.type === 'gauge' || tile.type === 'bar' || tile.type === 'engine') {
         checkScale(tbase, tile.min, tile.max, tile.zones, errors);
       }
+      if (tile.type === 'hvac') {
+        for (const key of ['target', 'level'] as const) {
+          const sp = tile[key];
+          if (sp) checkSetpoint(`${tbase}/${key}`, sp, errors);
+        }
+      }
       if (tile.type === 'engine') {
         for (const name of ENGINE_GAUGE_SLOTS) {
           const slot = tile.slots[name];
@@ -348,6 +354,23 @@ export function validateTide(input: unknown): ValidationResult<Tide> {
     return { ok: false, errors: mapAjvErrors(validators.tide.errors, '') };
   }
   return { ok: true, value: input as Tide, errors: [] };
+}
+
+/** An hvac setpoint (ADR-0053): min below max, at most HVAC_MAX_STEPS steps between them. */
+function checkSetpoint(base: string, sp: HvacSetpoint, errors: ValidationError[]): void {
+  if (!(sp.min < sp.max)) {
+    errors.push({
+      pointer: `${base}/max`,
+      code: 'INVALID_RANGE',
+      message: `max (${sp.max}) must be greater than min (${sp.min})`,
+    });
+  } else if ((sp.max - sp.min) / (sp.step ?? 1) > HVAC_MAX_STEPS) {
+    errors.push({
+      pointer: `${base}/step`,
+      code: 'INVALID_RANGE',
+      message: `more than ${HVAC_MAX_STEPS} steps from min to max: use a larger step`,
+    });
+  }
 }
 
 /** A scale's range and its zones: min below max, each zone from below to and inside the range. */

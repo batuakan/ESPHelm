@@ -358,6 +358,24 @@ const CASES: Case[] = [
       'environment.forecast.pressure': 101320,
     },
   },
+  // The hvac tile (ADR-0053): the heater off in level mode, the fridge on, as published in 9b4.
+  {
+    golden: 'hvac-01-off',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('hvac.json'),
+    values: {
+      'environment.inside.heater.on': false,
+      'environment.inside.heater.mode': 'level',
+      'environment.inside.heater.level': 3,
+      'environment.inside.heater.targetTemperature': 295.15,
+      'environment.inside.heater.temperature': 290.65,
+      'environment.inside.heater.phase': 'Off',
+      'electrical.switches.fridge.state': true,
+      'environment.inside.refrigerator.temperature': 278.35,
+      'environment.inside.refrigerator.targetTemperature': 277.15,
+    },
+  },
   {
     golden: '03-live-values',
     module: 'color-480',

@@ -32,6 +32,7 @@ export const COLOR_TILES = [
   'weather',
   'forecast',
   'tide',
+  'hvac',
 ] as const;
 export const MONO_TILES = [
   'value',

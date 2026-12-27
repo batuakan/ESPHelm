@@ -40,6 +40,9 @@ import {
   HEADING_TAPE_MARKERS,
   type HeadingTapeMarker,
   type HeadingTapeTile,
+  HVAC_HEATER_PATH,
+  hvacHeaterDefaults,
+  type HvacTile,
 } from '@esphelm/schema';
 
 export interface Rect {
@@ -183,6 +186,7 @@ export function tilePaths(tile: Tile): string[] {
   if (tile.type === 'engine') return [tile.path, ...Object.values(tile.slots).map((s) => s.path)];
   if (tile.type === 'battery') return batteryPaths(tile);
   if (tile.type === 'weather') return weatherPaths(tile);
+  if (tile.type === 'hvac') return hvacPathRefs(tile).map((r) => r.path);
   if (tile.type !== 'wind_rose') return [tile.path];
   const cfg = { ...WIND_ROSE_DEFAULTS, ...tile.config };
   return [
@@ -272,6 +276,18 @@ function newTile(
       return { type, ...place, label: FORECAST_DEFAULTS.label };
     case 'tide':
       return { type, ...place, label: TIDE_DEFAULTS.label };
+    case 'hvac':
+      // The diesel heater's paths when the server has them (ADR-0053), else a power path to pick.
+      return opts.hvacHeater
+        ? {
+            type,
+            ...place,
+            ...(structuredClone(hvacHeaterDefaults()) as Omit<
+              HvacTile,
+              'type' | keyof Rect | 'id'
+            >),
+          }
+        : { type, ...place, label: 'Heating', powerPath: '' };
     case 'chart':
       // The chart starts unset: the validator asks for one until it is picked.
       return { type, ...place, chart: '' };
@@ -287,11 +303,15 @@ function newTile(
   }
 }
 
-/** What a new tile can start from: the battery a battery tile shows (else "house"). */
+/**
+ * What a new tile can start from: the battery a battery tile shows (else "house"); whether an
+ * hvac tile starts from the diesel heater's paths (the server has them).
+ */
 export interface AddTileOptions {
   batteryId?: string;
   /** Weather: the server has a forecast under environment.forecast (hasWeatherForecast). */
   weatherForecast?: boolean;
+  hvacHeater?: boolean;
 }
 
 /**
@@ -338,7 +358,9 @@ export function addTile(
                             ? 'forecast'
                             : type === 'tide'
                               ? 'tide'
-                              : 'tile';
+                              : type === 'hvac'
+                                ? 'hvac'
+                                : 'tile';
   const id = nextId(usedIds(layout), prefix);
   const tile = newTile(type, id, cell, opts);
   const big =
@@ -347,7 +369,8 @@ export function addTile(
     type === 'chart' ||
     type === 'engine' ||
     type === 'alarms' ||
-    type === 'weather';
+    type === 'weather' ||
+    type === 'hvac';
   if (big && fits(page, { ...cell, w: 2, h: 2 })) {
     tile.w = 2;
     tile.h = 2;
@@ -772,6 +795,24 @@ export function setBattery(layout: Layout, index: number, id: string, batteryId:
   }));
 }
 
+// ---- hvac tiles (ADR-0053) ----
+
+/** Whether the server has a diesel heater bridged to SignalK (the heater package's paths). */
+export function hasHeater(paths: readonly string[]): boolean {
+  return paths.includes(`${HVAC_HEATER_PATH}.on`);
+}
+
+/** Every path of an hvac tile with where it is in the tile (for tilePaths and layoutPathRefs). */
+function hvacPathRefs(tile: HvacTile): { path: string; at: string[] }[] {
+  const refs = [{ path: tile.powerPath, at: ['powerPath'] }];
+  if (tile.temperature) refs.push({ path: tile.temperature.path, at: ['temperature', 'path'] });
+  if (tile.target) refs.push({ path: tile.target.path, at: ['target', 'path'] });
+  if (tile.level) refs.push({ path: tile.level.path, at: ['level', 'path'] });
+  if (tile.mode) refs.push({ path: tile.mode.path, at: ['mode', 'path'] });
+  if (tile.statusPath) refs.push({ path: tile.statusPath, at: ['statusPath'] });
+  return refs;
+}
+
 /** `tile` with `name` in its history list or not, in ROSE_HISTORY_KEYS order; [] removes it. */
 function withHistory(tile: WindRoseTile, name: RoseHistoryKey, on: boolean): WindRoseTile {
   const names = new Set(tile.history ?? []);
@@ -901,6 +942,9 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
           add(t.path, ...at, 'path');
           for (const [name, slot] of Object.entries(t.slots))
             if (slot) add(slot.path, ...at, 'slots', name, 'path');
+          return;
+        case 'hvac':
+          for (const r of hvacPathRefs(t)) add(r.path, ...at, ...r.at);
           return;
         case 'battery':
           add(t.path, ...at, 'path');
