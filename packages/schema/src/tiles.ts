@@ -1,6 +1,15 @@
 import Type from 'typebox';
 import { CLOCK_DATE_FORMATS } from './clock.js';
-import { ChartId, DataItem, Decimals, Id, Label, SkPath } from './primitives.js';
+import {
+  ChartId,
+  DataItem,
+  Decimals,
+  Id,
+  Label,
+  LABEL_PATTERN,
+  SkPath,
+  UnitId,
+} from './primitives.js';
 
 /** Placement of a tile on its page grid, in cells (0-based; a tile may span several cells). */
 const Placement = {
@@ -1006,6 +1015,76 @@ export const ForecastTile = Type.Object(
   { additionalProperties: false },
 );
 
+/**
+ * A number an hvac tile sets with − / + (ADR-0053): a target temperature or a power level. `min`,
+ * `max` and `step` are in the display unit (`unit`, else the SignalK value as it is); the PUT is
+ * converted back to SI. At most HVAC_MAX_STEPS steps from min to max.
+ */
+export const HvacSetpoint = Type.Object(
+  {
+    path: SkPath,
+    unit: Type.Optional(UnitId),
+    decimals: Type.Optional(Decimals),
+    min: Type.Number(),
+    max: Type.Number(),
+    step: Type.Optional(
+      Type.Number({ exclusiveMinimum: 0, description: 'One − / + tap. Absent: 1.' }),
+    ),
+  },
+  { additionalProperties: false },
+);
+export type HvacSetpoint = Type.Static<typeof HvacSetpoint>;
+
+/** The − / + row an hvac mode shows: the target, the level, or none. */
+export const HVAC_ADJUSTS = ['target', 'level', 'none'] as const;
+export type HvacAdjusts = (typeof HVAC_ADJUSTS)[number];
+
+/** One of an hvac tile's modes: the mode path's value, its button text, the − / + row it shows. */
+export const HvacMode = Type.Object(
+  {
+    value: Type.String({
+      pattern: LABEL_PATTERN,
+      minLength: 1,
+      maxLength: 32,
+      errorCode: 'INVALID_LABEL',
+      description: 'The mode path\'s value for this mode, e.g. "automatic".',
+    }),
+    label: Type.Optional(Label),
+    adjusts: Type.Union([Type.Literal('target'), Type.Literal('level'), Type.Literal('none')]),
+  },
+  { additionalProperties: false },
+);
+export type HvacMode = Type.Static<typeof HvacMode>;
+
+/**
+ * Heating or climate control (ADR-0053): a power switch, the current temperature, and − / + for a
+ * target temperature and/or a power level, all through SignalK paths and PUTs. Optional modes (a
+ * string path and 2 to 4 of its values) pick which − / + row shows; an optional status text path
+ * (a heater's phase). Taps on − / + send one PUT a second after the last; no controls offline.
+ */
+export const HvacTile = Type.Object(
+  {
+    type: Type.Literal('hvac'),
+    ...Placement,
+    label: Type.Optional(Label),
+    powerPath: SkPath,
+    temperature: Type.Optional(DataItem),
+    target: Type.Optional(HvacSetpoint),
+    level: Type.Optional(HvacSetpoint),
+    mode: Type.Optional(
+      Type.Object(
+        {
+          path: SkPath,
+          options: Type.Array(HvacMode, { minItems: 2, maxItems: 4 }),
+        },
+        { additionalProperties: false },
+      ),
+    ),
+    statusPath: Type.Optional(SkPath),
+  },
+  { additionalProperties: false },
+);
+
 /** Defaults for omitted forecast tile fields. */
 export const FORECAST_DEFAULTS = {
   label: 'Weather forecast',
@@ -1137,6 +1216,39 @@ export const TIDE_FETCH = {
   maxBody: 6144,
   stationMax: 24,
 } as const;
+/** Where a diesel heater bridged to SignalK publishes (the heater package's default prefix). */
+export const HVAC_HEATER_PATH = 'environment.inside.heater';
+
+/**
+ * The fields a new hvac tile gets for a diesel heater publishing under `base` (ADR-0053): power,
+ * cabin temperature, target 8..36 °C, level 1..10, the level / automatic modes and its phase.
+ */
+export function hvacHeaterDefaults(base: string = HVAC_HEATER_PATH) {
+  return {
+    label: 'Heater',
+    powerPath: `${base}.on`,
+    temperature: { path: `${base}.temperature`, unit: 'degC', decimals: 0, label: 'Cabin' },
+    target: { path: `${base}.targetTemperature`, unit: 'degC', min: 8, max: 36 },
+    level: { path: `${base}.level`, min: 1, max: 10 },
+    mode: {
+      path: `${base}.mode`,
+      options: [
+        { value: 'level', label: 'Level', adjusts: 'level' },
+        { value: 'automatic', label: 'Auto', adjusts: 'target' },
+      ],
+    },
+    statusPath: `${base}.phase`,
+  } as const satisfies Omit<Type.Static<typeof HvacTile>, 'type' | 'id' | 'x' | 'y' | 'w' | 'h'>;
+}
+
+/** Most steps from a setpoint's min to its max (a step of 0.001 over 0..100 is a mistake). */
+export const HVAC_MAX_STEPS = 1000;
+
+/**
+ * Smallest content box (device pixels) in which an hvac tile shows its power switch and − / +
+ * buttons (finger-sized); smaller tiles show status only. Generated into esphelm_sizes.h.
+ */
+export const HVAC_FIT = { controlsWidth: 200, controlsHeight: 170 } as const;
 
 /** Every grid tile type, keyed by its `type` value. Used by the validator to dispatch. */
 export const TILE_TYPES = {
@@ -1157,6 +1269,7 @@ export const TILE_TYPES = {
   weather: WeatherTile,
   forecast: ForecastTile,
   tide: TideTile,
+  hvac: HvacTile,
 } as const;
 export type TileType = keyof typeof TILE_TYPES;
 
@@ -1184,6 +1297,7 @@ export const Tile = Type.Union([
   WeatherTile,
   ForecastTile,
   TideTile,
+  HvacTile,
 ]);
 export type ValueTile = Type.Static<typeof ValueTile>;
 export type GaugeTile = Type.Static<typeof GaugeTile>;
@@ -1202,4 +1316,5 @@ export type BatteryTile = Type.Static<typeof BatteryTile>;
 export type WeatherTile = Type.Static<typeof WeatherTile>;
 export type ForecastTile = Type.Static<typeof ForecastTile>;
 export type TideTile = Type.Static<typeof TideTile>;
+export type HvacTile = Type.Static<typeof HvacTile>;
 export type Tile = Type.Static<typeof Tile>;

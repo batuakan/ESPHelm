@@ -1,0 +1,71 @@
+{
+  "description": "A mode value is display text",
+  "expect": [
+    {
+      "code": "INVALID_LABEL",
+      "pointer": "/pages/0/tiles/0/mode/options/0/value"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "hvac",
+    "name": "Heating",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "heat",
+        "title": "Heating",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "hvac",
+            "id": "heater",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "label": "Heater",
+            "powerPath": "environment.inside.heater.on",
+            "temperature": {
+              "path": "environment.inside.heater.temperature",
+              "unit": "degC",
+              "decimals": 0,
+              "label": "Cabin"
+            },
+            "target": {
+              "path": "environment.inside.heater.targetTemperature",
+              "unit": "degC",
+              "min": 8,
+              "max": 36
+            },
+            "level": {
+              "path": "environment.inside.heater.level",
+              "min": 1,
+              "max": 10
+            },
+            "mode": {
+              "path": "environment.inside.heater.mode",
+              "options": [
+                {
+                  "value": "",
+                  "label": "Level",
+                  "adjusts": "level"
+                },
+                {
+                  "value": "automatic",
+                  "label": "Auto",
+                  "adjusts": "target"
+                }
+              ]
+            },
+            "statusPath": "environment.inside.heater.phase"
+          }
+        ]
+      }
+    ]
+  }
+}

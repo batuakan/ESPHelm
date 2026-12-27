@@ -88,6 +88,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
 | `forecast` | `label?`, `days?`, `temperatureUnit?`, `windUnit?`, `show?` | the next days from SignalK's Weather API through the plugin, a weekday, icon, high and low and the wind (arrow, speed and gust) or rain each; no paths, see below |
 | `tide` | `label?`, `unit?`, `hour12?` | the tide from signalk-tides through the plugin: a curve 6 h back to 18 h ahead with now marked, the height now and whether it rises, the next high and low; no paths, see below |
+| `hvac` | `label?`, `powerPath`, `temperature?`, `target?`, `level?`, `mode?`, `statusPath?` | heating or climate control: power, temperature and − / + by PUT, see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -464,6 +465,40 @@ Shows the autopilot state, target and heading, with course and mode buttons that
 | `config.headingPath` | default `navigation.headingMagnetic` (shown as HDG) |
 
 Defaults are exported as `AUTOPILOT_DEFAULTS`. The device shows the buttons only when the tile's content box is at least `AUTOPILOT_FIT` (260×220 px, generated into `esphelm_sizes.h`); smaller tiles show status only.
+
+### Hvac tiles
+Heating or climate control through SignalK paths and PUTs (ADR-0053): a power switch, the current temperature, and − / + for a target temperature and/or a power level. Built for a diesel heater bridged to SignalK, and generic enough for an air conditioner, a fridge or a water heater. Colour displays only: the mono tile set doesn't list it in `hello.widgets` and shows its placeholder in its place.
+
+| Field | Notes |
+|---|---|
+| `label` | optional caption |
+| `powerPath` | required; a boolean (a number counts as on when not 0). A tap on the switch PUTs `true` / `false`. |
+| `temperature` | DataItem, the current temperature, read only, shown large. Its `label` captions it. |
+| `target` | a setpoint: `path`, `unit` (e.g. `degC`), `decimals`, `min`, `max` and `step` (> 0, default 1), all in the display unit. − / + move the shown number by `step` within `min`..`max`; one PUT, converted to SI (K), goes out a second after the last tap. |
+| `level` | a setpoint like `target`, usually without a unit (a heater's power level 1..10) |
+| `mode.path` | a string path, shown as buttons; a tap PUTs the option's `value` |
+| `mode.options` | 2 to 4 `{ value, label?, adjusts }`. `value` is the path's value (ASCII, 1–32 characters, `INVALID_LABEL`); `label` the button text (default the value); `adjusts` the − / + row the mode shows: `target`, `level` or `none`. |
+| `statusPath` | a text path shown under the temperature (a heater's phase), printable ASCII, at most 24 characters |
+
+- **Which − / + row:** the current mode's `adjusts`; without modes, or while the mode is unknown, `target` if the tile has one, else `level` (`hvacAdjusts()` in `hvac.ts`).
+- **Checks:** `min` < `max` (`INVALID_RANGE` at `/…/max`); at most `HVAC_MAX_STEPS` (1000) steps from `min` to `max` (`INVALID_RANGE` at `/…/step`); `step` > 0; fewer than 2 or more than 4 options are refused.
+- **Text and arithmetic** (`hvacStep()`, `hvacDecimals()`, `hvacSetpointText()`, `hvacModeTitle()` in `hvac.ts`, mirrored by `esphelm_hvac.h`, shared cases in `fixtures/hvac.cases.json`): steps snap to the grid from `min` and are kept within the range; decimals are the setpoint's own, else as many as the step needs (0.5 → 1).
+- **Confirmation:** a sent value stays shown in the accent colour until the path reports it (within half a step); a power, mode or setpoint PUT that nothing confirms within 5 s shows "!" and the reported value comes back.
+- **Offline** (no SignalK stream): the controls don't react.
+- **Size:** the device shows the switch, buttons and modes only when the tile's content box is at least `HVAC_FIT` (200×170 px, generated into `esphelm_sizes.h`); smaller tiles show status only (power, temperature, the target or level).
+- **Defaults:** the editor's *Use the diesel heater* fills `hvacHeaterDefaults()`: paths under `environment.inside.heater` (`on`, `temperature`, `targetTemperature` 8..36 °C, `level` 1..10, `mode` level / automatic, `phase`).
+
+```json
+{ "type": "hvac", "id": "heater", "x": 0, "y": 0, "w": 1, "h": 1, "label": "Heater",
+  "powerPath": "environment.inside.heater.on",
+  "temperature": { "path": "environment.inside.heater.temperature", "unit": "degC", "decimals": 0, "label": "Cabin" },
+  "target": { "path": "environment.inside.heater.targetTemperature", "unit": "degC", "min": 8, "max": 36 },
+  "level": { "path": "environment.inside.heater.level", "min": 1, "max": 10 },
+  "mode": { "path": "environment.inside.heater.mode", "options": [
+    { "value": "level", "label": "Level", "adjusts": "level" },
+    { "value": "automatic", "label": "Auto", "adjusts": "target" } ] },
+  "statusPath": "environment.inside.heater.phase" }
+```
 
 ### Settings
 Display settings travel with the layout (one layout per display), so they're validated, cached and applied offline like the rest (ADR-0015). All fields are optional; defaults are exported as `SETTINGS_DEFAULTS`.

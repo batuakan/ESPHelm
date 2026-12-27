@@ -9,6 +9,7 @@
 
 #include "esphelm_center_zero.h"
 #include "esphelm_clock.h"
+#include "esphelm_hvac.h"
 #include "esphelm_position.h"
 #include "esphelm_sizes.h"
 #include "esphelm_units.h"
@@ -43,7 +44,8 @@ enum class TileType : uint8_t {
   BATTERY,
   WEATHER,
   FORECAST,
-  TIDE
+  TIDE,
+  HVAC
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -228,6 +230,32 @@ struct TideConfig {
   double shallow{sizes::TIDE_KEEL_SHALLOW};
 };
 
+/// A number an hvac tile sets with − / + (ADR-0053): data.path, data.unit and data.decimals (-1:
+/// from the step); min, max and step in the display unit.
+struct HvacSetpoint {
+  DataItem data;
+  double min{0}, max{0}, step{1};
+};
+
+/// One of an hvac tile's modes: the mode path's value, its button text, the − / + row it shows.
+struct HvacMode {
+  std::string value;
+  std::string label;  // empty: the value, capitalised
+  hvac::Adjusts adjusts{hvac::Adjusts::NONE};
+};
+
+/// Hvac settings (ADR-0053); the caption is the tile's data.label.
+struct HvacConfig {
+  std::string power_path;
+  bool has_temperature{false};
+  DataItem temperature;
+  bool has_target{false}, has_level{false};
+  HvacSetpoint target, level;
+  std::string mode_path;  // empty: no modes
+  std::vector<HvacMode> modes;
+  std::string status_path;  // empty: none
+};
+
 struct Tile {
   TileType type;
   std::string id;
@@ -269,6 +297,8 @@ struct Tile {
   ForecastConfig forecast;
   // tide (data.label is its caption)
   TideConfig tide;
+  // hvac (data.label is its caption)
+  std::shared_ptr<const HvacConfig> hvac;
 };
 
 /// A grid page, the only page kind (the wind rose and the chart were page kinds; ADR-0010, ADR-0030).
