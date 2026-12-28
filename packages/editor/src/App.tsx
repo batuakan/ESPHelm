@@ -18,6 +18,7 @@ import {
   CHART_DEFAULTS,
   CHART_FIT,
   GRAPH_FIT,
+  HVAC_FIT,
   TEMPLATES,
   TILE_TYPES,
   historyCount,
@@ -65,6 +66,7 @@ import {
   updateEngineSlot,
   batteryIds,
   hasWeatherForecast,
+  hasHeater,
   setBattery,
   updateBatteryValue,
   updateTile,
@@ -87,6 +89,7 @@ import {
   AUTOPILOT_TIER_TEXT,
   ROSE_TIER_TEXT,
   autopilotTier,
+  hvacControls,
   roseTier,
   tilePixels,
   valueTextSize,
@@ -367,6 +370,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     const r = addTile(layout, index, type, at, {
       batteryId: batteryIds(paths.map((p) => p.path))[0],
       weatherForecast: hasWeatherForecast(paths.map((p) => p.path)),
+      hvacHeater: hasHeater(paths.map((p) => p.path)),
     });
     if (!r) return edit(null, 'No free cell there. Make the grid bigger or move a tile.');
     // A first clock gets this computer's time zone, so it shows what the clock on the wall does.
@@ -1015,6 +1019,8 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
                     ? alarmsHint(tileBox(tile), !!device, fontLines)
                     : tile.type === 'weather'
                       ? weatherHint(tile, tileBox(tile), !!device, fontLines)
+                    : tile.type === 'hvac'
+                      ? hvacHint(tileBox(tile), !!device)
                       : undefined
           }
           openSlot={selection?.slot}
@@ -1097,6 +1103,14 @@ function weatherHint(
 function autopilotHint(box: { width: number; height: number }, known: boolean): string {
   const where = known ? 'on this display' : 'on a 480×480 display';
   return `About ${box.width}×${box.height} px ${where}: ${AUTOPILOT_TIER_TEXT[autopilotTier(box)]}.`;
+}
+
+function hvacHint(box: { width: number; height: number }, known: boolean): string {
+  const where = known ? 'on this display' : 'on a 480×480 display';
+  const what = hvacControls(box)
+    ? 'the power switch, − / + and the mode buttons'
+    : `status only, no controls (${HVAC_FIT.controlsWidth}×${HVAC_FIT.controlsHeight} px or more adds the switch and buttons)`;
+  return `About ${box.width}×${box.height} px ${where}: ${what}.`;
 }
 
 function graphHint(box: { width: number; height: number }, known: boolean): string {

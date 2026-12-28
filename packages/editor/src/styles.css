@@ -1496,6 +1496,73 @@ select.zone-emergency {
 .ap-btn.current {
   outline: 2px solid var(--tile-accent);
 }
+/* Hvac tile (ADR-0053): the switch and buttons are drawings, the editor never sends a PUT */
+.tile-graphic.hvac {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 4px;
+  min-height: 0;
+}
+.hvac-power {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--tile-muted);
+}
+.hvac-power-text.on {
+  color: var(--tile-accent);
+}
+.hvac-temp {
+  margin-top: auto;
+  text-align: center;
+  font-size: clamp(18px, 6vmin, 56px);
+  line-height: 1.1;
+}
+.hvac-sub {
+  text-align: center;
+  font-size: 12px;
+  color: var(--tile-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.hvac-status .hvac-sub:last-child {
+  margin-bottom: auto;
+}
+.hvac-row {
+  margin-top: auto;
+  display: flex;
+  gap: 4px;
+  min-height: 36px;
+}
+.hvac-row > .ap-btn {
+  flex: 0 0 25%;
+  font-size: 18px;
+}
+.hvac-setpoint {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.hvac-caption {
+  font-size: 11px;
+  color: var(--tile-muted);
+}
+.hvac-value {
+  font-size: 16px;
+  white-space: nowrap;
+}
+.hvac-modes {
+  flex: 0 0 28px;
+}
 fieldset.modes {
   border: 1px solid var(--border);
   border-radius: 8px;

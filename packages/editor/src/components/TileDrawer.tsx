@@ -66,6 +66,13 @@ import {
   type BatteryTile,
   type WeatherTile,
   weatherForecastDefaults,
+  HVAC_ADJUSTS,
+  hvacHeaterDefaults,
+  hvacModeTitle,
+  type HvacAdjusts,
+  type HvacMode,
+  type HvacSetpoint,
+  type HvacTile,
   type RoseHistoryKey,
   type Tile,
   type UnitId,
@@ -91,6 +98,7 @@ import {
   hasWeatherForecast,
   WEATHER_VALUES,
   type WeatherValueName,
+  hasHeater,
   ENGINE_CORNERS,
   ENGINE_SLOTS,
   headingTapeSettings,
@@ -2454,6 +2462,320 @@ function WeatherFields(
   );
 }
 
+const HVAC_ADJUSTS_TITLES: Record<HvacAdjusts, string> = {
+  target: 'the target',
+  level: 'the level',
+  none: 'nothing',
+};
+
+/** `obj` with `patch` merged in; undefined values remove the field. */
+function patched<T>(obj: T, patch: Patch): T {
+  const next: Record<string, unknown> = { ...(obj as Record<string, unknown>), ...patch };
+  for (const [k, v] of Object.entries(patch)) if (v === undefined) delete next[k];
+  return next as T;
+}
+
+/** A setpoint's path, unit (`withUnit`), range, step and decimals (ADR-0053). */
+function SetpointFields(props: {
+  sp: HvacSetpoint;
+  name: string;
+  withUnit: boolean;
+  paths: PathInfo[];
+  values: Map<string, unknown>;
+  onChange(patch: Patch): void;
+}) {
+  const { sp, onChange } = props;
+  const info = props.paths.find((p) => p.path === sp.path);
+  const fitting = unitsForSignalKUnits(info?.units ?? undefined);
+  const unitChoices: readonly UnitId[] = fitting.length > 0 ? fitting : UNIT_IDS;
+  const num = (key: 'min' | 'max' | 'step', text: string) => {
+    const v = numberOrUndefined(text);
+    onChange({ [key]: key === 'step' ? v : (v ?? 0) });
+  };
+  return (
+    <>
+      <PathPicker
+        path={sp.path}
+        paths={props.paths}
+        values={props.values}
+        label={`${props.name} path`}
+        onPick={(path, p) => {
+          if (!props.withUnit || !p) return onChange({ path });
+          const keep = sp.unit && unitsForSignalKUnits(p.units ?? undefined).includes(sp.unit);
+          onChange({ path, unit: keep ? sp.unit : preferredUnit(quantityForSignalKUnits(p.units ?? undefined)) });
+        }}
+      />
+      {props.withUnit && (
+        <label className="field">
+          <span>Unit</span>
+          <select
+            value={sp.unit ?? ''}
+            onChange={(e) => onChange({ unit: e.target.value || undefined })}
+            aria-label={`${props.name} unit`}
+          >
+            <option value="">as received{info?.units ? ` (${info.units})` : ''}</option>
+            {unitChoices.map((u) => (
+              <option key={u} value={u}>
+                {UNITS[u].label || u} ({u})
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="field-row">
+        <label className="field">
+          <span>Min</span>
+          <input type="number" value={String(sp.min)} onChange={(e) => num('min', e.target.value)} aria-label={`${props.name} min`} />
+        </label>
+        <label className="field">
+          <span>Max</span>
+          <input type="number" value={String(sp.max)} onChange={(e) => num('max', e.target.value)} aria-label={`${props.name} max`} />
+        </label>
+        <label className="field">
+          <span>Step</span>
+          <input
+            type="number"
+            min={0}
+            placeholder="1"
+            value={sp.step !== undefined ? String(sp.step) : ''}
+            onChange={(e) => num('step', e.target.value)}
+            aria-label={`${props.name} step`}
+          />
+        </label>
+      </div>
+      <small className="hint">
+        In {sp.unit ? UNITS[sp.unit].label : 'the value as received'}. One tap on − or + is one step; the
+        display sends the new value a second after the last tap.
+      </small>
+    </>
+  );
+}
+
+/**
+ * Hvac settings (ADR-0053): the diesel heater's paths in one go when the server has them; the
+ * power path; the temperature, target, level, modes and status, each optional.
+ */
+function HvacFields(props: Common & { tile: HvacTile; sizeHint?: string; onChange(patch: Patch): void }) {
+  const { tile, onChange } = props;
+  const label = tile.label ?? '';
+  const heater = hasHeater(props.paths.map((p) => p.path));
+  const setpoint = (key: 'target' | 'level', name: string, withUnit: boolean) => {
+    const sp = tile[key];
+    return (
+      <details className="slot-section" data-testid={`hvac-${key}`}>
+        <summary>
+          {name}
+          <span className="now">{sp ? sp.path || 'no path yet' : 'not shown'}</span>
+        </summary>
+        {sp ? (
+          <>
+            <SetpointFields
+              sp={sp}
+              name={name}
+              withUnit={withUnit}
+              paths={props.paths}
+              values={props.values}
+              onChange={(patch) => onChange({ [key]: patched(sp, patch) })}
+            />
+            <button className="small" onClick={() => onChange({ [key]: undefined })}>
+              No {name.toLowerCase()}
+            </button>
+          </>
+        ) : (
+          <button
+            className="small"
+            onClick={() =>
+              onChange({
+                [key]: key === 'target' ? { path: '', unit: 'degC', min: 8, max: 30 } : { path: '', min: 1, max: 10 },
+              })
+            }
+          >
+            Add a {name.toLowerCase()}
+          </button>
+        )}
+      </details>
+    );
+  };
+  const options = tile.mode?.options ?? [];
+  const setOptions = (next: HvacMode[]) =>
+    tile.mode && onChange({ mode: { ...tile.mode, options: next } });
+  return (
+    <>
+      {props.sizeHint && <p className="hint size-hint">{props.sizeHint}</p>}
+      {heater && (
+        <p className="hint">
+          This server has a diesel heater.{' '}
+          <button
+            className="small"
+            onClick={() => onChange({ ...structuredClone(hvacHeaterDefaults()), label: tile.label ?? 'Heater' })}
+          >
+            Use the diesel heater
+          </button>
+        </p>
+      )}
+      <label className="field">
+        <span>Label</span>
+        <input
+          value={label}
+          placeholder="e.g. Heater"
+          onChange={(e) => onChange({ label: e.target.value || undefined })}
+          aria-label="Label"
+          aria-invalid={!LABEL_RE.test(label)}
+        />
+        {!LABEL_RE.test(label) && (
+          <small className="error">Only letters A-Z, digits, punctuation and ° can be shown.</small>
+        )}
+      </label>
+      <PathPicker
+        path={tile.powerPath}
+        paths={props.paths}
+        values={props.values}
+        label="Power path (on / off)"
+        prefer="boolean"
+        onPick={(path) => onChange({ powerPath: path })}
+      />
+      <small className="hint">A tap on the switch sends true or false to this path (a SignalK PUT).</small>
+      <details className="slot-section" data-testid="hvac-temperature">
+        <summary>
+          Temperature
+          <span className="now">{tile.temperature ? tile.temperature.path || 'no path yet' : 'not shown'}</span>
+        </summary>
+        {tile.temperature ? (
+          <>
+            <DataItemFields
+              item={tile.temperature}
+              paths={props.paths}
+              values={props.values}
+              showFormat
+              onChange={(patch) => onChange({ temperature: patched(tile.temperature!, patch) })}
+            />
+            <button className="small" onClick={() => onChange({ temperature: undefined })}>
+              Don't show the temperature
+            </button>
+          </>
+        ) : (
+          <button className="small" onClick={() => onChange({ temperature: { path: '', unit: 'degC', decimals: 0 } })}>
+            Show a temperature
+          </button>
+        )}
+      </details>
+      {setpoint('target', 'Target', true)}
+      {setpoint('level', 'Level', false)}
+      <details className="slot-section" data-testid="hvac-mode">
+        <summary>
+          Modes
+          <span className="now">{tile.mode ? `${options.length} modes` : 'none'}</span>
+        </summary>
+        {tile.mode ? (
+          <>
+            <PathPicker
+              path={tile.mode.path}
+              paths={props.paths}
+              values={props.values}
+              label="Mode path"
+              onPick={(path) => tile.mode && onChange({ mode: { ...tile.mode, path } })}
+            />
+            <small className="hint">
+              Text such as "level" or "automatic". A tap on a mode button sends its value; the mode
+              picks which − / + row shows.
+            </small>
+            {options.map((o, i) => (
+              <fieldset key={i} className="hvac-mode">
+                <legend>{hvacModeTitle(o) || `Mode ${i + 1}`}</legend>
+                <label className="field">
+                  <span>Value</span>
+                  <input
+                    value={o.value}
+                    onChange={(e) => setOptions(options.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))}
+                    aria-label={`Mode ${i + 1} value`}
+                  />
+                </label>
+                <label className="field">
+                  <span>Button text</span>
+                  <input
+                    value={o.label ?? ''}
+                    placeholder={hvacModeTitle({ value: o.value })}
+                    onChange={(e) =>
+                      setOptions(options.map((x, j) => (j === i ? patched(x, { label: e.target.value || undefined }) : x)))
+                    }
+                    aria-label={`Mode ${i + 1} button text`}
+                  />
+                </label>
+                <label className="field">
+                  <span>− / + set</span>
+                  <select
+                    value={o.adjusts}
+                    onChange={(e) =>
+                      setOptions(options.map((x, j) => (j === i ? { ...x, adjusts: e.target.value as HvacAdjusts } : x)))
+                    }
+                    aria-label={`Mode ${i + 1} adjusts`}
+                  >
+                    {HVAC_ADJUSTS.map((a) => (
+                      <option key={a} value={a}>
+                        {HVAC_ADJUSTS_TITLES[a]}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {options.length > 2 && (
+                  <button className="small" onClick={() => setOptions(options.filter((_, j) => j !== i))}>
+                    Remove this mode
+                  </button>
+                )}
+              </fieldset>
+            ))}
+            {options.length < 4 && (
+              <button className="small" onClick={() => setOptions([...options, { value: '', adjusts: 'none' }])}>
+                Add a mode
+              </button>
+            )}
+            <button className="small" onClick={() => onChange({ mode: undefined })}>
+              No modes
+            </button>
+          </>
+        ) : (
+          <button
+            className="small"
+            onClick={() =>
+              onChange({
+                mode: {
+                  path: '',
+                  options: [
+                    { value: 'level', label: 'Level', adjusts: 'level' },
+                    { value: 'automatic', label: 'Auto', adjusts: 'target' },
+                  ],
+                },
+              })
+            }
+          >
+            Add modes
+          </button>
+        )}
+      </details>
+      <details className="slot-section" data-testid="hvac-status">
+        <summary>
+          Status
+          <span className="now">{tile.statusPath ?? 'not shown'}</span>
+        </summary>
+        <PathPicker
+          path={tile.statusPath ?? ''}
+          paths={props.paths}
+          values={props.values}
+          label="Status path"
+          placeholder="e.g. environment.inside.heater.phase"
+          onPick={(path) => onChange({ statusPath: path || undefined })}
+        />
+        <small className="hint">Text shown under the temperature, such as "Heating".</small>
+        {tile.statusPath && (
+          <button className="small" onClick={() => onChange({ statusPath: undefined })}>
+            Don't show a status
+          </button>
+        )}
+      </details>
+    </>
+  );
+}
+
 export function TileDrawer(
   props: Common & {
     /** Any tile but a chart (ChartDrawer). */
@@ -2502,6 +2824,8 @@ export function TileDrawer(
         ? tile.label || 'Performance'
         : tile.type === 'tack'
         ? 'Tack helper'
+        : tile.type === 'hvac'
+        ? tile.label || 'Heating'
         : tile.label ||
           (tile.type === 'position' ? 'Position' : tile.type === 'clock' ? 'Clock' : tile.id);
   return (
@@ -2531,6 +2855,15 @@ export function TileDrawer(
         />
       ) : tile.type === 'alarms' ? (
         <AlarmsFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          sizeHint={props.sizeHint}
+          onChange={onChange}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'hvac' ? (
+        <HvacFields
           tile={tile}
           paths={props.paths}
           values={props.values}

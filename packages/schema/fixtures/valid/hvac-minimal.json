@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "id": "hvac",
+  "name": "Heating",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "heat",
+      "title": "Heating",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "hvac",
+          "id": "boiler",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "powerPath": "electrical.switches.boiler.state"
+        }
+      ]
+    }
+  ]
+}

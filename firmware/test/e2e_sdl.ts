@@ -311,7 +311,14 @@ async function main(): Promise<void> {
   try {
     sk = await startSignalK({
       port: PORT,
-      putEcho: ['electrical.switches.bilgePump.state'],
+      putEcho: [
+        'electrical.switches.bilgePump.state',
+        // The hvac tile's heater (9b4); the fridge's target is left unanswered on purpose.
+        'environment.inside.heater.on',
+        'environment.inside.heater.mode',
+        'environment.inside.heater.level',
+        'environment.inside.heater.targetTemperature',
+      ],
       autopilotSim: true,
       chartSim: true,
       historySim: true,
@@ -1419,6 +1426,109 @@ async function main(): Promise<void> {
     await fw.stop();
     fw.start();
     await fw.waitLog(/Sending hello/, 15000);
+    // 9b8. Hvac tiles (ADR-0053): a diesel heater (echoed by the harness) and a fridge whose
+    //      target nobody answers. Power on, a batched level change, a mode change, a target
+    //      change, the fridge's unconfirmed target, a small tile without controls, night.
+    const hvac = fixture('valid/hvac.json');
+    await json('PUT', '/plugins/esphelm/api/layouts/hvac', admin, hvac);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'hvac' });
+    check('hvac: the layout renders', await fw.waitLog(/Showing fetched layout "hvac" \(1 pages/));
+    await sleep(1500); // subscribed
+    const HVAC_VALUES = {
+      'environment.inside.heater.on': false,
+      'environment.inside.heater.mode': 'level',
+      'environment.inside.heater.level': 3,
+      'environment.inside.heater.targetTemperature': 295.15,
+      'environment.inside.heater.temperature': 290.65,
+      'environment.inside.heater.phase': 'Off',
+      'electrical.switches.fridge.state': true,
+      'environment.inside.refrigerator.temperature': 278.35,
+      'environment.inside.refrigerator.targetTemperature': 277.15,
+    };
+    publish(HVAC_VALUES);
+    await sleep(1500);
+    await fw.screenshot('hvac-01-off', shots);
+    const hvacTap = async (tile: string, part = '') => {
+      writeFileSync(join(fw.workDir, 'esphelm_tap_request'), `${tile} ${part}`.trim());
+      await sleep(400); // the hook reads the file every 250 ms
+    };
+    const hvacNext = (re: RegExp, ms = 15000) => fw.waitLog(re, ms, fw.count(re) + 1);
+    const powerOn = hvacNext(/Hvac heater: PUT environment\.inside\.heater\.on = true/);
+    await hvacTap('heater', 'power');
+    check('hvac: a tap on power sends one PUT', await powerOn);
+    publish({ 'environment.inside.heater.phase': 'Heating' });
+    const levelPut = /Hvac heater: PUT environment\.inside\.heater\.level = /;
+    const levelsBefore = fw.count(levelPut);
+    await hvacTap('heater', 'plus');
+    await hvacTap('heater', 'plus');
+    await hvacTap('heater', 'plus');
+    check(
+      'hvac: three + taps send one PUT of level 6',
+      await fw.waitLog(/Hvac heater: PUT environment\.inside\.heater\.level = 6 \(6 shown\)/),
+    );
+    await sleep(1500);
+    check('hvac: only one level PUT', fw.count(levelPut) === levelsBefore + 1);
+    await fw.screenshot('hvac-02-level', shots);
+    const modePut = hvacNext(/Hvac heater: PUT environment\.inside\.heater\.mode = automatic/);
+    await hvacTap('heater', 'mode:automatic');
+    check('hvac: a mode tap sends the mode as a string', await modePut);
+    await sleep(1000);
+    const targetPut = hvacNext(
+      /Hvac heater: PUT environment\.inside\.heater\.targetTemperature = 296\.15 \(23 shown\)/,
+    );
+    await hvacTap('heater', 'plus');
+    check('hvac: in Auto, + sets the target in kelvin', await targetPut);
+    await sleep(1500);
+    await fw.screenshot('hvac-03-auto', shots);
+    // The fridge's target: shown pending at once, sent after a second, never confirmed.
+    await hvacTap('fridge', 'plus');
+    await fw.screenshot('hvac-04-pending', shots);
+    check(
+      'hvac: the fridge target goes out half a degree up',
+      await fw.waitLog(
+        /Hvac fridge: PUT environment\.inside\.refrigerator\.targetTemperature = 277\.65 \(4\.5 shown\)/,
+      ),
+    );
+    check(
+      'hvac: an unanswered target is reported',
+      await fw.waitLog(
+        /Hvac fridge: no confirmation for environment\.inside\.refrigerator\.targetTemperature/,
+      ),
+    );
+    // Small tiles: status only, and taps on controls are ignored.
+    const hvacSmall = {
+      ...hvac,
+      pages: hvac.pages.map((p) => ({ ...p, grid: { cols: 3, rows: 3 } })),
+    };
+    await json('PUT', '/plugins/esphelm/api/layouts/hvac', admin, hvacSmall);
+    check(
+      'hvac: the small layout renders',
+      await fw.waitLog(/Showing fetched layout "hvac" \(1 pages/, 15000, 2),
+    );
+    await sleep(1500);
+    publish({
+      ...HVAC_VALUES,
+      'environment.inside.heater.on': true,
+      'environment.inside.heater.phase': 'Heating',
+    });
+    await sleep(1500);
+    await fw.screenshot('hvac-05-small', shots);
+    const ignored = hvacNext(/Hvac heater: \+ ignored \(tile too small for controls\)/);
+    await hvacTap('heater', 'plus');
+    check('hvac: a small tile ignores + taps', await ignored);
+    await json('PUT', '/plugins/esphelm/api/layouts/hvac', admin, { ...hvac, theme: 'night' });
+    check(
+      'hvac: the night layout renders',
+      await fw.waitLog(/Showing fetched layout "hvac" \(1 pages/, 15000, 3),
+    );
+    await sleep(1500);
+    publish({
+      ...HVAC_VALUES,
+      'environment.inside.heater.on': true,
+      'environment.inside.heater.phase': 'Heating',
+    });
+    await sleep(1500);
+    await fw.screenshot('hvac-06-night', shots);
 
     // 9c. Display settings (ADR-0015): the start page, day/night by environment.sun, and the
     //     screen switching off without a touch (woken by an alarm and by a touch). The SDL

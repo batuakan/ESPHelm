@@ -254,6 +254,13 @@ const ICONS: Record<string, JSX.Element> = {
       <path d="M10 5.5V10l3 2" />
     </svg>
   ),
+  hvac: (
+    <svg viewBox="0 0 20 20">
+      <path d="M8 3.5v8.2a3.5 3.5 0 1 0 4 0V3.5a2 2 0 0 0-4 0Z" />
+      <path d="M10 9v4.5" />
+      <path d="M15 5h3M16.5 3.5v3" />
+    </svg>
+  ),
   wind_rose: (
     <svg viewBox="0 0 20 20">
       <circle cx="10" cy="10" r="7.5" />
@@ -292,6 +299,7 @@ const TILE_INFO: Record<string, { title: string }> = {
   tide: { title: 'Tide' },
   performance: { title: 'Performance' },
   tack: { title: 'Tack helper' },
+  hvac: { title: 'HVAC' },
   wind_rose: { title: 'Wind rose' },
   autopilot: { title: 'Autopilot' },
   chart: { title: 'Chart' },

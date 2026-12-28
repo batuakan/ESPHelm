@@ -118,6 +118,11 @@ inline constexpr int TIDE_STATION_MAX = 24;
 // m (the tile can say otherwise), hidden above MAX_SPEED m/s over ground.
 inline constexpr double TIDE_KEEL_SHALLOW = 2.0;
 inline constexpr double TIDE_KEEL_MAX_SPEED = 0.5;
+// Hvac tile (ADR-0053): content box in pixels from which it shows its switch and buttons (else status only).
+inline constexpr int HVAC_CONTROLS_WIDTH = 200;
+inline constexpr int HVAC_CONTROLS_HEIGHT = 170;
+// Most steps from an hvac setpoint's min to its max (HVAC_MAX_STEPS).
+inline constexpr int HVAC_MAX_STEPS = 1000;
 
 // Performance and tack tiles (ADR-0062): the rows' font (at most this % of the height, its line
 // height this many times in the width), the big value's least height before a row is dropped,

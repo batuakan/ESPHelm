@@ -441,3 +441,35 @@ export interface SailingCases {
 export const SAILING_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'sailing.cases.json'), 'utf8'),
 ) as SailingCases;
+/** Hvac tile arithmetic and text (ADR-0053), shared by hvac.ts and esphelm_hvac.h. */
+export interface HvacCases {
+  decimals: { step: number | null; decimals: number | null; expected: number }[];
+  steps: {
+    value: number;
+    delta: number;
+    min: number;
+    max: number;
+    step: number | null;
+    decimals: number | null;
+    expected: number;
+  }[];
+  adjusts: {
+    hasTarget: boolean;
+    hasLevel: boolean;
+    options: { value: string; adjusts: 'target' | 'level' | 'none' }[] | null;
+    mode: string | null;
+    expected: 'target' | 'level' | 'none';
+  }[];
+  text: {
+    value: number;
+    unit: string | null;
+    step: number | null;
+    decimals: number | null;
+    expected: string;
+  }[];
+  titles: { value: string; label: string | null; expected: string }[];
+}
+
+export const HVAC_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'hvac.cases.json'), 'utf8'),
+) as HvacCases;

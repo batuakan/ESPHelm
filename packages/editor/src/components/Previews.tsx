@@ -58,6 +58,7 @@ import { PerformancePreview, TackPreview } from './SailingPreview';
 import { WeatherPreview } from './WeatherPreview';
 import { ForecastPreview } from './ForecastPreview';
 import { TidePreview } from './TidePreview';
+import { HvacPreview } from './HvacPreview';
 import { EnginePreview } from './EnginePreview';
 import type { AutopilotTier, RoseTier } from '../sizing';
 
@@ -339,6 +340,8 @@ export function TilePreview(props: {
   forecastBox?: { width: number; height: number };
   /** Tide only: the tile's size on the display, in pixels (its curve and rows depend on it). */
   tideBox?: { width: number; height: number };
+  /** Hvac only: whether the display shows its switch and buttons (HVAC_FIT). */
+  hvacControls?: boolean;
 }) {
   const { values } = props;
   const tile = withServerZones(props.tile, props.serverZones);
@@ -368,6 +371,8 @@ export function TilePreview(props: {
         fontLines={props.fontLines}
         night={props.night}
       />;
+  if (tile.type === 'hvac')
+    return <HvacPreview tile={tile} values={values} controls={props.hvacControls ?? true} />;
   if (tile.type === 'battery')
     return (
       <BatteryPreview

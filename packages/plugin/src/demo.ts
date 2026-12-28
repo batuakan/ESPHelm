@@ -34,6 +34,7 @@ export const COLOR_TILES = [
   'tide',
   'performance',
   'tack',
+  'hvac',
 ] as const;
 export const MONO_TILES = [
   'value',

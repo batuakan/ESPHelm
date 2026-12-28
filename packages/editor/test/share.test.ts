@@ -148,6 +148,8 @@ describe('layoutPathRefs and replacePath', () => {
         'trueWindAngle', // performance (ADR-0062)
         'waypointDistance',
         'speedOverGround', // tack (ADR-0062)
+        'powerPath',
+        'statusPath', // hvac (ADR-0053)
         'autoThemePath',
         'clockPath', // settings
       ].sort(),

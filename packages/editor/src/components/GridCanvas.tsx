@@ -10,7 +10,7 @@ import {
 } from 'react';
 import type { EngineSlotName, GridPage, Tile, TileType } from '@esphelm/schema';
 import { fits, type Rect, type SlotName } from '../layoutOps';
-import type { AutopilotTier, RoseTier, ValueTextSize } from '../sizing';
+import { hvacControls, type AutopilotTier, type RoseTier, type ValueTextSize } from '../sizing';
 import type { ChartInfo } from '../api';
 import { TilePreview } from './Previews';
 
@@ -240,7 +240,10 @@ export function GridCanvas(props: Props) {
                   ? ''
                   : tile.type === 'clock'
                     ? [tile.label, tile.utc ? 'UTC' : ''].filter(Boolean).join(' ')
-                    : tile.type === 'autopilot' || tile.type === 'position' || tile.type === 'heading_tape'
+                    : tile.type === 'autopilot' ||
+                        tile.type === 'position' ||
+                        tile.type === 'heading_tape' ||
+                        tile.type === 'hvac'
                     ? (tile.label ?? '')
                     : tile.label || (tile.path ? '' : 'Pick a path')}
               </span>
@@ -273,6 +276,9 @@ export function GridCanvas(props: Props) {
                 weatherBox={tile.type === 'weather' ? (props.tileSize?.(tile) ?? { width: 440, height: 440 }) : undefined}
                 forecastBox={tile.type === 'forecast' ? (props.tileSize?.(tile) ?? { width: 440, height: 160 }) : undefined}
                 tideBox={tile.type === 'tide' ? (props.tileSize?.(tile) ?? { width: 440, height: 200 }) : undefined}
+                hvacControls={
+                  tile.type === 'hvac' ? hvacControls(props.tileSize?.(tile) ?? { width: 480, height: 480 }) : undefined
+                }
                 fontLines={
                   tile.type === 'engine' ||
                   tile.type === 'alarms' ||
