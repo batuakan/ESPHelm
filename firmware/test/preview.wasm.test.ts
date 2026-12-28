@@ -286,6 +286,25 @@ const monoLayout = JSON.parse(readFileSync(fixture('mono-400.json'), 'utf8')) as
 };
 const monoBoat = { ...monoLayout, id: 'mono-boat', pages: monoLayout.pages.slice(0, 1) };
 
+const deg = (d: number) => (d * Math.PI) / 180;
+const SAILING_UPWIND = {
+  'navigation.headingTrue': deg(315),
+  'environment.wind.directionTrue': 0,
+  'environment.wind.angleTrueWater': deg(44),
+  'navigation.speedThroughWater': 3.29,
+  'navigation.speedOverGround': 3.2,
+  'performance.polarSpeedRatio': 0.9,
+  'performance.polarSpeed': 3.66,
+  'performance.targetSpeed': 3.4,
+  'performance.velocityMadeGood': 2.37,
+  'performance.targetVelocityMadeGood': 2.47,
+  'performance.targetAngle': deg(41),
+  'performance.beatAngle': deg(42),
+  'performance.gybeAngle': deg(150),
+  'navigation.course.calcValues.bearingTrue': deg(10),
+  'navigation.course.calcValues.distance': 3500,
+};
+
 const CASES: Case[] = [
   // The marks on the tiles that record (ADR-0018), from the layout as on the display.
   {
@@ -338,6 +357,22 @@ const CASES: Case[] = [
       'environment.depth.belowKeel': 2.6,
       'environment.depth.testShallow': 1.2,
     },
+  },
+  // The performance and tack tiles (ADR-0062), upwind below target with the layline 9 min on,
+  // the values of e2e_sdl.ts's SAILING_UPWIND; in colour and in black and white.
+  {
+    golden: '99b-sailing-upwind',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('sailing.json'),
+    values: SAILING_UPWIND,
+  },
+  {
+    golden: 'mono-15-sailing',
+    module: 'mono-400',
+    size: [400, 300],
+    layout: fixture('sailing.json'),
+    values: SAILING_UPWIND,
   },
   // The weather tile (ADR-0054): the next hour from a forecast plugin's paths, every row.
   {

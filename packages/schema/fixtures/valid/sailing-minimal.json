@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "sailing-minimal",
+  "name": "A tack tile with defaults",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "sailing",
+      "title": "Sailing",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "tack",
+          "id": "t",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        }
+      ]
+    }
+  ]
+}

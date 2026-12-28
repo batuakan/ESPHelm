@@ -86,6 +86,19 @@ int32_t text_width(const char *text, const lv_font_t *font) {
   return size.x;
 }
 
+void show_row(lv_obj_t *left, lv_obj_t *right, bool on, int32_t width) {
+  const lv_font_t *f = lv_obj_get_style_text_font(left, LV_PART_MAIN);
+  const char *r = lv_label_get_text(right);
+  const bool fits = r[0] == '\0' ||
+                    text_width(lv_label_get_text(left), f) + line_height(f) / 4 + text_width(r, f) <= width;
+  for (lv_obj_t *o : {left, right}) {
+    if (on && (o == left || fits))
+      lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    else
+      lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+  }
+}
+
 /// Height of a digit's ink in `font` (a line also has room for ascenders and descenders).
 int32_t digit_height(const lv_font_t *font) {
   lv_font_glyph_dsc_t dsc;

@@ -203,6 +203,10 @@ std::string printable(const char *s);
 /// Width of `text` in `font`, in pixels.
 int32_t text_width(const char *text, const lv_font_t *font);
 
+/// A row of two labels in `width` (left aligned, right aligned; ADR-0062): both shown when `on`,
+/// except the right one when the two texts would touch (a gap of a quarter line).
+void show_row(lv_obj_t *left, lv_obj_t *right, bool on, int32_t width);
+
 /// The largest full ladder font, no taller than `max` if given, in which `lines` lines of `text`
 /// fit w x h; the smallest when none does. Digits-only fonts are skipped: `text` may be anything.
 const lv_font_t *fit_font(const Fonts &fonts, const char *text, int32_t w, int32_t h, int lines = 1,

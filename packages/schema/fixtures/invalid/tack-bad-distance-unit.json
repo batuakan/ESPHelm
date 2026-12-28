@@ -1,0 +1,36 @@
+{
+  "description": "a tack tile's distances are in nm or km",
+  "expect": [
+    {
+      "code": "INVALID_VALUE",
+      "pointer": "/pages/0/tiles/0/distanceUnit"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "sailing",
+        "title": "Sailing",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "tack",
+            "id": "t",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "distanceUnit": "m"
+          }
+        ]
+      }
+    ]
+  }
+}

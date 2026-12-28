@@ -104,6 +104,14 @@ Web editor for display layouts (`packages/editor`, React 19 + Vite). It is built
 - It names the station and datum when the server has a tide; when it hasn't (no signalk-tides, no position, no station within 100 km) it says so, and the preview draws an example tide.
 - The preview is the display's own drawing (the WebAssembly module, with the server's tide); where no module matches, an SVG drawing with the layout the display uses (`tideFit()`) and the same text (`tide.ts`). Times in the layout's time zone; the first tide added to a layout gives it this computer's time zone, as a clock does.
 
+**Performance** (ADR-0062): how fast the boat sails against its polar, from the library's *Performance*, 1x2 where it fits. It reads what a polar plugin (signalk-polar-performance-plugin) publishes under `performance.*`, plus the boat speed and true wind angle.
+- The drawer has the label, *Speed unit* (kn, m/s, km/h, mph), zones on the % (alarm under 85 and warn under 95 when it has none; the server's zones don't apply) and *Sources*, a picker per path with the plugin's paths as defaults.
+- Without a polar plugin the tile still shows the speed, the true wind angle and a VMG from them; the targets and the % show `--`.
+- The preview is the display's own drawing; where no module matches, an HTML drawing with the rows the display keeps at that size (`sailingRows()`) and the same text and steering hint (`sailing.ts`).
+
+**Tack helper** (ADR-0062): the heading after the tack (or gybe downwind) and when to tack for the active waypoint, from the library's *Tack helper*. The heading comes from the same laylines as the wind rose's, so the two agree.
+- The drawer has *Speed unit*, *Distance unit* (nm or km), *Fixed beat* and *Fixed gybe* (used when the server has no beat or gybe angle) and *Sources*, with the rose's paths and the course API's waypoint bearing and distance as defaults.
+- The preview shows example advice from the live values when the server has them, else an example.
 **HVAC** (ADR-0053): heating or climate control, from the library's *HVAC*, 2x2 where it fits. When the server has a diesel heater under `environment.inside.heater` (its `on`), a new tile takes its paths (power, cabin temperature, target 8..36 °C, level 1..10, the *Level* / *Auto* modes and its phase); else it starts as *Heating* with only a power path to pick.
 - The drawer has *Use the diesel heater* (when the server has one), the label and the power path (a boolean), then a section each for *Temperature* (read only), *Target* and *Level* (path, unit, decimals, min, max, step), *Modes* (a text path and 2 to 4 modes: the path's value, the button text and which row − / + adjusts) and *Status* (a text path), each with *Show* / *Don't show*.
 - A size hint says whether the tile is large enough for its buttons on the selected display (`HVAC_FIT`, 200×170 px); smaller tiles show status only.

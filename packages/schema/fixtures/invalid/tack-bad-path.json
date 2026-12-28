@@ -1,0 +1,38 @@
+{
+  "description": "a tack tile's paths are SignalK paths",
+  "expect": [
+    {
+      "code": "INVALID_PATH",
+      "pointer": "/pages/0/tiles/0/config/waypointBearing"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "sailing",
+        "title": "Sailing",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "tack",
+            "id": "t",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "config": {
+              "waypointBearing": "navigation.*"
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -262,6 +262,8 @@ describe('widget catalog', () => {
       'weather',
       'forecast',
       'tide',
+      'performance',
+      'tack',
       'hvac',
     ]);
     expect(body.tileSlots).toEqual({

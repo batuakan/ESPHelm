@@ -29,7 +29,9 @@
     "battery",
     "weather",
     "forecast",
-    "tide"
+    "tide",
+    "performance",
+    "tack"
   ],
   "fonts": [
     "tiny",
