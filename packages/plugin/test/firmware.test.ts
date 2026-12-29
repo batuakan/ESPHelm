@@ -100,6 +100,15 @@ describe('updates from the editor', () => {
       update?: { state: string; error?: string; request: string };
       updateAvailable: { version: string } | null;
     }[];
+  // The plugin marks the download done when the response closes, a moment after the client has
+  // read it all: wait for that rather than a fixed delay (slow CI runners).
+  const installing = async () => {
+    for (let i = 0; i < 100; i++) {
+      if ((await devices())[0]?.update?.state === 'installing') return;
+      await new Promise((r) => setTimeout(r, 20));
+    }
+    throw new Error('the update never reached installing');
+  };
 
   async function adopted() {
     await hello();
@@ -169,8 +178,7 @@ describe('updates from the editor', () => {
     expect(Buffer.from(await res.arrayBuffer()).equals(image)).toBe(true);
     expect(lastFirmware(h.deltas, ID)).toBeNull(); // no longer offered
     expect((await download(offer.request)).status).toBe(409);
-    await new Promise((r) => setTimeout(r, 20));
-    expect((await devices())[0]!.update?.state).toBe('installing');
+    await installing();
 
     await hello({ ...p4, fw: { version: '0.5.0', build: 'ab'.repeat(32) } });
     const d = (await devices())[0]!;
@@ -184,7 +192,7 @@ describe('updates from the editor', () => {
     await request('ab'.repeat(32));
     const offer = lastFirmware(h.deltas, ID) as { request: string };
     await (await download(offer.request)).arrayBuffer();
-    await new Promise((r) => setTimeout(r, 20));
+    await installing();
     await hello();
     expect((await devices())[0]!.update).toMatchObject({
       state: 'failed',
@@ -223,7 +231,8 @@ describe('updates from the editor', () => {
     await request('ab'.repeat(32));
     const offer = lastFirmware(h.deltas, ID) as { request: string };
     await (await download(offer.request)).arrayBuffer();
-    await hello(); // the stream reconnected during the download: still the old build
+    await installing();
+    await hello(); // the stream reconnected during the install: still the old build
     expect((await devices())[0]!.update?.error).toContain('old firmware');
     const res = await h.call('POST', `/signalk/v1/api/esphelm/devices/${ID}/firmware/result`, {
       as: device(ID),
