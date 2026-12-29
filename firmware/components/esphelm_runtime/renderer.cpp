@@ -51,14 +51,14 @@ static lv_obj_t *make_label(lv_obj_t *parent, const lv_font_t *font, lv_color_t 
 
 static void plain(lv_obj_t *obj) {
   lv_obj_remove_style_all(obj);
-  lv_obj_remove_flag(obj, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(obj, false);
 }
 
 void Renderer::clear_(esphelm::Theme theme) {
   lv_obj_clean(this->container_);
   const Colors c = colors_for(theme);
   lv_obj_set_layout(this->container_, LV_LAYOUT_NONE);
-  lv_obj_remove_flag(this->container_, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(this->container_, false);
   lv_obj_set_style_bg_color(this->container_, c.background, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(this->container_, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(this->container_, 0, LV_PART_MAIN);
@@ -153,7 +153,7 @@ void Renderer::show_status(const std::string &headline, const std::string &detai
 
     int32_t free_h = content_h - foot_h - 8;
     if (column_h > free_h) {
-      lv_obj_add_flag(foot, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(foot, true);
       free_h = content_h;
     }
     // The menu button (touch displays) sits in the top right corner, above the column.
@@ -166,7 +166,7 @@ void Renderer::show_status(const std::string &headline, const std::string &detai
     // As big as the footer's, in the top right corner: the Network tab before any layout is shown.
     const int32_t h = lv_font_get_line_height(this->fonts_.small) * 22 / 10 - 12;
     lv_obj_t *button = this->menu_button_(this->container_, h * 16 / 10, h, c, c.tile);
-    lv_obj_add_flag(button, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_ignore_layout(button, true);
     lv_obj_align(button, LV_ALIGN_TOP_RIGHT, 0, 0);
   }
 }
@@ -182,7 +182,7 @@ lv_obj_t *Renderer::menu_button_(lv_obj_t *parent, int32_t w, int32_t h, const C
   for (int i = -1; i <= 1; i++) {
     lv_obj_t *bar = lv_obj_create(menu);
     plain(bar);
-    lv_obj_remove_flag(bar, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(bar, false);
     lv_obj_set_size(bar, h / 2, bar_h);
     lv_obj_set_style_bg_color(bar, c.text, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, LV_PART_MAIN);
@@ -203,7 +203,7 @@ lv_obj_t *Renderer::menu_button_(lv_obj_t *parent, int32_t w, int32_t h, const C
 lv_obj_t *Renderer::mute_icon_(lv_obj_t *parent, int32_t size, lv_color_t color) {
   lv_obj_t *icon = lv_obj_create(parent);
   plain(icon);
-  lv_obj_remove_flag(icon, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(icon, false);
   lv_obj_set_size(icon, size, size);
   lv_obj_set_style_line_color(icon, color, LV_PART_MAIN);  // carries the colour to the callback
   lv_obj_add_event_cb(
@@ -330,7 +330,7 @@ void Renderer::build_footer_(const esphelm::Layout &layout, size_t index, const 
     plain(parent);
     lv_obj_set_size(parent, space, lv_pct(100));
     lv_obj_align(parent, LV_ALIGN_LEFT_MID, left, 0);
-    lv_obj_add_flag(parent, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(parent, true);
     lv_obj_add_event_cb(
         parent,
         [](lv_event_t *e) {

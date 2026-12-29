@@ -9,7 +9,7 @@ substitutions:
   screen_height: "480"
 
 esphome:
-  min_version: 2026.1.1
+  min_version: 2026.12.0
   platformio_options:
     board_build.flash_mode: dio
 

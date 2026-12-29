@@ -116,8 +116,8 @@ void PageList::build_() {
   // The whole screen below the banner; clickable, so taps beside the rows do nothing.
   this->root_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->root_);
-  lv_obj_remove_flag(this->root_, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(this->root_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_scrollable(this->root_, false);
+  lv_obj_set_clickable(this->root_, true);
   lv_obj_set_style_bg_color(this->root_, c.background, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(this->root_, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_pad_all(this->root_, pad, LV_PART_MAIN);

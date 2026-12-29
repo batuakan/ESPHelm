@@ -57,7 +57,7 @@ class GaugeWidget : public Widget {
     lv_obj_align(caption_, LV_ALIGN_TOP_LEFT, 0, 0);
     canvas_ = lv_obj_create(cell);
     lv_obj_remove_style_all(canvas_);
-    lv_obj_remove_flag(canvas_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(canvas_, false);
     lv_obj_add_event_cb(
         canvas_, [](lv_event_t *e) { static_cast<GaugeWidget *>(lv_event_get_user_data(e))->draw_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -91,10 +91,10 @@ class GaugeWidget : public Widget {
       if (sides_labels_[i] == nullptr)
         continue;
       if (small_) {
-        lv_obj_add_flag(sides_labels_[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(sides_labels_[i], true);
         continue;
       }
-      lv_obj_remove_flag(sides_labels_[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(sides_labels_[i], false);
       lv_obj_align_to(sides_labels_[i], canvas_, i == 0 ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, 0, 0);
     }
     if (!b_.stale_shown)

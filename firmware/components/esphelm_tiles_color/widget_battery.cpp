@@ -26,15 +26,15 @@ class BatteryWidget : public Widget {
     voltage_ = make_label(cell, env.fonts.small, c.text, "");
     body_ = lv_obj_create(cell);
     lv_obj_remove_style_all(body_);
-    lv_obj_remove_flag(body_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(body_, false);
     lv_obj_set_style_border_color(body_, c.text, LV_PART_MAIN);
     fill_ = lv_obj_create(body_);
     lv_obj_remove_style_all(fill_);
-    lv_obj_remove_flag(fill_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(fill_, false);
     lv_obj_set_style_bg_opa(fill_, LV_OPA_COVER, LV_PART_MAIN);
     nub_ = lv_obj_create(cell);
     lv_obj_remove_style_all(nub_);
-    lv_obj_remove_flag(nub_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(nub_, false);
     lv_obj_set_style_bg_opa(nub_, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_bg_color(nub_, c.text, LV_PART_MAIN);
     percent_ = make_label(cell, env.fonts.value, c.text, "--");
@@ -48,12 +48,12 @@ class BatteryWidget : public Widget {
       // Tap for the state of charge's history (ADR-0018), as on a value tile.
       open_history_ = env.open_history;
       mark_ = make_history_mark(cell, env.colors);
-      lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, true);
       lv_obj_add_event_cb(
           cell, [](lv_event_t *e) { static_cast<BatteryWidget *>(lv_event_get_user_data(e))->tap(""); },
           LV_EVENT_CLICKED, this);
     } else {
-      lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, false);
     }
   }
   const std::string &id() const override { return id_; }
@@ -129,9 +129,9 @@ class BatteryWidget : public Widget {
  protected:
   static void show_(lv_obj_t *o, bool on) {
     if (on)
-      lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(o, false);
     else
-      lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(o, true);
   }
 
   /// The fill's colour: its zone's, else the normal zone's; the text colour for normal at night

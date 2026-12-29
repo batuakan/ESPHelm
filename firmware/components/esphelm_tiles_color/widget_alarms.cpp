@@ -36,8 +36,8 @@ class AlarmsWidget : public Widget {
       : id_(tile.id), colors_(env.colors), fonts_(env.fonts), cell_(cell), cfg_(tile.alarms),
         alarms_(env.alarms), ack_(env.ack_alarm), night_(env.night),
         title_text_(tile.data.label.empty() ? std::string("Alarms") : tile.data.label) {
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(cell, false);
+    lv_obj_set_clickable(cell, false);
     title_ = make_label(cell, env.fonts.small, env.colors.muted, title_text_);
     lv_label_set_long_mode(title_, LV_LABEL_LONG_MODE_DOTS);
     lv_obj_align(title_, LV_ALIGN_TOP_LEFT, 0, 0);
@@ -122,8 +122,8 @@ class AlarmsWidget : public Widget {
     Row r;
     r.box = lv_obj_create(cell_);
     lv_obj_remove_style_all(r.box);
-    lv_obj_remove_flag(r.box, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(r.box, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(r.box, false);
+    lv_obj_set_clickable(r.box, false);
     lv_obj_set_style_radius(r.box, 8, LV_PART_MAIN);
     lv_obj_set_style_bg_color(r.box, colors_.background, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(r.box, LV_OPA_50, LV_PART_MAIN);
@@ -150,7 +150,7 @@ class AlarmsWidget : public Widget {
           self->ack_row_(reinterpret_cast<size_t>(lv_obj_get_user_data(btn)));
         },
         LV_EVENT_CLICKED, this);
-    lv_obj_add_flag(r.box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(r.box, true);
     return r;
   }
 
@@ -191,26 +191,26 @@ class AlarmsWidget : public Widget {
     set_text(title_, shown_title_, title);
 
     if (shown_.empty())
-      lv_obj_remove_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, false);
     else
-      lv_obj_add_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, true);
     // With more alarms than rows, the last row makes room for "+N more".
     const size_t rows = std::min(shown_.size(), fit_);
     if (shown_.size() > rows && rows > 0) {
       char buf[16];
       std::snprintf(buf, sizeof(buf), "+%u more", (unsigned) (shown_.size() - rows));
       set_text(more_, shown_more_, buf);
-      lv_obj_remove_flag(more_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(more_, false);
     } else {
-      lv_obj_add_flag(more_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(more_, true);
     }
     for (size_t i = 0; i < MAX_ROWS; i++) {
       Row &r = rows_[i];
       if (i >= rows) {
-        lv_obj_add_flag(r.box, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(r.box, true);
         continue;
       }
-      lv_obj_remove_flag(r.box, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r.box, false);
       const auto &e = entries[shown_[i]];
       const lv_color_t c = AlarmBanner::colour(e.severity, colors_);
       lv_obj_set_style_bg_color(r.bar, c, LV_PART_MAIN);
@@ -226,7 +226,7 @@ class AlarmsWidget : public Widget {
       set_text(r.age, r.shown_age, age);
       const bool show_ack = with_ack_ && !e.acked;
       if (show_ack) {
-        lv_obj_remove_flag(r.ack, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(r.ack, false);
         const bool pending = alarms_->pending() == e.path;
         const bool enabled = can_ack && !pending;
         lv_obj_set_style_bg_color(r.ack, night_ ? colors_.background : c, LV_PART_MAIN);
@@ -240,7 +240,7 @@ class AlarmsWidget : public Widget {
         else
           lv_obj_add_state(r.ack, LV_STATE_DISABLED);
       } else {
-        lv_obj_add_flag(r.ack, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(r.ack, true);
       }
     }
   }

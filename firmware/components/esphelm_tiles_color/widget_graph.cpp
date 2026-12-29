@@ -59,20 +59,20 @@ class GraphWidget : public Widget {
 
     plot_ = lv_obj_create(cell);
     lv_obj_remove_style_all(plot_);
-    lv_obj_remove_flag(plot_, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(plot_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(plot_, false);
+    lv_obj_set_clickable(plot_, false);
     // Zone bands first, so the line is drawn over them.
     for (const auto &zone : zones_) {
       lv_obj_t *band = lv_obj_create(plot_);
       lv_obj_remove_style_all(band);
-      lv_obj_remove_flag(band, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(band, false);
       lv_obj_set_style_bg_color(band, env.colors.zone[static_cast<int>(zone.state)], LV_PART_MAIN);
       lv_obj_set_style_bg_opa(band, dark_ ? LV_OPA_30 : LV_OPA_20, LV_PART_MAIN);
-      lv_obj_add_flag(band, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(band, true);
       bands_.push_back(band);
     }
     chart_ = lv_chart_create(plot_);
-    lv_obj_remove_flag(chart_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(chart_, false);
     lv_obj_set_style_bg_opa(chart_, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(chart_, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(chart_, 0, LV_PART_MAIN);
@@ -96,12 +96,12 @@ class GraphWidget : public Widget {
     if (index_ >= 0 && env.open_history) {
       // A tap opens the history popup on this value (its other windows, min and max).
       open_history_ = env.open_history;
-      lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, true);
       lv_obj_add_event_cb(
           cell, [](lv_event_t *e) { static_cast<GraphWidget *>(lv_event_get_user_data(e))->tap(""); },
           LV_EVENT_CLICKED, this);
     } else {
-      lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, false);
       if (index_ < 0)
         ESP_LOGW(TAG, "Graph %s: no history on this display", id_.c_str());
     }
@@ -170,11 +170,11 @@ class GraphWidget : public Widget {
     }
     for (int k = 0; k < 2; k++) {
       if (axis_) {
-        lv_obj_remove_flag(y_labels_[k], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_remove_flag(x_labels_[k], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(y_labels_[k], false);
+        lv_obj_set_hidden(x_labels_[k], false);
       } else {
-        lv_obj_add_flag(y_labels_[k], LV_OBJ_FLAG_HIDDEN);
-        lv_obj_add_flag(x_labels_[k], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(y_labels_[k], true);
+        lv_obj_set_hidden(x_labels_[k], true);
       }
     }
     refresh_chart_();
@@ -213,15 +213,15 @@ class GraphWidget : public Widget {
     if (r.valid < 2) {
       for (int k = 0; k < N; k++)
         chart_y_[k] = LV_CHART_POINT_NONE;
-      lv_obj_remove_flag(note_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(note_, false);
       for (auto *l : y_labels_)
         lv_label_set_text(l, "");
       for (auto *b : bands_)
-        lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(b, true);
       lv_chart_refresh(chart_);
       return;
     }
-    lv_obj_add_flag(note_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(note_, true);
     if (!drawing_) {  // once per build: a line every point would spam the log
       drawing_ = true;
       ESP_LOGD(TAG, "Graph %s: drawing %u points, %u with values", id_.c_str(), (unsigned) n, (unsigned) r.valid);
@@ -255,14 +255,14 @@ class GraphWidget : public Widget {
       const double from = std::max(zones_[z].from, lo);
       const double to = std::min(zones_[z].to, hi);
       if (circular || !(from < to)) {
-        lv_obj_add_flag(bands_[z], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(bands_[z], true);
         continue;
       }
       const int32_t y = static_cast<int32_t>(std::lround((hi - to) / range * ph));
       const int32_t bh = std::max<int32_t>(1, static_cast<int32_t>(std::lround((to - from) / range * ph)));
       lv_obj_set_pos(bands_[z], 0, y);
       lv_obj_set_size(bands_[z], pw, bh);
-      lv_obj_remove_flag(bands_[z], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(bands_[z], false);
     }
   }
 

@@ -115,7 +115,7 @@ class AutopilotWidget : public Widget {
     if (!controls_) {
       // Status only: nothing on this tile can command the pilot.
       for (auto &b : buttons_)
-        lv_obj_add_flag(b.obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(b.obj, true);
       const int32_t top = std::max(caption_h, (h - state_h - course_h - small_h) / 2);
       lv_obj_align(state_label_, LV_ALIGN_TOP_MID, 0, top);
       lv_obj_align(course_label_, LV_ALIGN_TOP_MID, 0, top + state_h);
@@ -146,7 +146,7 @@ class AutopilotWidget : public Widget {
         row = 1, n = static_cast<int32_t>(standby_row ? modes : modes + 1), k = static_cast<int32_t>(i - 4);
       }
       const int32_t bw = (w - gap * (n - 1)) / n;
-      lv_obj_remove_flag(buttons_[i].obj, LV_OBJ_FLAG_HIDDEN);  // hidden if the tile was small before
+      lv_obj_set_hidden(buttons_[i].obj, false);  // hidden if the tile was small before
       lv_obj_set_size(buttons_[i].obj, bw, btn_h);
       lv_obj_align(buttons_[i].obj, LV_ALIGN_BOTTOM_LEFT, k * (bw + gap), -(rows - 1 - row) * (btn_h + gap));
     }

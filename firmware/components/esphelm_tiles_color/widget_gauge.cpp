@@ -68,7 +68,7 @@ class GaugeWidget : public Widget {
     if (center_zero_) {
       // The fill from zero to the value, on the ring (LVGL draws a symmetrical arc from its middle).
       fill_ = lv_arc_create(scale_);
-      lv_obj_remove_flag(fill_, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(fill_, false);
       lv_arc_set_bg_angles(fill_, 135, 45);
       lv_arc_set_range(fill_, 0, SCALE_STEPS);
       lv_arc_set_mode(fill_, LV_ARC_MODE_SYMMETRICAL);
@@ -128,10 +128,10 @@ class GaugeWidget : public Widget {
       // In the top corners of the gauge's square, outside the ring: no needle or value reaches
       // there. Hidden on tiny gauges.
       if (small) {
-        lv_obj_add_flag(side_labels_[i], LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(side_labels_[i], true);
         continue;
       }
-      lv_obj_remove_flag(side_labels_[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(side_labels_[i], false);
       lv_obj_align_to(side_labels_[i], scale_, i == 0 ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_RIGHT, 0, 0);
     }
     if (!b_.stale_shown)

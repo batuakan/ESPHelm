@@ -69,10 +69,10 @@ class GraphWidget : public Widget {
 
     plot_ = lv_obj_create(cell);
     lv_obj_remove_style_all(plot_);
-    lv_obj_remove_flag(plot_, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(plot_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(plot_, false);
+    lv_obj_set_clickable(plot_, false);
     chart_ = lv_chart_create(plot_);
-    lv_obj_remove_flag(chart_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(chart_, false);
     lv_obj_set_style_bg_opa(chart_, LV_OPA_TRANSP, LV_PART_MAIN);
     lv_obj_set_style_border_width(chart_, 0, LV_PART_MAIN);
     lv_obj_set_style_radius(chart_, 0, LV_PART_MAIN);
@@ -92,7 +92,7 @@ class GraphWidget : public Widget {
     if (ruler_) {
       ruler_obj_ = lv_obj_create(cell);
       lv_obj_remove_style_all(ruler_obj_);
-      lv_obj_remove_flag(ruler_obj_, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(ruler_obj_, false);
       lv_obj_add_event_cb(
           ruler_obj_, [](lv_event_t *e) { static_cast<GraphWidget *>(lv_event_get_user_data(e))->draw_ruler_(e); },
           LV_EVENT_DRAW_MAIN, this);
@@ -167,9 +167,9 @@ class GraphWidget : public Widget {
     for (int k = 0; k < 2; k++) {
       for (lv_obj_t *l : {y_labels_[k], x_labels_[k]}) {
         if (axis_)
-          lv_obj_remove_flag(l, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(l, false);
         else
-          lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(l, true);
       }
     }
     refresh_chart_();
@@ -218,7 +218,7 @@ class GraphWidget : public Widget {
     if (r.valid < 2) {
       for (int k = 0; k < N; k++)
         chart_y_[k] = LV_CHART_POINT_NONE;
-      lv_obj_remove_flag(note_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(note_, false);
       for (auto *l : y_labels_)
         lv_label_set_text(l, "");
       drawn_range_ = false;
@@ -227,7 +227,7 @@ class GraphWidget : public Widget {
         lv_obj_invalidate(ruler_obj_);
       return;
     }
-    lv_obj_add_flag(note_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(note_, true);
     if (!drawing_) {  // once per build: a line every point would spam the log
       drawing_ = true;
       ESP_LOGD(TAG, "Graph %s: drawing %u points, %u with values", id_.c_str(), (unsigned) n, (unsigned) r.valid);

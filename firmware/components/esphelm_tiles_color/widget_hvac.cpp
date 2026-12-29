@@ -110,11 +110,11 @@ class HvacWidget : public Widget {
     lv_obj_set_style_text_align(power_label_, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
     lv_label_set_long_mode(power_label_, LV_LABEL_LONG_MODE_CLIP);
     if (controls_) {
-      lv_obj_remove_flag(sw_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(sw_, false);
       lv_obj_set_size(sw_, track * 2, track);
       lv_obj_align(sw_, LV_ALIGN_TOP_RIGHT, 0, 0);
     } else {
-      lv_obj_add_flag(sw_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(sw_, true);
     }
     lv_obj_align(power_label_, LV_ALIGN_TOP_RIGHT, -switch_w, (header_h - small_h) / 2);
     lv_obj_set_width(caption_, std::max<int32_t>(0, w - switch_w - power_w - gap));
@@ -127,9 +127,9 @@ class HvacWidget : public Widget {
     const int32_t mode_h = std::max<int32_t>(36, btn_h * 3 / 4);
     for (Button &b : modes_) {
       if (show_modes)
-        lv_obj_remove_flag(b.obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(b.obj, false);
       else
-        lv_obj_add_flag(b.obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(b.obj, true);
     }
     if (show_modes) {
       const int32_t n = static_cast<int32_t>(modes_.size());
@@ -143,9 +143,9 @@ class HvacWidget : public Widget {
     row_shown_ = controls_ && setpoints;
     for (lv_obj_t *o : {minus_.obj, plus_.obj}) {
       if (row_shown_)
-        lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(o, false);
       else
-        lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(o, true);
     }
     if (row_shown_) {
       // The centre gets room for its widest text ("Target", "36 °C"); the buttons the rest, at
@@ -176,7 +176,7 @@ class HvacWidget : public Widget {
       // Status only: the setpoint as one small line ("Target 22 °C") at the bottom.
       lv_obj_set_style_text_font(set_value_, fonts_.small, LV_PART_MAIN);
       lv_obj_set_height(set_value_, small_h);
-      lv_obj_add_flag(set_caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(set_caption_, true);
       lv_obj_set_width(set_value_, w);
       lv_obj_set_style_text_align(set_value_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
       lv_label_set_long_mode(set_value_, LV_LABEL_LONG_MODE_DOTS);
@@ -184,7 +184,7 @@ class HvacWidget : public Widget {
         lv_obj_align(set_value_, LV_ALIGN_BOTTOM_MID, 0, 0);
         bottom += small_h;
       } else {
-        lv_obj_add_flag(set_value_, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(set_value_, true);
       }
     }
 
@@ -197,9 +197,9 @@ class HvacWidget : public Widget {
       const std::string sample = value_sample(cfg_->temperature.decimals) + unit_suffix_();
       const lv_font_t *font = fit_font(fonts_, sample.c_str(), w, std::max<int32_t>(0, middle_h - sub_h));
       lv_obj_set_style_text_font(temp_label_, font, LV_PART_MAIN);
-      lv_obj_remove_flag(temp_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(temp_label_, false);
     } else {
-      lv_obj_add_flag(temp_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(temp_label_, true);
     }
     const int32_t temp_h = cfg_->has_temperature ? lv_font_get_line_height(lv_obj_get_style_text_font(temp_label_, LV_PART_MAIN)) : 0;
     lv_obj_set_width(temp_label_, w);
@@ -211,9 +211,9 @@ class HvacWidget : public Widget {
     lv_obj_align(temp_label_, LV_ALIGN_TOP_MID, 0, middle_top);
     lv_obj_align(sub_label_, LV_ALIGN_TOP_MID, 0, middle_top + temp_h);
     if (sub && middle_h >= block)
-      lv_obj_remove_flag(sub_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(sub_label_, false);
     else
-      lv_obj_add_flag(sub_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(sub_label_, true);
     dirty_ = true;
     temp_.dirty = true;
   }

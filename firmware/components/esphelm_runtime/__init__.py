@@ -79,43 +79,47 @@ def _enable_lvgl_features(config):
     return config
 
 
-CONFIG_SCHEMA = cv.Schema(
-    {
-        cv.GenerateID(): cv.declare_id(EsphelmRuntime),
-        cv.GenerateID(CONF_SIGNALK_ID): cv.use_id(SignalKComponent),
-        cv.Required(CONF_CONTAINER): cv.use_id(lv_obj_t),
-        cv.Required(CONF_FONTS): cv.Schema(
-            {
-                cv.Required(CONF_VALUE): cv.use_id(font.Font),
-                cv.Required(CONF_LABEL): cv.use_id(font.Font),
-                cv.Required(CONF_SMALL): cv.use_id(font.Font),
-                # More sizes for tile text to pick from (ADR-0017), in any order.
-                cv.Optional(CONF_EXTRA, default=[]): cv.ensure_list(cv.use_id(font.Font)),
-                # Fonts with only the glyphs "0123456789.-:": value numbers and clock times only.
-                cv.Optional(CONF_DIGITS, default=[]): cv.ensure_list(cv.use_id(font.Font)),
-            }
-        ),
-        cv.Optional(CONF_BOARD, default=""): cv.string,
-        cv.Optional(CONF_TOUCH, default=True): cv.boolean,
-        cv.Optional(CONF_STALE_AFTER, default="15s"): cv.positive_time_period_milliseconds,
-        cv.Optional(CONF_MAX_LAYOUT_BYTES): cv.int_range(min=1024),
-        cv.Optional(CONF_STORE_DIR, default="."): cv.string,
-        # A dimmable light driving the display backlight: layout brightness and screen timeout.
-        cv.Optional(CONF_BACKLIGHT): cv.use_id(light.LightState),
-        # A second source for the clock (ADR-0024), e.g. SNTP or HomeAssistant; SignalK's
-        # navigation.datetime (GPS time) wins while it arrives.
-        cv.Optional(CONF_TIME_ID): cv.use_id(time.RealTimeClock),
-        # Alarm tones and touch clicks (ADR-0033), through ESPHome's rtttl component; with the
-        # speaker it plays on, the layout's volume is the speaker's (else rtttl's gain).
-        cv.Optional(CONF_SOUND): cv.Schema(
-            {
-                cv.Required(CONF_RTTTL): cv.use_id(cg.esphome_ns.namespace("rtttl").class_("Rtttl")),
-                cv.Optional(CONF_SPEAKER): cv.use_id(cg.esphome_ns.namespace("speaker").class_("Speaker")),
-                **{cv.Optional(name, default=tune): _rtttl for name, tune in SOUND_TUNES.items()},
-            }
-        ),
-    }
-).extend(cv.COMPONENT_SCHEMA)
+# LVGL 9.6's per-flag setters (lv_obj_set_hidden, ...) are used throughout: ESPHome 2026.12 or later.
+CONFIG_SCHEMA = cv.All(
+    cv.Schema(
+        {
+            cv.GenerateID(): cv.declare_id(EsphelmRuntime),
+            cv.GenerateID(CONF_SIGNALK_ID): cv.use_id(SignalKComponent),
+            cv.Required(CONF_CONTAINER): cv.use_id(lv_obj_t),
+            cv.Required(CONF_FONTS): cv.Schema(
+                {
+                    cv.Required(CONF_VALUE): cv.use_id(font.Font),
+                    cv.Required(CONF_LABEL): cv.use_id(font.Font),
+                    cv.Required(CONF_SMALL): cv.use_id(font.Font),
+                    # More sizes for tile text to pick from (ADR-0017), in any order.
+                    cv.Optional(CONF_EXTRA, default=[]): cv.ensure_list(cv.use_id(font.Font)),
+                    # Fonts with only the glyphs "0123456789.-:": value numbers and clock times only.
+                    cv.Optional(CONF_DIGITS, default=[]): cv.ensure_list(cv.use_id(font.Font)),
+                }
+            ),
+            cv.Optional(CONF_BOARD, default=""): cv.string,
+            cv.Optional(CONF_TOUCH, default=True): cv.boolean,
+            cv.Optional(CONF_STALE_AFTER, default="15s"): cv.positive_time_period_milliseconds,
+            cv.Optional(CONF_MAX_LAYOUT_BYTES): cv.int_range(min=1024),
+            cv.Optional(CONF_STORE_DIR, default="."): cv.string,
+            # A dimmable light driving the display backlight: layout brightness and screen timeout.
+            cv.Optional(CONF_BACKLIGHT): cv.use_id(light.LightState),
+            # A second source for the clock (ADR-0024), e.g. SNTP or HomeAssistant; SignalK's
+            # navigation.datetime (GPS time) wins while it arrives.
+            cv.Optional(CONF_TIME_ID): cv.use_id(time.RealTimeClock),
+            # Alarm tones and touch clicks (ADR-0033), through ESPHome's rtttl component; with the
+            # speaker it plays on, the layout's volume is the speaker's (else rtttl's gain).
+            cv.Optional(CONF_SOUND): cv.Schema(
+                {
+                    cv.Required(CONF_RTTTL): cv.use_id(cg.esphome_ns.namespace("rtttl").class_("Rtttl")),
+                    cv.Optional(CONF_SPEAKER): cv.use_id(cg.esphome_ns.namespace("speaker").class_("Speaker")),
+                    **{cv.Optional(name, default=tune): _rtttl for name, tune in SOUND_TUNES.items()},
+                }
+            ),
+        }
+    ).extend(cv.COMPONENT_SCHEMA),
+    cv.require_esphome_version(2026, 12, 0),
+)
 
 def _final_validate(config):
     _enable_lvgl_features(config)

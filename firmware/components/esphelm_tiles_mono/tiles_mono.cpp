@@ -26,7 +26,7 @@ const char *display_kind() { return "mono"; }
 
 std::unique_ptr<Widget> make_tile_widget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env) {
   mono::style_cell(cell, env.colors);
-  lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(cell, false);
   switch (tile.type) {
     case esphelm::TileType::VALUE:
       return mono::make_value(cell, tile, env);
@@ -70,7 +70,7 @@ lv_obj_t *label(lv_obj_t *parent, const lv_font_t *font, const std::string &text
 }
 
 void style_cell(lv_obj_t *cell, const Colors &c) {
-  lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(cell, false);
   lv_obj_set_style_bg_color(cell, c.background, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_color(cell, c.text, LV_PART_MAIN);

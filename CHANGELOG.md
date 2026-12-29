@@ -14,7 +14,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **HVAC tile.** Switch a heater, air conditioner or fridge on and off and set its temperature or power level from the display, through SignalK. Taps on − / + go out as one change a second after the last; the number stays highlighted until the device reports it, and shows "!" when it doesn't. Optional modes (such as *Level* and *Auto*) pick what − / + adjust. The editor fills in a diesel heater's paths when the server has one. Colour displays.
 
 ### Changed
-- **Built with ESPHome 2026.12.** The firmware images are built with ESPHome 2026.12.3 (LVGL 9.6, ESP-IDF 6.1). If you compile your own, use 2026.12.3 or later; ESPHome 2026.12 builds failed on displays with an error about `mbedtls/sha256.h`, which the matching ESPHomeSignalK fixes. Black-and-white displays built with 2026.12 showed grey edges; they are black and white again.
+- **Built with ESPHome 2026.12.** The firmware images are built with ESPHome 2026.12.3 (LVGL 9.6, ESP-IDF 6.1). If you compile your own, use 2026.12.3 or later: older ESPHome can't build the firmware any more and says so; ESPHome 2026.12 builds failed on displays with an error about `mbedtls/sha256.h`, which the matching ESPHomeSignalK fixes. Black-and-white displays built with 2026.12 showed grey edges; they are black and white again.
 
 ### Fixed
 - **Why an update failed.** When a display refused a firmware update (a damaged download) and its connection to SignalK dropped during the download, the editor could say it "came back on its old firmware" instead of the display's own reason. The display's reason is shown now.

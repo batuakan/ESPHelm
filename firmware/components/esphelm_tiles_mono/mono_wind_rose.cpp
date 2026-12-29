@@ -59,7 +59,7 @@ class WindRoseWidget : public Widget {
     // The ring (ticks and the two sectors), fixed to the bow (0 at the top), drawn first.
     ring_ = lv_obj_create(cell);
     lv_obj_remove_style_all(ring_);
-    lv_obj_remove_flag(ring_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(ring_, false);
     lv_obj_add_event_cb(
         ring_, [](lv_event_t *e) { static_cast<WindRoseWidget *>(lv_event_get_user_data(e))->draw_ring_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -69,7 +69,7 @@ class WindRoseWidget : public Widget {
     // 1-bit font by an arbitrary angle into broken streaks.
     card_ = lv_obj_create(cell);
     lv_obj_remove_style_all(card_);
-    lv_obj_remove_flag(card_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(card_, false);
     lv_obj_add_event_cb(
         card_, [](lv_event_t *e) { static_cast<WindRoseWidget *>(lv_event_get_user_data(e))->draw_card_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -77,7 +77,7 @@ class WindRoseWidget : public Widget {
     // The markers are drawn on a transparent overlay covering the rose, over the card.
     markers_ = lv_obj_create(cell);
     lv_obj_remove_style_all(markers_);
-    lv_obj_remove_flag(markers_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(markers_, false);
     lv_obj_add_event_cb(
         markers_, [](lv_event_t *e) { static_cast<WindRoseWidget *>(lv_event_get_user_data(e))->draw_markers_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -111,7 +111,7 @@ class WindRoseWidget : public Widget {
       slots_.push_back(std::move(s));
     }
     for (lv_obj_t *o : {ring_, card_, center_})
-      lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(o, false);
   }
 
   const std::string &id() const override { return id_; }
@@ -152,9 +152,9 @@ class WindRoseWidget : public Widget {
     // The card (the band and its points) only from the compact tier; below it the rose is the ring
     // and the pointers.
     if (full_ || compact)
-      lv_obj_remove_flag(card_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(card_, false);
     else
-      lv_obj_add_flag(card_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(card_, true);
 
     // The values go inside the card band; the font steps down until every slot fits.
     const int32_t inner = radii_.band_in;
@@ -195,9 +195,9 @@ class WindRoseWidget : public Widget {
     if (!(full_ || compact))
       fit = 0;
     if (full_)
-      lv_obj_remove_flag(heading_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(heading_label_, false);
     else
-      lv_obj_add_flag(heading_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(heading_label_, true);
     const int32_t fh = lv_font_get_line_height(font);
     for (size_t i = 0; i < slots_.size(); i++) {
       lv_obj_set_style_text_font(slots_[i].value, font, LV_PART_MAIN);
@@ -205,9 +205,9 @@ class WindRoseWidget : public Widget {
       lv_obj_set_style_margin_bottom(slots_[i].value, -(fh - tight(fh)) / 2, LV_PART_MAIN);
       for (lv_obj_t *o : {slots_[i].value, slots_[i].caption}) {
         if (i < fit)
-          lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(o, false);
         else
-          lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(o, true);
       }
     }
     lv_obj_center(center_);

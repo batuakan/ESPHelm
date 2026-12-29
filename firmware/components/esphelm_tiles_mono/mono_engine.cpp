@@ -60,7 +60,7 @@ class EngineWidget : public Widget {
                                          : std::string();
     canvas_ = lv_obj_create(cell);
     lv_obj_remove_style_all(canvas_);
-    lv_obj_remove_flag(canvas_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(canvas_, false);
     lv_obj_set_size(canvas_, LV_PCT(100), LV_PCT(100));
     lv_obj_add_event_cb(
         canvas_, [](lv_event_t *e) { static_cast<EngineWidget *>(lv_event_get_user_data(e))->draw_(e); },

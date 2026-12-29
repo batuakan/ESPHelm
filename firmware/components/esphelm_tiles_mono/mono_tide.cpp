@@ -48,13 +48,13 @@ class TideWidget : public Widget {
     lv_obj_set_style_text_align(now_, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
     trend_ = lv_obj_create(cell);
     lv_obj_remove_style_all(trend_);
-    lv_obj_remove_flag(trend_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(trend_, false);
     lv_obj_add_event_cb(
         trend_, [](lv_event_t *e) { static_cast<TideWidget *>(lv_event_get_user_data(e))->draw_trend_(e); },
         LV_EVENT_DRAW_MAIN, this);
     plot_ = lv_obj_create(cell);
     lv_obj_remove_style_all(plot_);
-    lv_obj_remove_flag(plot_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(plot_, false);
     lv_obj_add_event_cb(
         plot_, [](lv_event_t *e) { static_cast<TideWidget *>(lv_event_get_user_data(e))->draw_plot_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -99,21 +99,21 @@ class TideWidget : public Widget {
     lv_obj_set_pos(caption_, 0, 0);
     const int32_t avail = std::max<int32_t>(0, h - line_);
     if (fit_.plot > 0) {
-      lv_obj_remove_flag(plot_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(plot_, false);
       lv_obj_set_size(plot_, w, fit_.plot);
       lv_obj_set_pos(plot_, 0, line_);
     } else {
-      lv_obj_add_flag(plot_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(plot_, true);
     }
     const int32_t rows_y = fit_.plot > 0 ? line_ + fit_.plot : line_ + std::max<int32_t>(0, (avail - fit_.rows * line_) / 2);
     for (int i = 0; i < 2; i++) {
       lv_obj_t *r = rows_[i];
       // One row holds both texts side by side; else one text per row.
       if (i >= (fit_.one_row ? 2 : fit_.rows)) {
-        lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(r, true);
         continue;
       }
-      lv_obj_remove_flag(r, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r, false);
       if (fit_.one_row) {
         lv_obj_set_size(r, w / 2, text_h);
         lv_obj_set_pos(r, i == 0 ? 0 : w - w / 2, rows_y + 1);
@@ -191,9 +191,9 @@ class TideWidget : public Widget {
     }
     set_text_(empty_, known ? "No tide" : "No clock");
     if (covered_)
-      lv_obj_add_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, true);
     else
-      lv_obj_remove_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, false);
     lv_obj_invalidate(trend_);
     lv_obj_invalidate(plot_);
   }

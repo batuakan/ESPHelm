@@ -26,15 +26,15 @@ class BatteryWidget : public Widget {
     voltage_ = label(cell, env.fonts.small, "");
     body_ = lv_obj_create(cell);
     lv_obj_remove_style_all(body_);
-    lv_obj_remove_flag(body_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(body_, false);
     lv_obj_set_style_border_opa(body_, LV_OPA_COVER, LV_PART_MAIN);
     fill_ = lv_obj_create(body_);
     lv_obj_remove_style_all(fill_);
-    lv_obj_remove_flag(fill_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(fill_, false);
     lv_obj_set_style_bg_opa(fill_, LV_OPA_COVER, LV_PART_MAIN);
     nub_ = lv_obj_create(cell);
     lv_obj_remove_style_all(nub_);
-    lv_obj_remove_flag(nub_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(nub_, false);
     lv_obj_set_style_bg_opa(nub_, LV_OPA_COVER, LV_PART_MAIN);
     percent_ = label(cell, env.fonts.value, "--");
     current_ = label(cell, env.fonts.small, "");
@@ -103,9 +103,9 @@ class BatteryWidget : public Widget {
  protected:
   static void show_(lv_obj_t *o, bool on) {
     if (on)
-      lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(o, false);
     else
-      lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(o, true);
   }
   /// The outline, nub and fill in the tile's ink (it changes when the tile is inverted).
   void recolour_() {

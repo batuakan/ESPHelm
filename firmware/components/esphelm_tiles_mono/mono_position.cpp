@@ -40,9 +40,9 @@ class PositionWidget : public Widget {
     if (caption_h > 0 && caption_h + 2 * small_line > full_h + small_line / 2)
       caption_h = 0;
     if (caption_h > 0)
-      lv_obj_remove_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, false);
     else
-      lv_obj_add_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, true);
     const int32_t h = full_h - caption_h;
     std::string worst_lat, worst_lon;
     esphelm::position::format(-88.8888888, -178.8888888, format_, decimals_, worst_lat, worst_lon);

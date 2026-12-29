@@ -51,7 +51,7 @@ class ClockWidget : public Widget {
     }
     if (cfg_.show != esphelm::ClockShow::TIME)
       date_ = make_label(cell, env.fonts.small, env.colors.muted, shown_date_);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cell, false);
   }
   const std::string &id() const override { return id_; }
   void paths(std::vector<std::string> &out) const override {}  // the runtime keeps the clock

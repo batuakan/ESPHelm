@@ -93,9 +93,9 @@ void show_row(lv_obj_t *left, lv_obj_t *right, bool on, int32_t width) {
                     text_width(lv_label_get_text(left), f) + line_height(f) / 4 + text_width(r, f) <= width;
   for (lv_obj_t *o : {left, right}) {
     if (on && (o == left || fits))
-      lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(o, false);
     else
-      lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(o, true);
   }
 }
 

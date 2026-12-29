@@ -34,12 +34,12 @@ class ValueWidget : public Widget {
       open_history_ = env.open_history;
       mark_ = make_history_mark(cell, env.colors);
       lv_obj_align(mark_, LV_ALIGN_BOTTOM_LEFT, 0, -4);
-      lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, true);
       lv_obj_add_event_cb(
           cell, [](lv_event_t *e) { static_cast<ValueWidget *>(lv_event_get_user_data(e))->tap(""); },
           LV_EVENT_CLICKED, this);
     } else {
-      lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, false);
     }
   }
   const std::string &id() const override { return id_; }

@@ -14,15 +14,15 @@ namespace {
 
 void show(lv_obj_t *o, bool on) {
   if (on)
-    lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(o, false);
   else
-    lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(o, true);
 }
 
 lv_obj_t *make_box(lv_obj_t *parent) {
   lv_obj_t *o = lv_obj_create(parent);
   lv_obj_remove_style_all(o);
-  lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(o, false);
   lv_obj_set_style_bg_opa(o, LV_OPA_COVER, LV_PART_MAIN);
   return o;
 }
@@ -41,7 +41,7 @@ class PerformanceWidget : public Widget {
       : id_(tile.id), colors_(env.colors), fonts_(env.fonts), cell_(cell), night_(env.night) {
     v_.init(tile, env, millis());
     const Colors &c = colors_;
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cell, false);
     caption_ = make_label(cell, env.fonts.small, c.muted, v_.caption);
     lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
     percent_ = make_label(cell, env.fonts.value, c.text, "--%");
@@ -169,7 +169,7 @@ class TackWidget : public Widget {
       : id_(tile.id), colors_(env.colors), fonts_(env.fonts), cell_(cell) {
     v_.init(tile, env, millis());
     const Colors &c = colors_;
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cell, false);
     caption_ = make_label(cell, env.fonts.small, c.muted, v_.caption);
     heading_ = make_label(cell, env.fonts.value, c.text, "--");
     advice_bg_ = make_box(cell);
