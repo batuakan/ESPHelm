@@ -217,6 +217,25 @@ describe('updates from the editor', () => {
     });
   });
 
+  it("takes the display's reason after a reconnect's hello failed the update", async () => {
+    await adopted();
+    await upload(espImage());
+    await request('ab'.repeat(32));
+    const offer = lastFirmware(h.deltas, ID) as { request: string };
+    await (await download(offer.request)).arrayBuffer();
+    await hello(); // the stream reconnected during the download: still the old build
+    expect((await devices())[0]!.update?.error).toContain('old firmware');
+    const res = await h.call('POST', `/signalk/v1/api/esphelm/devices/${ID}/firmware/result`, {
+      as: device(ID),
+      body: { request: offer.request, error: 'the image is damaged (MD5 mismatch)' },
+    });
+    expect(await res.json()).toEqual({ state: 'failed' });
+    expect((await devices())[0]!.update).toMatchObject({
+      state: 'failed',
+      error: 'the image is damaged (MD5 mismatch)',
+    });
+  });
+
   it('replays the offer after a restart and cancels it', async () => {
     await adopted();
     await upload(espImage());
