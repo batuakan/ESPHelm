@@ -21,7 +21,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  ESPHOME_VERSION: '2026.9.1'
+  ESPHOME_VERSION: '2026.12.3'
   # The P4's Wi-Fi co-processor firmware; its sha256 is pinned in hardware/waveshare-esp32-p4-86.yaml.
   ESP_HOSTED_VERSION: 'v2.9.3'
 

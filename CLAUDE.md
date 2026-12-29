@@ -143,7 +143,7 @@ Weather comes from SignalK paths through the `weather` tile (ADR-0054), the next
 
 ## 8. Verification (you must be able to check your own work)
 
-Toolchain (verified in Phase 0): ESPHome 2026.9.1, LVGL 9.5.0, ESP-IDF 5.5.5, Node 22. The ESPHome CLI is `~/venv/bin/esphome` (not on PATH).
+Toolchain: ESPHome 2026.12.3, LVGL 9.6.0, ESP-IDF 6.1.1, Node 22 (Phase 0 verified 2026.9.1 with LVGL 9.5.0 and ESP-IDF 5.5.5). The ESPHome CLI is `~/venv/bin/esphome` (not on PATH).
 
 - The static apps are no longer in `main`: check out the `ESPHelmv1` tag to validate or build them.
 - Run the host build: `.esphome/build/<name>/.pioenvs/<name>/program` (F11 saves `screenshot_YYYYMMDD_HHMMSS.bmp` in the CWD; needs an X display)

@@ -14,7 +14,10 @@ src = open(sys.argv[1], encoding="utf-8").read()
 
 arrays = re.findall(
     r"^\s*(static constexpr uint8_t uint8_t_id\w*\[\] PROGMEM = \{.*?\};)$", src, re.M
-) + re.findall(r"^\s*(static const font::Glyph font_glyph_id\w*\[\] = \{.*?\};)$", src, re.M)
+) + re.findall(
+    # "static const" before ESPHome 2026.12, "static constexpr ... PROGMEM" since
+    r"^\s*(static (?:const|constexpr) font::Glyph font_glyph_id\w*\[\](?: PROGMEM)? = \{.*?\};)$", src, re.M
+)
 fonts = re.findall(r"^\s*new\((esphelm_font_\w+)\) font::Font\((.*?)\);$", src, re.M)
 setf = re.search(r"esphelm_rt->set_fonts\((\w+), (\w+), (\w+)\);", src)
 extra = re.findall(r"esphelm_rt->add_font\((\w+)\);", src)

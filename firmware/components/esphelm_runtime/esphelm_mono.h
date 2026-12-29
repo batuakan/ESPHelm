@@ -23,14 +23,18 @@ inline uint16_t threshold_rgb565(uint16_t px, bool ink_on = false) {
 }
 
 /// Threshold a w x h block of RGB565 pixels in place; `stride` is the bytes from one row to the
-/// next (at least w * 2).
-inline void threshold_block(uint8_t *data, int32_t w, int32_t h, size_t stride, bool ink_on = false) {
+/// next (at least w * 2). `swapped`: the pixels are byte-swapped (LVGL's RGB565_SWAPPED, which
+/// ESPHome sets for big-endian displays since 2026.12); black and white read the same either way.
+inline void threshold_block(uint8_t *data, int32_t w, int32_t h, size_t stride, bool ink_on = false,
+                            bool swapped = false) {
   if (data == nullptr || w <= 0 || h <= 0 || stride < static_cast<size_t>(w) * 2)
     return;
   for (int32_t y = 0; y < h; y++) {
     auto *row = reinterpret_cast<uint16_t *>(data + static_cast<size_t>(y) * stride);
-    for (int32_t x = 0; x < w; x++)
-      row[x] = threshold_rgb565(row[x], ink_on);
+    for (int32_t x = 0; x < w; x++) {
+      const uint16_t px = swapped ? static_cast<uint16_t>((row[x] << 8) | (row[x] >> 8)) : row[x];
+      row[x] = threshold_rgb565(px, ink_on);
+    }
   }
 }
 

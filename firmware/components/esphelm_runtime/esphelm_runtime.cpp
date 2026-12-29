@@ -1312,8 +1312,12 @@ void EsphelmRuntime::mono_flush_cb_(lv_event_t *e) {
   lv_display_t *disp = static_cast<lv_display_t *>(lv_event_get_target(e));
   const auto *area = static_cast<const lv_area_t *>(lv_event_get_param(e));
   lv_draw_buf_t *buf = lv_display_get_buf_active(disp);
-  if (area == nullptr || buf == nullptr || lv_display_get_color_format(disp) != LV_COLOR_FORMAT_RGB565)
+  const lv_color_format_t format = lv_display_get_color_format(disp);
+  // ESPHome sets big-endian displays to RGB565_SWAPPED since 2026.12 (RGB565 before).
+  if (area == nullptr || buf == nullptr ||
+      (format != LV_COLOR_FORMAT_RGB565 && format != LV_COLOR_FORMAT_RGB565_SWAPPED))
     return;
+  const bool swapped = format == LV_COLOR_FORMAT_RGB565_SWAPPED;
   // Partial rendering: the buffer holds just this area, row after row; otherwise the whole screen.
 #ifdef USE_ESPHELM_MONO_INK_ON
   const bool ink_on = true;  // an ESPHome binary display: "on" pixels are ink (esphelm_tiles_mono ink_on)
@@ -1322,9 +1326,9 @@ void EsphelmRuntime::mono_flush_cb_(lv_event_t *e) {
 #endif
   if (lv_display_get_render_mode(disp) == LV_DISPLAY_RENDER_MODE_PARTIAL)
     esphelm::mono::threshold_block(buf->data, lv_area_get_width(area), lv_area_get_height(area), buf->header.stride,
-                                   ink_on);
+                                   ink_on, swapped);
   else
-    esphelm::mono::threshold_block(buf->data, buf->header.w, buf->header.h, buf->header.stride, ink_on);
+    esphelm::mono::threshold_block(buf->data, buf->header.w, buf->header.h, buf->header.stride, ink_on, swapped);
 }
 #endif
 
