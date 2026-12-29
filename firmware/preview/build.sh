@@ -23,6 +23,7 @@ DEST="$ROOT/packages/editor/src/preview/modules"
 JOBS="${JOBS:-$(nproc)}"
 ESPHOME="${ESPHOME:-$HOME/venv/bin/esphome}"
 EMSCRIPTEN_VERSION="4.0.10"
+ESPHOME_VERSION="$("$ESPHOME" version | sed 's/^Version: //')"
 
 command -v em++ >/dev/null || { echo "em++ not found: source ~/emsdk/emsdk_env.sh" >&2; exit 1; }
 em++ --version | grep -q " $EMSCRIPTEN_VERSION " ||
@@ -48,7 +49,12 @@ build_module() {
   local name="$1" yaml="$2" node="$3" tiles="$4" extra="$5"
   local sdl="$ROOT/firmware/.esphome/build/$node"
   local out="$OUT/$name"
-  if [ ! -f "$sdl/src/main.cpp" ] || [ -z "$(host_lib "$sdl" "$node" lvgl/lvgl)" ]; then
+  # A build left by another ESPHome (a restored CI cache) has that version's fonts and lv_conf.h.
+  local built
+  built="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("esphome_version", ""))' \
+    "$ROOT/firmware/.esphome/storage/$yaml.json" 2>/dev/null || true)"
+  if [ ! -f "$sdl/src/main.cpp" ] || [ "$built" != "$ESPHOME_VERSION" ] ||
+    [ -z "$(host_lib "$sdl" "$node" lvgl/lvgl)" ]; then
     echo "== compiling $yaml for its fonts and LVGL"
     (cd "$ROOT" && "$ESPHOME" compile "firmware/$yaml" >/dev/null)
   fi
