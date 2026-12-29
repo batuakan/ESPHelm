@@ -9,6 +9,13 @@ substitutions:
   screen_width: "480"
   screen_height: "480"
 
+# The CH32V003 driver was an unmerged ESPHome PR when the V4 repo was published.
+# If your ESPHome version already includes it, delete this block.
+external_components:
+  - source: github://pr#10071
+    components: [waveshare_io_ch32v003]
+    refresh: 1h
+
 esphome:
   min_version: 2026.1.1
   platformio_options:
@@ -44,6 +51,7 @@ i2c:
     setup_priority: 1000        # must come up before everything else
     sda: GPIO15
     scl: GPIO7
+    scan: true
     frequency: 400kHz
 
 # V4: a CH32V003 microcontroller replaces the TCA9554 expander
