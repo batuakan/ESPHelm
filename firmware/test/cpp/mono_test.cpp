@@ -51,6 +51,13 @@ int main() {
   threshold_block(reinterpret_cast<uint8_t *>(flip.data()), 2, 1, 4, true);
   CHECK(flip[0] == 0xFFFF && flip[1] == 0x0000);
 
+  // Byte-swapped pixels (LVGL's RGB565_SWAPPED): judged by their colour, not their bytes. Pure
+  // green (0x07E0) swapped is 0xE007, which unswapped would read as mostly red (dark).
+  const auto swap = [](uint16_t px) { return static_cast<uint16_t>((px << 8) | (px >> 8)); };
+  std::vector<uint16_t> sw = {swap(rgb565(0x00, 0xFF, 0x00)), swap(rgb565(0xFF, 0x00, 0x00)), 0x0000, 0xFFFF};
+  threshold_block(reinterpret_cast<uint8_t *>(sw.data()), 4, 1, 8, false, true);
+  CHECK(sw[0] == 0xFFFF && sw[1] == 0x0000 && sw[2] == 0x0000 && sw[3] == 0xFFFF);
+
   // A block with a stride wider than its rows: only w pixels of each row change.
   const int32_t w = 3, h = 2;
   const size_t stride = 5 * 2;

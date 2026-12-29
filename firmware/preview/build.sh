@@ -32,20 +32,41 @@ mkdir -p "$DEST"
 # Paths never end up in the output, so a build here and one in CI give the same bytes.
 PREFIX_MAP=(-ffile-prefix-map="$ROOT"=. -ffile-prefix-map="${EMSDK:-/nonexistent}"=/emsdk)
 
+# A library of an SDL build: ESPHome before 2026.12 built host programs with PlatformIO
+# (.piolibdeps/<node>/<lib>); since then natively, libraries in .esphome/pio_components/host/<hash>/,
+# which the build's ninja file names.
+host_lib() {
+  local sdl="$1" node="$2" lib="$3"
+  if [ -d "$sdl/.piolibdeps/$node/${lib#*/}" ]; then
+    echo "$sdl/.piolibdeps/$node/${lib#*/}"
+  elif [ -f "$sdl/.pioenvs/$node/build.ninja" ]; then
+    grep -m1 -o "/[^ \"]*/pio_components/host/[0-9a-f]*/$lib/" "$sdl/.pioenvs/$node/build.ninja" | sed -n '1{s:/$::;p}'
+  fi
+}
+
 build_module() {
   local name="$1" yaml="$2" node="$3" tiles="$4" extra="$5"
   local sdl="$ROOT/firmware/.esphome/build/$node"
-  local libs="$sdl/.piolibdeps/$node"
   local out="$OUT/$name"
-  if [ ! -f "$sdl/src/main.cpp" ] || [ ! -d "$libs/lvgl" ]; then
+  if [ ! -f "$sdl/src/main.cpp" ] || [ -z "$(host_lib "$sdl" "$node" lvgl/lvgl)" ]; then
     echo "== compiling $yaml for its fonts and LVGL"
     (cd "$ROOT" && "$ESPHOME" compile "firmware/$yaml" >/dev/null)
   fi
+  local lvgl json
+  lvgl="$(host_lib "$sdl" "$node" lvgl/lvgl)"
+  json="$(host_lib "$sdl" "$node" bblanchon/ArduinoJson)"
+  [ -n "$lvgl" ] && [ -n "$json" ] || { echo "LVGL or ArduinoJson not found for $yaml" >&2; exit 1; }
   echo "== $name (from $yaml)"
   mkdir -p "$out/obj" "$out/inc/esphome/components"
   ln -sfn "$ROOT/firmware/components/esphelm_runtime" "$out/inc/esphome/components/esphelm_runtime"
   ln -sfn "$ROOT/firmware/components/$tiles" "$out/inc/esphome/components/$tiles"
   ln -sfn "$sdl/src/esphome/components/font" "$out/inc/esphome/components/font"
+  # ESPHome 2026.12's font component decodes UTF-8 with its unicode component.
+  local unicode=()
+  if [ -d "$sdl/src/esphome/components/unicode" ]; then
+    ln -sfn "$sdl/src/esphome/components/unicode" "$out/inc/esphome/components/unicode"
+    unicode=("$sdl/src/esphome/components/unicode/unicode.cpp")
+  fi
   ln -sfn "$HERE/shim/esphome/core" "$out/inc/esphome/core"
 
   # The SDL build's LVGL configuration, with the C library's malloc (ESPHome brings its own) and no
@@ -58,18 +79,19 @@ build_module() {
   python3 -I "$HERE/extract_fonts.py" "$sdl/src/main.cpp" "$out/fonts.cpp"
 
   # LVGL's C sources, compiled once per configuration (only when missing or older).
-  export out libs
+  export out lvgl
   export LVOPT="-Os ${PREFIX_MAP[*]}"
-  (cd "$libs/lvgl" && find src -name '*.c' | sort) | xargs -P "$JOBS" -I{} bash -c '
-    src="$libs/lvgl/{}"; obj="$out/obj/$(echo {} | tr / _).o"
+  (cd "$lvgl" && find src -name '*.c' | sort) | xargs -P "$JOBS" -I{} bash -c '
+    src="$lvgl/{}"; obj="$out/obj/$(echo {} | tr / _).o"
     if [ ! -f "$obj" ] || [ "$src" -nt "$obj" ] || [ "$out/lv_conf.h" -nt "$obj" ]; then
-      emcc $LVOPT -DLV_CONF_H=1 "-DLV_CONF_PATH=\"$out/lv_conf.h\"" -DLV_KCONFIG_IGNORE -I"$libs/lvgl" -c "$src" -o "$obj"
+      emcc $LVOPT -DLV_CONF_H=1 "-DLV_CONF_PATH=\"$out/lv_conf.h\"" -DLV_KCONFIG_IGNORE -I"$lvgl" -c "$src" -o "$obj"
     fi'
 
   local cpp=(
     "$HERE/harness.cpp"
     "$out/fonts.cpp"
     "$sdl/src/esphome/components/font/font.cpp"
+    "${unicode[@]}"
     "$ROOT/firmware/components/esphelm_runtime/layout_parser.cpp"
     "$ROOT/firmware/components/esphelm_runtime/renderer.cpp"
     "$ROOT/firmware/components/esphelm_runtime/widget_base.cpp"
@@ -80,8 +102,8 @@ build_module() {
   )
   # shellcheck disable=SC2086 # $extra holds zero or more flags
   em++ -Os -std=gnu++20 -fno-exceptions "${PREFIX_MAP[@]}" \
-    -DLV_CONF_H=1 "-DLV_CONF_PATH=\"$out/lv_conf.h\"" -DLV_KCONFIG_IGNORE -I"$libs/lvgl" \
-    -I"$out/inc" -I"$libs/ArduinoJson/src" -I"$ROOT/firmware/components/esphelm_runtime" \
+    -DLV_CONF_H=1 "-DLV_CONF_PATH=\"$out/lv_conf.h\"" -DLV_KCONFIG_IGNORE -I"$lvgl" \
+    -I"$out/inc" -I"$json/src" -I"$ROOT/firmware/components/esphelm_runtime" \
     -DUSE_LVGL_FONT -DUSE_ESPHELM_CHARTS $extra -Wno-c++11-narrowing \
     "${cpp[@]}" "$out"/obj/*.o -o "$DEST/$name.js" \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=EsphelmPreview -sENVIRONMENT=web,node \
