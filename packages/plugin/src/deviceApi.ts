@@ -8,7 +8,7 @@ import { ForecastError } from './forecast.js';
 import { TideError } from './tide.js';
 import { HistoryError } from './history.js';
 import { versionPath, type Service } from './service.js';
-import { updateActive, type DeviceUpdate, type Store } from './store.js';
+import { CAME_BACK_OLD, updateActive, type DeviceUpdate, type Store } from './store.js';
 
 /** Prefix under /signalk/v1/api (mounted via the plugin's signalKApiRoutes). */
 export const DEVICE_API_PREFIX = '/esphelm';
@@ -378,7 +378,9 @@ export function registerDeviceApi(router: IRouter, service: Service): IRouter {
         .json({ error: 'NO_UPDATE', message: 'no such firmware update for this device' });
       return;
     }
-    if (!updateActive(update)) {
+    // A hello that came first (a reconnect) failed it with a guess; the display's reason wins.
+    const guessed = update.state === 'failed' && update.error === CAME_BACK_OLD;
+    if (!updateActive(update) && !guessed) {
       res.json({ state: update.state });
       return;
     }

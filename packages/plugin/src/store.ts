@@ -275,6 +275,13 @@ export class Store {
  * didn't start it (or rolled back). A hello while the request waits or downloads changes nothing:
  * the display says hello when it reconnects, too.
  */
+/**
+ * Why a hello failed an installing update. The display's own report, when it comes after that
+ * hello (it says hello whenever its stream reconnects), replaces it: it knows why.
+ */
+export const CAME_BACK_OLD =
+  'the display came back on its old firmware (the new one did not start, or was rolled back)';
+
 export function settleUpdate(
   update: DeviceUpdate,
   hello: Hello,
@@ -294,8 +301,7 @@ export function settleUpdate(
     return {
       ...update,
       state: 'failed',
-      error:
-        'the display came back on its old firmware (the new one did not start, or was rolled back)',
+      error: CAME_BACK_OLD,
       at: now.toISOString(),
     };
   }
