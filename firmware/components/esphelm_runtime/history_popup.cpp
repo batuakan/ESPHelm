@@ -189,8 +189,8 @@ void HistoryPopup::build_() {
   // The whole screen below the banner; clickable, so taps beside the controls do nothing.
   this->root_ = lv_obj_create(lv_layer_top());
   lv_obj_remove_style_all(this->root_);
-  lv_obj_remove_flag(this->root_, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(this->root_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_scrollable(this->root_, false);
+  lv_obj_set_clickable(this->root_, true);
   lv_obj_set_style_bg_color(this->root_, c.background, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(this->root_, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_pad_all(this->root_, pad, LV_PART_MAIN);
@@ -290,8 +290,8 @@ void HistoryPopup::build_() {
 
   this->plot_ = lv_obj_create(this->root_);
   lv_obj_remove_style_all(this->plot_);
-  lv_obj_remove_flag(this->plot_, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_remove_flag(this->plot_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_scrollable(this->plot_, false);
+  lv_obj_set_clickable(this->plot_, false);
   lv_obj_set_style_bg_color(this->plot_, c.tile, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(this->plot_, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_pos(this->plot_, plot_x, plot_y);
@@ -300,14 +300,14 @@ void HistoryPopup::build_() {
   for (size_t z = 0; z < this->cur_().zones.size(); z++) {
     lv_obj_t *band = lv_obj_create(this->plot_);
     lv_obj_remove_style_all(band);
-    lv_obj_remove_flag(band, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(band, false);
     lv_obj_set_style_bg_color(band, c.zone[static_cast<int>(this->cur_().zones[z].state)], LV_PART_MAIN);
     lv_obj_set_style_bg_opa(band, dark ? LV_OPA_30 : LV_OPA_20, LV_PART_MAIN);
-    lv_obj_add_flag(band, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(band, true);
     this->bands_.push_back(band);
   }
   this->chart_ = lv_chart_create(this->plot_);
-  lv_obj_remove_flag(this->chart_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(this->chart_, false);
   lv_obj_set_size(this->chart_, plot_w, plot_h);
   lv_obj_set_pos(this->chart_, 0, 0);
   lv_obj_set_style_bg_opa(this->chart_, LV_OPA_TRANSP, LV_PART_MAIN);
@@ -390,16 +390,16 @@ void HistoryPopup::refresh_chart_() {
   if (r.valid < 2) {
     for (int k = 0; k < N; k++)
       this->chart_y_[k] = LV_CHART_POINT_NONE;
-    lv_obj_remove_flag(this->collecting_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->collecting_, false);
     for (auto *l : this->y_labels_)
       lv_label_set_text(l, "");
     lv_label_set_text(this->minmax_, "");
     for (auto *b : this->bands_)
-      lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(b, true);
     lv_chart_refresh(this->chart_);
     return;
   }
-  lv_obj_add_flag(this->collecting_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(this->collecting_, true);
   this->lo_ = r.lo;
   this->hi_ = r.hi;
   const int d = this->cur_().data.decimals >= 0 ? std::min<int>(this->cur_().data.decimals, 3) : 1;
@@ -432,20 +432,20 @@ void HistoryPopup::refresh_chart_() {
   for (size_t z = 0; z < this->bands_.size() && z < this->cur_().zones.size(); z++) {
     const auto &zone = this->cur_().zones[z];
     if (this->circular_) {  // zones are in the unit's range; the graph may run past its ends
-      lv_obj_add_flag(this->bands_[z], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(this->bands_[z], true);
       continue;
     }
     const double from = std::max(zone.from, this->lo_);
     const double to = std::min(zone.to, this->hi_);
     if (!(from < to)) {
-      lv_obj_add_flag(this->bands_[z], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(this->bands_[z], true);
       continue;
     }
     const int32_t y = static_cast<int32_t>(std::lround((this->hi_ - to) / range * ph));
     const int32_t h = std::max<int32_t>(1, static_cast<int32_t>(std::lround((to - from) / range * ph)));
     lv_obj_set_pos(this->bands_[z], 0, y);
     lv_obj_set_size(this->bands_[z], pw, h);
-    lv_obj_remove_flag(this->bands_[z], LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->bands_[z], false);
   }
 }
 

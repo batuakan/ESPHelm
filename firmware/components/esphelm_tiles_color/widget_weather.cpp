@@ -54,7 +54,7 @@ class WeatherWidget : public Widget {
     lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
     icon_ = lv_obj_create(cell);
     lv_obj_remove_style_all(icon_);
-    lv_obj_remove_flag(icon_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(icon_, false);
     lv_obj_add_event_cb(
         icon_, [](lv_event_t *e) { static_cast<WeatherWidget *>(lv_event_get_user_data(e))->draw_icon_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -68,7 +68,7 @@ class WeatherWidget : public Widget {
     }
     for (lv_obj_t *l : {desc_label_, low_high_label_, wind_label_})
       lv_label_set_long_mode(l, LV_LABEL_LONG_MODE_DOTS);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cell, false);
   }
   ~WeatherWidget() override { drop_mask_(); }
 
@@ -111,20 +111,20 @@ class WeatherWidget : public Widget {
       rows[n++] = detail_value_[i];
     const int kept = ew::rows(h, line, header, n);
     for (lv_obj_t *l : {wind_label_, desc_label_, low_high_label_})
-      lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(l, true);
     for (size_t i = 0; i < cfg_->details.size(); i++) {
-      lv_obj_add_flag(detail_value_[i], LV_OBJ_FLAG_HIDDEN);
-      lv_obj_add_flag(detail_caption_[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(detail_value_[i], true);
+      lv_obj_set_hidden(detail_caption_[i], true);
     }
     for (int i = 0; i < kept; i++)
-      lv_obj_remove_flag(rows[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(rows[i], false);
 
     if (caption) {
       lv_obj_set_size(caption_, w, small_h);
       lv_obj_align(caption_, LV_ALIGN_TOP_LEFT, 0, 0);
-      lv_obj_remove_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, false);
     } else {
-      lv_obj_add_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, true);
     }
 
     // The icon and the temperature share the band between the caption and the rows.
@@ -137,9 +137,9 @@ class WeatherWidget : public Widget {
       lv_obj_set_size(icon_, side, side);
       lv_obj_align(icon_, cfg_->has_temperature ? LV_ALIGN_TOP_LEFT : LV_ALIGN_TOP_MID, 0,
                    header + (main_h - side) / 2);
-      lv_obj_remove_flag(icon_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(icon_, false);
     } else {
-      lv_obj_add_flag(icon_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(icon_, true);
     }
     if (side != mask_side_)
       drop_mask_();
@@ -153,15 +153,15 @@ class WeatherWidget : public Widget {
       lv_obj_set_style_text_align(temp_label_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
       lv_label_set_long_mode(temp_label_, LV_LABEL_LONG_MODE_CLIP);
       lv_obj_align(temp_label_, LV_ALIGN_TOP_RIGHT, 0, header + (main_h - line_height(font)) / 2);
-      lv_obj_remove_flag(temp_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(temp_label_, false);
     } else {
-      lv_obj_add_flag(temp_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(temp_label_, true);
     }
 
     // The rows under it, in reading order: description, low and high, wind, details.
     int32_t y = header + main_h;
     auto place = [&](lv_obj_t *l, lv_text_align_t align) {
-      if (lv_obj_has_flag(l, LV_OBJ_FLAG_HIDDEN))
+      if (lv_obj_is_hidden(l))
         return;
       lv_obj_set_size(l, w, small_h);
       lv_obj_set_style_text_align(l, align, LV_PART_MAIN);
@@ -172,9 +172,9 @@ class WeatherWidget : public Widget {
     place(low_high_label_, LV_TEXT_ALIGN_CENTER);
     place(wind_label_, LV_TEXT_ALIGN_CENTER);
     for (size_t i = 0; i < cfg_->details.size(); i++) {
-      if (lv_obj_has_flag(detail_value_[i], LV_OBJ_FLAG_HIDDEN))
+      if (lv_obj_is_hidden(detail_value_[i]))
         continue;
-      lv_obj_remove_flag(detail_caption_[i], LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(detail_caption_[i], false);
       lv_obj_set_size(detail_caption_[i], w / 2, small_h);
       lv_obj_align(detail_caption_[i], LV_ALIGN_TOP_LEFT, 0, y);
       place(detail_value_[i], LV_TEXT_ALIGN_RIGHT);

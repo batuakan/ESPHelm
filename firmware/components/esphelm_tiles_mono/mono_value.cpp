@@ -55,9 +55,9 @@ class ValueWidget : public Widget {
     if (level_ < 0)
       level_ = 0;
     if (has_caption)
-      lv_obj_remove_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, false);
     else
-      lv_obj_add_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, true);
     const lv_font_t *companion = companion_font(fonts_, number_font_());
     const int32_t top = has_caption ? line_height(companion) : 0;
     const int32_t bottom = unit_ != nullptr ? line_height(companion) : 0;

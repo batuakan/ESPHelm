@@ -976,20 +976,20 @@ void EsphelmRuntime::sleep_() {
     lv_obj_set_size(this->sleep_cover_, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(this->sleep_cover_, lv_color_hex(0x000000), LV_PART_MAIN);
     lv_obj_set_style_bg_opa(this->sleep_cover_, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_add_flag(this->sleep_cover_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(this->sleep_cover_, true);
     lv_obj_add_event_cb(
         this->sleep_cover_,
         [](lv_event_t *e) { static_cast<EsphelmRuntime *>(lv_event_get_user_data(e))->wake_wanted_ = true; },
         LV_EVENT_PRESSED, this);
   }
-  lv_obj_remove_flag(this->sleep_cover_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(this->sleep_cover_, false);
   // The screen saver (ADR-0024): a faint clock on the cover and a dimmed backlight, once the
   // display knows the time; else dark, as without it.
   this->saver_on_ = this->layout_.settings.screen_saver != esphelm::ClockShow::OFF && this->clock_set_;
   if (!this->saver_on_) {
     for (lv_obj_t *l : {this->saver_time_, this->saver_date_}) {
       if (l != nullptr)
-        lv_obj_add_flag(l, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(l, true);
     }
     this->set_backlight_(false, 0);
     return;
@@ -1038,13 +1038,13 @@ void EsphelmRuntime::sleep_() {
   lv_obj_set_style_text_font(this->saver_date_, date_font, LV_PART_MAIN);
   const bool with_time = show != esphelm::ClockShow::DATE, with_date = show != esphelm::ClockShow::TIME;
   if (with_time)
-    lv_obj_remove_flag(this->saver_time_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->saver_time_, false);
   else
-    lv_obj_add_flag(this->saver_time_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->saver_time_, true);
   if (with_date)
-    lv_obj_remove_flag(this->saver_date_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->saver_date_, false);
   else
-    lv_obj_add_flag(this->saver_date_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->saver_date_, true);
   // Centred as a pair: the date under the time.
   const int32_t pair = with_time && with_date ? lv_font_get_line_height(date_font) / 2 : 0;
   lv_obj_align(this->saver_time_, LV_ALIGN_CENTER, 0, -pair);
@@ -1183,7 +1183,7 @@ void EsphelmRuntime::wake_(const char *why) {
   this->asleep_ = false;
   this->saver_on_ = false;
   if (this->sleep_cover_ != nullptr)
-    lv_obj_add_flag(this->sleep_cover_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->sleep_cover_, true);
   this->applied_brightness_ = -1;
   this->apply_brightness_();
 }
@@ -1257,7 +1257,7 @@ void EsphelmRuntime::attach_click_() {
               self->sound_.click();
               return;
             }
-            if (!lv_obj_has_flag(obj, LV_OBJ_FLAG_EVENT_BUBBLE))
+            if (!lv_obj_is_event_bubble(obj))
               return;
           }
         },
@@ -2531,7 +2531,7 @@ void EsphelmRuntime::show_update_screen_(const std::string &title, const std::st
     lv_obj_set_size(s, lv_pct(100), lv_pct(100));
     lv_obj_set_style_bg_color(s, c.background, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(s, LV_OPA_COVER, LV_PART_MAIN);
-    lv_obj_add_flag(s, LV_OBJ_FLAG_CLICKABLE);  // swallows touches meant for the page below
+    lv_obj_set_clickable(s, true);  // swallows touches meant for the page below
     // A centred column, so a wrapped reason never runs into the title, at any screen size.
     lv_obj_set_flex_flow(s, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(s, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -2570,10 +2570,10 @@ void EsphelmRuntime::show_update_screen_(const std::string &title, const std::st
   // progress < 0: no bar (the failure message)
   lv_obj_t *frame = lv_obj_get_parent(this->update_fill_);
   if (progress < 0) {
-    lv_obj_add_flag(frame, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(frame, true);
     return;
   }
-  lv_obj_remove_flag(frame, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(frame, false);
   const int percent = std::clamp(static_cast<int>(progress), 0, 100);
   if (percent != this->update_shown_percent_) {
     this->update_shown_percent_ = percent;

@@ -74,7 +74,7 @@ lv_style_t *zone_style(esphelm::ZoneState state, const Colors &colors, int32_t w
 }
 
 void style_cell(lv_obj_t *cell, const Colors &c) {
-  lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
+  lv_obj_set_scrollable(cell, false);
   lv_obj_set_style_bg_color(cell, c.tile, LV_PART_MAIN);
   lv_obj_set_style_bg_opa(cell, LV_OPA_COVER, LV_PART_MAIN);
   lv_obj_set_style_border_width(cell, 0, LV_PART_MAIN);

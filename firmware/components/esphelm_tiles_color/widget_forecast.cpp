@@ -42,8 +42,8 @@ class ForecastWidget : public Widget {
         store_(env.forecast), utc_now_(env.utc_now), tz_(env.time_zone) {
     temperature_unit_ = esphelm::units::find_unit(cfg_.fahrenheit ? "degF" : "degC");
     wind_unit_ = esphelm::units::find_unit(esphelm::FORECAST_WIND_UNITS[cfg_.wind_unit]);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(cell, false);
+    lv_obj_set_clickable(cell, false);
     caption_ = make_label(cell, env.fonts.small, colors_.muted, tile.data.label);
     lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
     empty_ = make_label(cell, env.fonts.small, colors_.muted, "No forecast");
@@ -53,7 +53,7 @@ class ForecastWidget : public Widget {
       s.day = make_label(cell, env.fonts.small, colors_.text, "");
       s.icon = lv_obj_create(cell);
       lv_obj_remove_style_all(s.icon);
-      lv_obj_remove_flag(s.icon, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(s.icon, false);
       lv_obj_add_event_cb(
           s.icon,
           [](lv_event_t *e) {
@@ -65,8 +65,8 @@ class ForecastWidget : public Widget {
       s.third = make_label(cell, env.fonts.small, colors_.muted, "");
       s.arrow = lv_obj_create(cell);
       lv_obj_remove_style_all(s.arrow);
-      lv_obj_remove_flag(s.arrow, LV_OBJ_FLAG_CLICKABLE);
-      lv_obj_add_flag(s.arrow, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_clickable(s.arrow, false);
+      lv_obj_set_hidden(s.arrow, true);
       lv_obj_add_event_cb(
           s.arrow,
           [](lv_event_t *e) {
@@ -109,7 +109,7 @@ class ForecastWidget : public Widget {
       lv_obj_set_size(caption_, w, line_height(fonts_.small));
       lv_obj_align(caption_, LV_ALIGN_TOP_LEFT, 0, 0);
     } else {
-      lv_obj_add_flag(caption_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(caption_, true);
     }
     lv_obj_align(empty_, LV_ALIGN_CENTER, 0, header / 2);
 
@@ -252,9 +252,9 @@ class ForecastWidget : public Widget {
       }
     }
     if (n == 0)
-      lv_obj_remove_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, false);
     else
-      lv_obj_add_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, true);
     const lv_color_t text = stale ? colors_.muted : colors_.text;
     const char *t_unit = temperature_unit_ != nullptr ? temperature_unit_->label : "";
     const char *w_unit = wind_unit_ != nullptr ? wind_unit_->label : "";
@@ -270,17 +270,17 @@ class ForecastWidget : public Widget {
     for (int i = 0; i < cfg_.days; i++) {
       Slot &s = slots_[i];
       const bool on = i < n;
-      lv_obj_add_flag(s.arrow, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(s.arrow, true);
       for (lv_obj_t *o : {s.day, s.icon, s.temps, s.third}) {
         if (on)
-          lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(o, false);
         else
-          lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(o, true);
       }
       if (!fit_.third || !on)
-        lv_obj_add_flag(s.third, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s.third, true);
       if (fit_.icon == 0)
-        lv_obj_add_flag(s.icon, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(s.icon, true);
       if (!on)
         continue;
       const ef::Day &d = *shown[i];
@@ -323,7 +323,7 @@ class ForecastWidget : public Widget {
       if (!arrow)
         return;
       lv_obj_set_pos(s.arrow, s.third_x + (third_w_ - side) / 2, s.arrow_y + (text_h - side) / 2);
-      lv_obj_remove_flag(s.arrow, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(s.arrow, false);
       lv_obj_invalidate(s.arrow);
       return;
     }
@@ -335,7 +335,7 @@ class ForecastWidget : public Widget {
     if (!arrow)
       return;
     lv_obj_set_pos(s.arrow, gx, s.third_y + (text_h - side) / 2);
-    lv_obj_remove_flag(s.arrow, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s.arrow, false);
     lv_obj_invalidate(s.arrow);
   }
 

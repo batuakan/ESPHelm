@@ -57,8 +57,8 @@ class HeadingTapeWidget : public Widget {
     lv_obj_set_style_text_align(number_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     tape_ = lv_obj_create(cell);
     lv_obj_remove_style_all(tape_);
-    lv_obj_remove_flag(tape_, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_remove_flag(tape_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_clickable(tape_, false);
+    lv_obj_set_scrollable(tape_, false);
     lv_obj_set_style_bg_color(tape_, env.colors.background, LV_PART_MAIN);
     lv_obj_set_style_bg_opa(tape_, LV_OPA_COVER, LV_PART_MAIN);
     lv_obj_set_style_radius(tape_, 6, LV_PART_MAIN);
@@ -66,7 +66,7 @@ class HeadingTapeWidget : public Widget {
     lv_obj_add_event_cb(
         tape_, [](lv_event_t *e) { static_cast<HeadingTapeWidget *>(lv_event_get_user_data(e))->draw_(e); },
         LV_EVENT_DRAW_MAIN, this);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(cell, false);
   }
   const std::string &id() const override { return id_; }
   void paths(std::vector<std::string> &out) const override {

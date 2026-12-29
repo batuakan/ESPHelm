@@ -8,7 +8,7 @@
 # draws into its buffer and `on_draw_end` sends each finished frame to the panel.
 
 esphome:
-  min_version: 2026.1.1
+  min_version: 2026.12.0
   project:
     name: "Waveshare.ESP32-S3-RLCD-42"
     version: "1.0"

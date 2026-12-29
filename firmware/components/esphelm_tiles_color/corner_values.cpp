@@ -24,7 +24,7 @@ void CornerValues::add(lv_obj_t *cell, int corner, const esphelm::DataItem &item
   // A value over its caption, pushed into the tile's corner.
   s.box = lv_obj_create(cell);
   lv_obj_remove_style_all(s.box);
-  lv_obj_remove_flag(s.box, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_clickable(s.box, false);
   lv_obj_set_size(s.box, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
   lv_obj_set_flex_flow(s.box, LV_FLEX_FLOW_COLUMN);
   const bool right = corner % 2 == 1;
@@ -80,10 +80,10 @@ void CornerValues::layout(int32_t w, int32_t h, double r, bool allowed, double o
       }
     }
     if (!shown) {
-      lv_obj_add_flag(s.box, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(s.box, true);
       continue;
     }
-    lv_obj_remove_flag(s.box, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(s.box, false);
     static const lv_align_t ALIGN[] = {LV_ALIGN_TOP_LEFT, LV_ALIGN_TOP_RIGHT, LV_ALIGN_BOTTOM_LEFT,
                                        LV_ALIGN_BOTTOM_RIGHT};
     lv_obj_align(s.box, ALIGN[s.corner], 0, 0);
@@ -95,7 +95,7 @@ void CornerValues::layout(int32_t w, int32_t h, double r, bool allowed, double o
 
 bool CornerValues::shown(int corner) const {
   for (const auto &s : corners_) {
-    if (s.corner == corner && !lv_obj_has_flag(s.box, LV_OBJ_FLAG_HIDDEN))
+    if (s.corner == corner && !lv_obj_is_hidden(s.box))
       return true;
   }
   return false;

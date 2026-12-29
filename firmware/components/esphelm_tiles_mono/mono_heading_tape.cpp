@@ -62,8 +62,8 @@ class HeadingTapeWidget : public Widget {
     lv_obj_set_style_text_align(number_, LV_TEXT_ALIGN_CENTER, LV_PART_MAIN);
     tape_ = lv_obj_create(cell);
     lv_obj_remove_style_all(tape_);
-    lv_obj_remove_flag(tape_, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_remove_flag(tape_, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_clickable(tape_, false);
+    lv_obj_set_scrollable(tape_, false);
     lv_obj_add_event_cb(
         tape_, [](lv_event_t *e) { static_cast<HeadingTapeWidget *>(lv_event_get_user_data(e))->draw_(e); },
         LV_EVENT_DRAW_MAIN, this);

@@ -113,7 +113,7 @@ class WindRoseWidget : public Widget {
     // Markers are drawn on a transparent overlay covering the rose.
     markers_ = lv_obj_create(cell);
     lv_obj_remove_style_all(markers_);
-    lv_obj_remove_flag(markers_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(markers_, false);
     lv_obj_add_event_cb(
         markers_, [](lv_event_t *e) { static_cast<WindRoseWidget *>(lv_event_get_user_data(e))->draw_markers_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -150,19 +150,19 @@ class WindRoseWidget : public Widget {
     // Tap for the history popup (ADR-0019) when any of its values records; the mark goes in a
     // free bottom corner (layout_done). The parts aren't clickable, so a tap lands on the cell.
     for (lv_obj_t *o : {ring_, card_, center_})
-      lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(o, false);
     bool history = false;
     for (int i = 0; env.has_history && env.open_history && i < esphelm::RoseConfig::HISTORY_KEYS; i++)
       history = history || (cfg.history[i] && env.has_history(id_ + "/" + esphelm::ROSE_HISTORY_NAMES[i]));
     if (history) {
       open_history_ = env.open_history;
       mark_ = make_history_mark(cell, colors_);
-      lv_obj_add_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, true);
       lv_obj_add_event_cb(
           cell, [](lv_event_t *e) { static_cast<WindRoseWidget *>(lv_event_get_user_data(e))->tap(""); },
           LV_EVENT_CLICKED, this);
     } else {
-      lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+      lv_obj_set_clickable(cell, false);
     }
   }
 
@@ -224,7 +224,7 @@ class WindRoseWidget : public Widget {
     lv_obj_set_style_pad_radial(card_, band / 2 - 15, LV_PART_INDICATOR);
     lv_scale_set_label_show(card_, full_ || compact);
     if (!(full_ || compact))
-      lv_obj_add_flag(card_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(card_, true);
 
     lv_obj_set_size(markers_, d, d);
     lv_obj_center(markers_);
@@ -275,9 +275,9 @@ class WindRoseWidget : public Widget {
     if (!(full_ || compact))
       fit = 0;
     if (full_)
-      lv_obj_remove_flag(heading_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(heading_label_, false);
     else
-      lv_obj_add_flag(heading_label_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(heading_label_, true);
     const int32_t fh = lv_font_get_line_height(font);
     for (size_t i = 0; i < slots_.size(); i++) {
       lv_obj_set_style_text_font(slots_[i].value, font, LV_PART_MAIN);
@@ -285,9 +285,9 @@ class WindRoseWidget : public Widget {
       lv_obj_set_style_margin_bottom(slots_[i].value, -(fh - tight(fh)) / 2, LV_PART_MAIN);
       for (lv_obj_t *o : {slots_[i].value, slots_[i].caption}) {
         if (i < fit)
-          lv_obj_remove_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(o, false);
         else
-          lv_obj_add_flag(o, LV_OBJ_FLAG_HIDDEN);
+          lv_obj_set_hidden(o, true);
       }
     }
     lv_obj_center(center_);
@@ -360,10 +360,10 @@ class WindRoseWidget : public Widget {
       return;
     const bool taken[2] = {corners_.shown(2), corners_.shown(3)};  // bottom left, bottom right
     if (taken[0] && taken[1]) {
-      lv_obj_add_flag(mark_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(mark_, true);
       return;
     }
-    lv_obj_remove_flag(mark_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(mark_, false);
     lv_obj_align(mark_, taken[0] ? LV_ALIGN_BOTTOM_RIGHT : LV_ALIGN_BOTTOM_LEFT, 0, -4);
   }
 

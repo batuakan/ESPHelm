@@ -18,6 +18,11 @@
 #include <ArduinoJson.h>
 
 #include "lvgl.h"
+
+// The per-flag setters (lv_obj_set_hidden, lv_obj_set_clickable, ...) came in LVGL 9.6.
+#if LVGL_VERSION_MAJOR < 9 || (LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR < 6)
+#error "ESPHelm needs LVGL 9.6 or later (ESPHome 2026.12 or later)"
+#endif
 #include "layout_client.h"
 #include "layout_model.h"
 #include "esphelm_forecast.h"

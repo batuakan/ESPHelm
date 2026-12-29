@@ -41,21 +41,21 @@ class TideWidget : public Widget {
   TideWidget(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env)
       : id_(tile.id), cfg_(tile.tide), colors_(env.colors), fonts_(env.fonts), cell_(cell), store_(env.tide),
         utc_now_(env.utc_now), tz_(env.time_zone), stale_ms_(env.default_stale_ms) {
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(cell, false);
+    lv_obj_set_clickable(cell, false);
     caption_ = make_label(cell, fonts_.small, colors_.muted, tile.data.label);
     lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
     now_ = make_label(cell, fonts_.small, colors_.text, "");
     lv_obj_set_style_text_align(now_, LV_TEXT_ALIGN_RIGHT, LV_PART_MAIN);
     trend_ = lv_obj_create(cell);
     lv_obj_remove_style_all(trend_);
-    lv_obj_remove_flag(trend_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(trend_, false);
     lv_obj_add_event_cb(
         trend_, [](lv_event_t *e) { static_cast<TideWidget *>(lv_event_get_user_data(e))->draw_trend_(e); },
         LV_EVENT_DRAW_MAIN, this);
     plot_ = lv_obj_create(cell);
     lv_obj_remove_style_all(plot_);
-    lv_obj_remove_flag(plot_, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_clickable(plot_, false);
     lv_obj_add_event_cb(
         plot_, [](lv_event_t *e) { static_cast<TideWidget *>(lv_event_get_user_data(e))->draw_plot_(e); },
         LV_EVENT_DRAW_MAIN, this);
@@ -101,11 +101,11 @@ class TideWidget : public Widget {
 
     const int32_t avail = std::max<int32_t>(0, h - line_);
     if (fit_.plot > 0) {
-      lv_obj_remove_flag(plot_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(plot_, false);
       lv_obj_set_size(plot_, w_, fit_.plot);
       lv_obj_set_pos(plot_, 0, line_);
     } else {
-      lv_obj_add_flag(plot_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(plot_, true);
     }
     // The rows under the curve, or centred under the caption without one.
     const int32_t rows_y = fit_.plot > 0 ? line_ + fit_.plot : line_ + std::max<int32_t>(0, (avail - fit_.rows * line_) / 2);
@@ -113,10 +113,10 @@ class TideWidget : public Widget {
       lv_obj_t *r = rows_[i];
       // One row holds both texts side by side; else one text per row.
       if (i >= (fit_.one_row ? 2 : fit_.rows)) {
-        lv_obj_add_flag(r, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(r, true);
         continue;
       }
-      lv_obj_remove_flag(r, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(r, false);
       if (fit_.one_row) {
         lv_obj_set_size(r, w_ / 2, text_h);
         lv_obj_set_pos(r, i == 0 ? 0 : w_ - w_ / 2, rows_y + 1);
@@ -202,9 +202,9 @@ class TideWidget : public Widget {
       lv_obj_set_style_text_color(l, text, LV_PART_MAIN);
     set_text_(empty_, known ? "No tide" : "No clock");
     if (covered_)
-      lv_obj_add_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, true);
     else
-      lv_obj_remove_flag(empty_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(empty_, false);
     lv_obj_invalidate(trend_);
     lv_obj_invalidate(plot_);
   }

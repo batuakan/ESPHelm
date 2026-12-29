@@ -93,9 +93,9 @@ class ClockWidget : public Widget {
       if (obj == nullptr)
         continue;
       if (shown)
-        lv_obj_remove_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(obj, false);
       else
-        lv_obj_add_flag(obj, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(obj, true);
     }
     companion_ = companion_font(fonts_, main_);
     const int32_t top = show_caption ? line_height(companion_) : 0;

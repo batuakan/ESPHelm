@@ -218,8 +218,8 @@ void AlarmBanner::build_() {
   lv_obj_set_style_pad_hor(this->banner_, 12, LV_PART_MAIN);
   lv_obj_set_width(this->banner_, lv_pct(100));
   lv_obj_align(this->banner_, LV_ALIGN_TOP_MID, 0, 0);
-  lv_obj_remove_flag(this->banner_, LV_OBJ_FLAG_SCROLLABLE);
-  lv_obj_add_flag(this->banner_, LV_OBJ_FLAG_CLICKABLE);
+  lv_obj_set_scrollable(this->banner_, false);
+  lv_obj_set_clickable(this->banner_, true);
   lv_obj_add_event_cb(
       this->banner_, [](lv_event_t *ev) { static_cast<AlarmBanner *>(lv_event_get_user_data(ev))->tap(""); },
       LV_EVENT_CLICKED, this);
@@ -264,13 +264,13 @@ void AlarmBanner::tick(esphelm::Theme theme, bool online, bool can_ack) {
 
   if (this->entries_.empty()) {
     if (this->banner_ != nullptr)
-      lv_obj_add_flag(this->banner_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(this->banner_, true);
     this->height_ = 0;
     return;
   }
   if (this->banner_ == nullptr)
     this->build_();
-  lv_obj_remove_flag(this->banner_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(this->banner_, false);
   lv_obj_move_foreground(this->banner_);
 
   const Colors colors = colors_for(theme);
@@ -308,8 +308,8 @@ void AlarmBanner::tick(esphelm::Theme theme, bool online, bool can_ack) {
     }
     lv_label_set_text(this->text_, buf);
     lv_obj_set_size(this->text_, lv_pct(100), lv_font_get_line_height(font));
-    lv_obj_add_flag(this->count_, LV_OBJ_FLAG_HIDDEN);
-    lv_obj_add_flag(this->ack_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->count_, true);
+    lv_obj_set_hidden(this->ack_, true);
     return;
   }
 
@@ -332,7 +332,7 @@ void AlarmBanner::tick(esphelm::Theme theme, bool online, bool can_ack) {
   lv_label_set_text(this->text_, buf);
 
   // ACK button, then the "+N" count left of it; the text gets the rest.
-  lv_obj_remove_flag(this->ack_, LV_OBJ_FLAG_HIDDEN);
+  lv_obj_set_hidden(this->ack_, false);
   lv_obj_set_size(this->ack_, LV_SIZE_CONTENT, line + 12);
   lv_obj_set_style_pad_hor(this->ack_, 14, LV_PART_MAIN);
   lv_obj_set_style_bg_color(this->ack_, text, LV_PART_MAIN);
@@ -356,12 +356,12 @@ void AlarmBanner::tick(esphelm::Theme theme, bool online, bool can_ack) {
     lv_label_set_text(this->count_, buf);
     lv_obj_set_style_text_font(this->count_, font, LV_PART_MAIN);
     lv_obj_set_style_text_color(this->count_, text, LV_PART_MAIN);
-    lv_obj_remove_flag(this->count_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->count_, false);
     lv_obj_align(this->count_, LV_ALIGN_RIGHT_MID, -(ack_w + 12), 0);
     lv_obj_update_layout(this->count_);
     count_w = lv_obj_get_width(this->count_) + 12;
   } else {
-    lv_obj_add_flag(this->count_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(this->count_, true);
   }
   const int32_t inner = lv_obj_get_content_width(this->banner_);
   // One line, cut with "..." (dots need a fixed height).

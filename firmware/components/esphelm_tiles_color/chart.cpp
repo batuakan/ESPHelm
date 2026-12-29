@@ -143,8 +143,8 @@ class ChartWidget : public Widget {
     previous_point_path_ = cfg.previous_point_path;
     distance_path_ = cfg.distance_path;
 
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(cell, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_scrollable(cell, false);
+    lv_obj_set_clickable(cell, false);
     lv_obj_set_style_pad_all(cell, 0, LV_PART_MAIN);
     lv_obj_set_style_clip_corner(cell, true, LV_PART_MAIN);
 
@@ -177,12 +177,12 @@ class ChartWidget : public Widget {
         LV_EVENT_DRAW_MAIN, this);
     // A drag pans the chart (ADR-0059). The events only note the finger; tick() moves the view.
     // The view doesn't scroll nor hand the drag on to the page.
-    lv_obj_add_flag(view_, LV_OBJ_FLAG_CLICKABLE);
-    lv_obj_add_flag(view_, LV_OBJ_FLAG_PRESS_LOCK);
-    lv_obj_remove_flag(view_, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_remove_flag(view_, LV_OBJ_FLAG_SCROLL_CHAIN_HOR);
-    lv_obj_remove_flag(view_, LV_OBJ_FLAG_SCROLL_CHAIN_VER);
-    lv_obj_remove_flag(view_, LV_OBJ_FLAG_GESTURE_BUBBLE);
+    lv_obj_set_clickable(view_, true);
+    lv_obj_set_press_lock(view_, true);
+    lv_obj_set_scrollable(view_, false);
+    lv_obj_set_scroll_chain_hor(view_, false);
+    lv_obj_set_scroll_chain_ver(view_, false);
+    lv_obj_set_gesture_bubble(view_, false);
     lv_obj_add_event_cb(
         view_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->touch_(e); },
         LV_EVENT_ALL, this);
@@ -193,7 +193,7 @@ class ChartWidget : public Widget {
     lv_obj_set_style_pad_hor(banner_, 12, LV_PART_MAIN);
     lv_obj_set_style_radius(banner_, 8, LV_PART_MAIN);
     lv_obj_align(banner_, LV_ALIGN_TOP_MID, 0, 8);
-    lv_obj_add_flag(banner_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(banner_, true);
 
     info_ = label(cell, fonts_.small, colors_.text, "--");
     lv_obj_set_style_bg_color(info_, colors_.background, LV_PART_MAIN);
@@ -208,7 +208,7 @@ class ChartWidget : public Widget {
     // Centre on the vessel, shown while panned: the vessel's arrowhead (the fonts have no symbols).
     centre_ = lv_button_create(area_);
     style_button_(centre_);
-    lv_obj_add_flag(centre_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(centre_, true);
     lv_obj_add_event_cb(
         centre_, [](lv_event_t *e) { static_cast<ChartWidget *>(lv_event_get_user_data(e))->centre_due_ = true; },
         LV_EVENT_CLICKED, this);
@@ -277,9 +277,9 @@ class ChartWidget : public Widget {
     for (lv_obj_t *btn : {zoom_in_, zoom_out_, compass_}) {
       lv_obj_set_size(btn, b, b);
       if (small_)
-        lv_obj_add_flag(btn, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(btn, true);
       else
-        lv_obj_remove_flag(btn, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_hidden(btn, false);
     }
     lv_obj_set_size(centre_, b, b);
     lv_obj_align(zoom_in_, LV_ALIGN_TOP_RIGHT, -8, 8);
@@ -291,9 +291,9 @@ class ChartWidget : public Widget {
     if (small_ && panned_)
       centre_due_ = true;
     if (d < esphelm::sizes::CHART_INFO)
-      lv_obj_add_flag(info_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(info_, true);
     else
-      lv_obj_remove_flag(info_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(info_, false);
     dirty_ = true;
   }
 
@@ -620,7 +620,7 @@ class ChartWidget : public Widget {
     lv_draw_buf_init(&map_buf_, side, side, LV_COLOR_FORMAT_RGB565, side * 2, map_data_, bytes);
     // Never shown: only drawn into, through its layer.
     map_canvas_ = lv_canvas_create(area_);
-    lv_obj_add_flag(map_canvas_, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_hidden(map_canvas_, true);
     lv_canvas_set_draw_buf(map_canvas_, &map_buf_);
     // The page may be cleared before this widget goes: then it's gone already.
     lv_obj_add_event_cb(
@@ -861,19 +861,19 @@ class ChartWidget : public Widget {
     // An anchor alarm: a banner, or on a small chart a red frame (the page's banner names it).
     const bool alarm = anchor_ && alarm_;
     if (alarm && !small_)
-      lv_obj_remove_flag(banner_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(banner_, false);
     else
-      lv_obj_add_flag(banner_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(banner_, true);
     lv_obj_set_style_border_color(area_, colors_.zone[2], LV_PART_MAIN);
     lv_obj_set_style_border_width(area_, alarm && small_ ? 4 : 0, LV_PART_MAIN);
     if (panned_ && !small_)
-      lv_obj_remove_flag(centre_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(centre_, false);
     else
-      lv_obj_add_flag(centre_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(centre_, true);
     if (small_)
-      lv_obj_add_flag(compass_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(compass_, true);
     else
-      lv_obj_remove_flag(compass_, LV_OBJ_FLAG_HIDDEN);
+      lv_obj_set_hidden(compass_, false);
     // The mode's letter; muted while its value is missing, the map then north up.
     static const char *const LETTERS[] = {"N", "H", "C"};
     lv_label_set_text_static(compass_label_, LETTERS[static_cast<int>(orientation_)]);

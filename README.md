@@ -229,7 +229,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 
 > **Status:** the runtime-configurable ESPHelm is tested end to end on the desktop build and against real signalk-server versions, and runs on the Waveshare ESP32-P4-86. The S3 and C3/C6 boards, the Guition 4848S040, the Waveshare S3-Touch-LCD-4, the cheap yellow display and the RLCD-4.2 aren't tested on hardware yet (their builds compile). Expect rough edges, and please report them.
 
-You need a SignalK server, Node 22, and [ESPHome](https://esphome.io/) for the firmware.
+You need a SignalK server, Node 22, and [ESPHome](https://esphome.io/) 2026.12 or later for the firmware.
 
 ```bash
 git clone https://github.com/batuakan/ESPHelm.git
