@@ -9,6 +9,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { TEMPLATES } from '@esphelm/schema';
+import { pictureGeometry } from '../src/pictureGeometry.js';
 import { chromium, type Page } from 'playwright-core';
 import { PLUGIN_DIR, startSignalK, waitFor } from '../../plugin/scripts/sk-harness.js';
 
@@ -1230,6 +1231,54 @@ async function main(): Promise<void> {
       /^esphelm-.+\.json$/.test(download.suggestedFilename()) &&
         JSON.stringify(JSON.parse(exportedText)) === JSON.stringify(helmLayout.body),
       download.suggestedFilename(),
+    );
+
+    // A picture of every page (ADR-0066): the pages in bezels, rows of up to three, one PNG.
+    const canvasSize = await page
+      .getByTestId('display-canvas')
+      .evaluate((el) => [
+        (el as unknown as { width: number }).width,
+        (el as unknown as { height: number }).height,
+      ]);
+    const shownTab = await page
+      .locator('.page-tabs [role="tab"][aria-selected="true"]')
+      .first()
+      .textContent();
+    await page.getByRole('button', { name: 'Share', exact: true }).click();
+    const [picture] = await Promise.all([
+      page.waitForEvent('download', { timeout: 60000 }),
+      page.getByRole('menuitem', { name: /^Picture of all pages/ }).click(),
+    ]);
+    const picturePath = join(SHOTS, 'picture-all-pages.png');
+    await picture.saveAs(picturePath);
+    const png = readFileSync(picturePath);
+    const pageCount = (helmLayout.body as { pages: unknown[] }).pages.length;
+    const want = pictureGeometry(pageCount, canvasSize[0]!, canvasSize[1]!);
+    const pictureStatus = await page
+      .getByRole('status')
+      .filter({ hasText: /Saved .*-pages\.png/ })
+      .last()
+      .textContent();
+    check(
+      'Picture of all pages downloads one PNG of every page in rows of up to three',
+      png.readUInt32BE(0) === 0x89504e47 &&
+        png.readUInt32BE(16) === want.width &&
+        png.readUInt32BE(20) === want.height &&
+        /-pages\.png$/.test(picture.suggestedFilename()),
+      `${picture.suggestedFilename()} ${png.readUInt32BE(16)}x${png.readUInt32BE(20)}, want ${want.width}x${want.height} for ${pageCount} pages`,
+    );
+    check(
+      'the chart and graph previews were copied into the picture',
+      !!pictureStatus && !pictureStatus.includes('could not copy'),
+      pictureStatus ?? '',
+    );
+    check(
+      'after the picture the editor shows the page it showed before',
+      (await page
+        .locator('.page-tabs [role="tab"][aria-selected="true"]')
+        .first()
+        .textContent()) === shownTab,
+      shownTab ?? '',
     );
 
     // Another boat's file: SOG is on a path this server doesn't have.

@@ -5,6 +5,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 ## Unreleased
 
 ### New
+- **A picture of all your pages.** *Share → Picture of all pages* in the editor downloads one image of every page of a display, each in a display bezel with its name, three to a row, with the live values, charts and graphs as the editor shows them. Made for posting on a forum or showing your crew.
 - **Switches as big buttons.** A switch tile can be one big button: tap anywhere on the tile, its label written large on it (over up to three lines, so "Limiet walstroom" fits), and a status light in the corner: green when on, dark when off, amber while the device hasn't answered the tap yet, red if it never did. A page full of switches is much easier to read and hit. New switches in the editor are buttons, and so is the *Switchboard* template; existing switches keep their toggle until you pick *Button* under *Look*. Colour displays.
 - **Tide tile.** The tide as a curve from six hours back to eighteen ahead, with now marked on it, the height now and whether it's rising, and the next high and low water. From the signalk-tides plugin for the boat's position, through this plugin; the display keeps the last two days of tide for when it's offline. Colour and black-and-white displays.
 - **Move the chart around, pinch to zoom.** Drag a chart tile to look around, and pinch it with two fingers to zoom on displays whose touch takes two fingers (all but the cheap yellow display): map tiles that haven't arrived yet show as empty squares, so you see how far you've moved. A button with the boat brings it back, and it returns by itself after two minutes without a touch or when the anchor alarm goes off. Charts big enough for the zoom buttons.
@@ -22,6 +23,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **Built with ESPHome 2026.12.** The firmware images are built with ESPHome 2026.12.3 (LVGL 9.6, ESP-IDF 6.1). If you compile your own, use 2026.12.3 or later: older ESPHome can't build the firmware any more and says so; ESPHome 2026.12 builds failed on displays with an error about `mbedtls/sha256.h`, which the matching ESPHomeSignalK fixes. Black-and-white displays built with 2026.12 showed grey edges; they are black and white again.
 
 ### Fixed
+- **The editor's display in a short window.** In a window not quite tall enough, the editor squashed the display's picture (a square display showed slightly flattened, and the grid with it). It keeps the display's shape now, and the page scrolls.
 - **Why an update failed.** When a display refused a firmware update (a damaged download) and its connection to SignalK dropped during the download, the editor could say it "came back on its old firmware" instead of the display's own reason. The display's reason is shown now.
 
 ## 0.8.0 (2026-12-16)

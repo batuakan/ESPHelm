@@ -21,6 +21,10 @@ export interface ShareProps {
   /** Edits not sent yet. */
   dirty: boolean;
   onExport(): void;
+  /** Downloads a picture of every page (ADR-0066); absent without the display's own drawing. */
+  onPicture?(): void;
+  /** A picture is being made. */
+  picturing?: boolean;
   onImportFile(file: File): void;
   onCopyFrom(deviceId: string): void;
   onLinkTo(deviceId: string): void;
@@ -105,6 +109,14 @@ export function LayoutBar(props: Props) {
           <div className="menu" role="menu" aria-label="Share layout">
             <button role="menuitem" onClick={() => (share.onExport(), close())}>
               Export file{share.dirty && ' (includes changes not yet sent)'}
+            </button>
+            <button
+              role="menuitem"
+              disabled={!share.onPicture || share.picturing}
+              title={share.onPicture ? 'One image of every page, to share or show off' : "This display's drawing isn't available in the editor"}
+              onClick={() => (share.onPicture?.(), close())}
+            >
+              {share.picturing ? 'Making the picture…' : 'Picture of all pages (PNG)'}
             </button>
             <button role="menuitem" onClick={() => fileInput.current?.click()}>
               Import file…
