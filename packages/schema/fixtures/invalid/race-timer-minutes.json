@@ -1,0 +1,36 @@
+{
+  "description": "a race timer has no length: it is signalk-racer's setting",
+  "expect": [
+    {
+      "code": "UNKNOWN_FIELD",
+      "pointer": "/pages/0/tiles/0/minutes"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "race",
+        "title": "Race",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "race_timer",
+            "id": "r",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "minutes": 5
+          }
+        ]
+      }
+    ]
+  }
+}

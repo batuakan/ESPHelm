@@ -75,6 +75,7 @@ struct Preview {
   PreviewAlarms alarms;
   esphelm::forecast::Store forecast;  // the plugin's forecast answer (ADR-0055), ep_set_forecast
   esphelm::tide::Store tide;          // the plugin's tide answer (ADR-0057), ep_set_tide
+  esphelm::RaceTimer race;            // signalk-racer's countdown, from its values (ADR-0063)
   esphelm::ValueHistory history;
   esphelm::Layout layout;
   bool has_layout{false};
@@ -146,6 +147,7 @@ bool build_page() {
   env.alarms = &g->alarms;
   env.forecast = &g->forecast;
   env.tide = &g->tide;
+  env.race = &g->race;
   env.ack_alarm = [](const std::string &) { return false; };
   // The footer's crossed-out speaker (ADR-0047), as EsphelmRuntime::apply_sound_() sets it.
   g->renderer.set_muted(g->sound && g->layout.settings.sound_mute);
@@ -226,8 +228,9 @@ EMSCRIPTEN_KEEPALIVE int ep_set_layout(const char *json, int len, int page, int 
     g->layout.theme = static_cast<esphelm::Theme>(theme);
   g->page = page >= 0 && static_cast<size_t>(page) < g->layout.pages.size() ? static_cast<size_t>(page) : 0;
   for (auto &p : g->layout.pages)
-    for (auto &t : p.tiles)
+    for (auto &t : p.tiles) {
       t.own_zones = t.zones;
+    }
   esphelm::apply_server_zones(g->layout, g->server_zones, g->page);
   std::vector<esphelm_runtime::HistorySeries> series;
   for (const auto &p : g->layout.pages)
@@ -250,6 +253,17 @@ EMSCRIPTEN_KEEPALIVE int ep_set_value(const char *path, const char *json) {
   // "notifications.*" listener); alarms tiles list them from there.
   if (std::strncmp(path, "notifications.", 14) == 0)
     g->alarms.on_value(path, doc.as<ArduinoJson::JsonVariantConst>());
+  // And signalk-racer's countdown to its race timer (EsphelmRuntime::watch_race_).
+  const ArduinoJson::JsonVariantConst v = doc.as<ArduinoJson::JsonVariantConst>();
+  if (std::strcmp(path, esphelm::race::PATH_TIME_TO_START) == 0) {
+    const bool has = !v.is<bool>() && v.is<double>();
+    g->race.on_time_to_start(has, has ? v.as<double>() : 0, g_now);
+  } else if (std::strcmp(path, esphelm::race::PATH_START_TIME) == 0) {
+    int64_t utc = 0;
+    const bool started = v.is<const char *>();
+    const bool parsed = started && esphelm::wallclock::parse_iso_utc(v.as<const char *>(), utc);
+    g->race.on_start_time(started, parsed, utc, g_now);
+  }
   g->values[path] = std::move(doc);
   esphome::send_values(g_now);
   return 0;

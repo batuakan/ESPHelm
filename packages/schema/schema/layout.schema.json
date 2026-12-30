@@ -5232,6 +5232,62 @@
                         }
                       },
                       "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "id",
+                        "x",
+                        "y",
+                        "w",
+                        "h"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "race_timer"
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                          "errorCode": "INVALID_ID",
+                          "description": "Lowercase ASCII identifier: a-z, 0-9, \"_\" and \"-\", starting with a letter or digit."
+                        },
+                        "x": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "w": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "h": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "distanceUnit": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "m"
+                            },
+                            {
+                              "type": "string",
+                              "const": "ft"
+                            }
+                          ]
+                        },
+                        "sound": {
+                          "type": "boolean",
+                          "description": "Beep the countdown on a display with a speaker. Absent: true."
+                        }
+                      },
+                      "additionalProperties": false
                     }
                   ]
                 },

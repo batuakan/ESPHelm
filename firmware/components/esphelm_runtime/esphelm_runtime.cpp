@@ -163,6 +163,10 @@ void EsphelmRuntime::setup() {
     this->test_server_list_ = {a, b};
   }
   this->test_sound_ = std::getenv("ESPHELM_TEST_SOUND") != nullptr;
+  // The race timer's clock stands still but for "@race" "advance:<ms>" taps (ADR-0063), so the
+  // e2e's screenshots of a countdown are the same every run.
+  const char *race_test = std::getenv("ESPHELM_TEST_RACE");
+  this->race_.set_frozen(race_test != nullptr && std::strcmp(race_test, "frozen") == 0);
   // Host tests: the outage and delay of the history refill (ADR-0052) in ms, so the e2e needn't wait.
   const char *refill_test = std::getenv("ESPHELM_TEST_REFILL_MS");
   const long refill_ms = refill_test != nullptr ? std::strtol(refill_test, nullptr, 10) : 0;
@@ -446,6 +450,7 @@ void EsphelmRuntime::loop() {
   this->alarms_.tick(this->theme_, connected,
                      authorized && connected && this->server_state_ != ServerState::UNKNOWN);
   this->tick_sound_(now, connected);
+  this->tick_race_(now);
   // The banner pushes the page down instead of covering it, so no control hides under it.
   if (this->renderer_.set_top_inset(this->alarms_.height())) {
     for (auto &w : this->widgets_)
@@ -731,6 +736,17 @@ bool EsphelmRuntime::apply_(const std::string &body, const std::string &etag, bo
   this->configure_history_();
   this->forecast_next_ms_ = 0;  // its tiles may ask for more days now
   this->tide_next_ms_ = 0;      // a tide tile may be new
+  // The race timer's sound (ADR-0063): the first race timer's; signalk-racer's countdown goes on.
+  [this]() {
+    for (const auto &p : this->layout_.pages) {
+      for (const auto &t : p.tiles) {
+        if (t.type == esphelm::TileType::RACE_TIMER && t.race) {
+          this->race_sound_ = t.race->sound;
+          return;
+        }
+      }
+    }
+  }();
 #ifdef USE_ESPHELM_CHARTS
   // A new layout brings each chart's own orientation back (ADR-0060).
   this->charts_.forget_orientations();
@@ -772,6 +788,7 @@ bool EsphelmRuntime::apply_(const std::string &body, const std::string &etag, bo
   this->has_layout_ = true;
   this->watch_sun_();
   this->watch_clock_();
+  this->watch_race_();
   if (this->asleep_)
     this->wake_("new layout");
   this->apply_brightness_();
@@ -1090,8 +1107,10 @@ bool EsphelmRuntime::clock_wanted_() const {
     return true;
   for (const auto &page : this->layout_.pages) {
     for (const auto &tile : page.tiles) {
-      // A tide tile places now on its curve (ADR-0057).
-      if (tile.type == esphelm::TileType::CLOCK || tile.type == esphelm::TileType::TIDE)
+      // A tide tile places now on its curve (ADR-0057), a race timer counts the race from its start
+      // time when it missed the gun (ADR-0063).
+      if (tile.type == esphelm::TileType::CLOCK || tile.type == esphelm::TileType::TIDE ||
+          tile.type == esphelm::TileType::RACE_TIMER)
         return true;
     }
   }
@@ -1230,6 +1249,98 @@ void EsphelmRuntime::tick_sound_(uint32_t now, bool online) {
   (void) now;
   (void) online;
 #endif
+}
+
+void EsphelmRuntime::tick_race_(uint32_t now) {
+  if (!this->race_watched_)
+    return;
+  // Missed the gun (started late): the race time from signalk-racer's start time and the clock.
+  int64_t utc;
+  if (this->utc_now_(utc))
+    this->race_.on_clock(utc, now);
+  const esphelm::race::Beep beep = this->race_.tick(now);
+  if (beep != esphelm::race::Beep::NONE) {
+    ESP_LOGD(TAG, "Race timer: %s", beep == esphelm::race::Beep::GUN ? "gun" : beep == esphelm::race::Beep::LONG ? "minute" : "beep");
+#ifdef USE_ESPHELM_SOUND
+    if (this->race_sound_)
+      this->sound_.race_beep(beep == esphelm::race::Beep::SHORT ? 0 : beep == esphelm::race::Beep::LONG ? 1 : 2);
+#endif
+  }
+}
+
+void EsphelmRuntime::watch_race_() {
+  bool wanted = false;
+  for (const auto &p : this->layout_.pages) {
+    for (const auto &t : p.tiles)
+      wanted = wanted || t.type == esphelm::TileType::RACE_TIMER;
+  }
+  if (wanted == this->race_watched_)
+    return;
+  if (!wanted) {
+    this->unwatch_race_();
+    return;
+  }
+  this->race_watched_ = true;
+  this->race_.clear();
+  // Untrusted: a number of seconds, or null; an ISO time, or null (ADR-0063).
+  this->race_listeners_[0] = this->signalk_->add_listener(
+      esphelm::race::PATH_TIME_TO_START, [this](const std::string &, ArduinoJson::JsonVariantConst v) {
+        const bool has = !v.is<bool>() && v.is<double>();
+        this->race_.on_time_to_start(has, has ? v.as<double>() : 0, millis());
+      });
+  this->race_listeners_[1] = this->signalk_->add_listener(
+      esphelm::race::PATH_START_TIME, [this](const std::string &, ArduinoJson::JsonVariantConst v) {
+        int64_t utc = 0;
+        const bool started = v.is<const char *>();
+        const bool parsed = started && esphelm::wallclock::parse_iso_utc(v.as<const char *>(), utc);
+        this->race_.on_start_time(started, parsed, utc, millis());
+      });
+}
+
+void EsphelmRuntime::unwatch_race_() {
+  if (!this->race_watched_)
+    return;
+  for (uint32_t id : this->race_listeners_)
+    this->signalk_->remove_listener(id);
+  this->race_watched_ = false;
+  this->race_.clear();
+}
+
+void EsphelmRuntime::race_command_(const std::string &command) {
+  namespace r = esphelm::race;
+  if (!this->signalk_->is_connected()) {
+    ESP_LOGW(TAG, "Race timer: %s while offline, not sent", command.c_str());
+    return;
+  }
+  ArduinoJson::JsonDocument value;
+  const char *path = r::PUT_START_TIME;
+  if (command == "boat" || command == "pin") {
+    // signalk-racer takes the bow's position itself: the boat end is its starboard end.
+    path = r::PUT_START_LINE;
+    value["end"] = command == "boat" ? "stb" : "port";
+    value["position"] = "bow";
+  } else if (command == "sync") {
+    value["command"] = this->race_.phase(millis()) == r::Phase::IDLE ? "start" : "sync";
+  } else if (command == "start" || command == "reset") {
+    value["command"] = command;
+  } else if (command == "minus" || command == "plus") {
+    value["command"] = "adjust";
+    value["delta"] = command == "plus" ? 60 : -60;
+  } else {
+    return;
+  }
+  ESP_LOGI(TAG, "Race timer: %s", command.c_str());
+  this->signalk_->put_request_json(path, value.as<ArduinoJson::JsonVariantConst>());
+}
+
+bool EsphelmRuntime::page_has_race_() const {
+  if (this->page_ >= this->layout_.pages.size())
+    return false;
+  for (const auto &t : this->layout_.pages[this->page_].tiles) {
+    if (t.type == esphelm::TileType::RACE_TIMER)
+      return true;
+  }
+  return false;
 }
 
 void EsphelmRuntime::attach_click_() {
@@ -1753,6 +1864,9 @@ bool EsphelmRuntime::build_page_(size_t index) {
   env.forecast = &this->forecast_;
   env.tide = this->tide_.get();
   env.fingers = &this->fingers_;
+  env.race = &this->race_;
+  env.race_command = [this](const std::string &command) { this->race_command_(command); };
+  env.touch = this->touch_;
   env.ack_alarm = [this](const std::string &path) { return this->alarms_.ack(path); };
 #ifdef USE_ESPHELM_CHARTS
   env.charts = &this->charts_;
@@ -1779,7 +1893,21 @@ void EsphelmRuntime::show_page(size_t index) {
 
 void EsphelmRuntime::tap(const std::string &tile_id, const std::string &part) {
   if (tile_id == "@alarm") {  // not a tile id (ids can't contain "@"): the alarm banner
+    // A display without touch acknowledges with a button (BOOT on the RLCD); with no alarm shown
+    // and a race timer on the page, the same press starts the countdown, then syncs it (ADR-0063).
+    if (part == "ack" && this->alarms_.height() == 0 && this->page_has_race_() && !this->asleep_) {
+      this->race_command_("sync");
+      lv_display_trigger_activity(nullptr);
+      return;
+    }
     this->alarms_.tap(part);
+    return;
+  }
+  if (tile_id == "@race") {  // the race timer (ADR-0063): sync, reset, minus, plus, boat, pin; advance:<ms> in tests
+    if (part.rfind("advance:", 0) == 0)
+      this->race_.advance(static_cast<uint32_t>(std::strtoul(part.c_str() + 8, nullptr, 10)));
+    else
+      this->race_command_(part);
     return;
   }
   if (tile_id == "@history") {  // the history popup's buttons: close, 10m, 1h, 6h

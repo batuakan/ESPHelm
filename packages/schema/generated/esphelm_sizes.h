@@ -135,6 +135,14 @@ inline constexpr double SAILING_DEADBAND = 2.0;
 inline constexpr double SAILING_NOW_SECONDS = 30.0;
 inline constexpr double SAILING_MIN_SPEED = 0.25;
 
+// Race timer (ADR-0063): the rows' font as the sailing tiles', a button row BUTTON_LINES / 10 line
+// heights and at least MIN_BUTTON, and the countdown's least height before a row is dropped.
+inline constexpr int RACE_LINE_PERCENT = 9;
+inline constexpr int RACE_LINE_WIDTHS = 14;
+inline constexpr int RACE_BUTTON_LINES = 18;
+inline constexpr int RACE_MIN_BUTTON = 30;
+inline constexpr int RACE_MIN_BODY = 40;
+
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;
 

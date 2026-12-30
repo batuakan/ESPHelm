@@ -1,5 +1,9 @@
 // The tide tile (ADR-0057). Shared helpers: widget_common.h; maths, text, layout and the curve's
 // geometry: esphelm_tide.h.
+#include "esphome/core/defines.h"
+
+#ifdef USE_ESPHELM_EXTRA_TILES  // extra_tiles: false leaves the tile out (ADR-0064)
+
 #include "widget_common.h"
 
 #include <algorithm>
@@ -427,3 +431,5 @@ std::unique_ptr<Widget> make_tide_widget(lv_obj_t *cell, const esphelm::Tile &ti
 
 }  // namespace esphelm_runtime
 }  // namespace esphome
+
+#endif  // USE_ESPHELM_EXTRA_TILES

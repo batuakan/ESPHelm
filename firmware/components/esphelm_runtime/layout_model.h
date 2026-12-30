@@ -47,7 +47,8 @@ enum class TileType : uint8_t {
   TIDE,
   PERFORMANCE,
   TACK,
-  HVAC
+  HVAC,
+  RACE_TIMER
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -266,6 +267,13 @@ struct TackConfig {
 /// A tack tile's `config` path names, in TackConfig order.
 inline constexpr const char *TACK_PATH_NAMES[TackConfig::PATHS] = {
     "heading", "trueDirection", "beatAngle", "gybeAngle", "waypointBearing", "waypointDistance", "speedOverGround"};
+/// A race timer's settings (ADR-0063). The countdown and the line are signalk-racer's, followed by
+/// the runtime's RaceTimer, not the tile's.
+struct RaceTimerConfig {
+  bool sound{true};
+  const units::UnitDef *distance_unit{units::find_unit("m")};
+};
+
 /// A number an hvac tile sets with − / + (ADR-0053): data.path, data.unit and data.decimals (-1:
 /// from the step); min, max and step in the display unit.
 struct HvacSetpoint {
@@ -338,6 +346,8 @@ struct Tile {
   std::shared_ptr<const TackConfig> tack;
   // hvac (data.label is its caption)
   std::shared_ptr<const HvacConfig> hvac;
+  // race_timer (ADR-0063)
+  std::shared_ptr<const RaceTimerConfig> race;
 };
 
 /// A grid page, the only page kind (the wind rose and the chart were page kinds; ADR-0010, ADR-0030).

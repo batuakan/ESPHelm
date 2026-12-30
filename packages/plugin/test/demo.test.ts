@@ -11,11 +11,16 @@ const minimal = fixture<Layout>('valid/minimal.json');
 const p4 = fixture<Hello>('hello/valid/p4.json');
 const [d480, , dWide, dMono, dCyd] = DEMO_DISPLAYS.map((d) => d.hello);
 
-/** The tile names a tile set's tile_types() lists first, in the C++ source. */
+/**
+ * The tile names a tile set's tile_types() lists first, in the C++ source, then those behind a
+ * build option on by default (`#ifdef USE_ESPHELM_…`: the specialist tiles, ADR-0064).
+ */
 function tileTypes(file: string): string[] {
   const src = readFileSync(join(COMPONENTS, file), 'utf8');
   const list = /tile_types\([^)]*\)\s*\{\s*for \(const char \*t : \{([^}]*)\}/.exec(src)?.[1];
-  return [...(list ?? '').matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!);
+  const optional =
+    /#ifdef USE_ESPHELM_\w+\s+(?:\/\/[^\n]*\s+)*for \(const char \*t : \{([^}]*)\}/.exec(src)?.[1];
+  return [...`${list ?? ''} ${optional ?? ''}`.matchAll(/"([a-z_]+)"/g)].map((m) => m[1]!);
 }
 
 describe('demo displays (ADR-0041)', () => {

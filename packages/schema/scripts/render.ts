@@ -251,6 +251,13 @@ function renderSizesHeader(
     nowSeconds: number;
     minSpeed: number;
   },
+  race: {
+    linePercent: number;
+    lineWidths: number;
+    buttonLines: number;
+    minButton: number;
+    minBody: number;
+  },
 ): string {
   return [
     `// ${GENERATED_NOTE}`,
@@ -389,6 +396,14 @@ function renderSizesHeader(
     `inline constexpr double SAILING_DEADBAND = ${sailing.deadband.toFixed(1)};`,
     `inline constexpr double SAILING_NOW_SECONDS = ${sailing.nowSeconds.toFixed(1)};`,
     `inline constexpr double SAILING_MIN_SPEED = ${sailing.minSpeed.toFixed(2)};`,
+    '',
+    "// Race timer (ADR-0063): the rows' font as the sailing tiles', a button row BUTTON_LINES / 10 line",
+    "// heights and at least MIN_BUTTON, and the countdown's least height before a row is dropped.",
+    `inline constexpr int RACE_LINE_PERCENT = ${race.linePercent};`,
+    `inline constexpr int RACE_LINE_WIDTHS = ${race.lineWidths};`,
+    `inline constexpr int RACE_BUTTON_LINES = ${race.buttonLines};`,
+    `inline constexpr int RACE_MIN_BUTTON = ${race.minButton};`,
+    `inline constexpr int RACE_MIN_BODY = ${race.minBody};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -653,6 +668,7 @@ export async function renderAll(): Promise<Record<string, string>> {
     HVAC_MAX_STEPS,
     FONT_FIT,
     SAILING_FIT,
+    RACE_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
   const { WEATHER_ICON_NAMES, WEATHER_ICONS } = await import('../src/weather.js');
@@ -694,6 +710,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       HVAC_MAX_STEPS,
       FONT_FIT,
       SAILING_FIT,
+      RACE_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
       WIND_ROSE_FIT,
@@ -719,6 +736,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       HVAC_MAX_STEPS,
       FONT_FIT,
       SAILING_FIT,
+      RACE_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
     '../../firmware/components/esphelm_runtime/esphelm_engine_shapes.h': engineShapes,

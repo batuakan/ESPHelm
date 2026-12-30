@@ -96,9 +96,13 @@ lv_obj_t *make_history_mark(lv_obj_t *parent, const Colors &c) {
 
 void tile_types(std::vector<const char *> &out, bool psram) {
   for (const char *t : {"value", "gauge", "bar", "switch", "position", "wind_rose", "autopilot", "graph",
-                        "heading_tape", "clock", "engine", "alarms", "battery", "weather", "forecast", "tide",
-                        "performance", "tack", "hvac"})
+                        "heading_tape", "clock", "engine", "alarms", "battery"})
     out.push_back(t);
+#ifdef USE_ESPHELM_EXTRA_TILES
+  // The specialist tiles, left out where the flash is full (extra_tiles: false, ADR-0064).
+  for (const char *t : {"weather", "forecast", "tide", "performance", "tack", "hvac", "race_timer"})
+    out.push_back(t);
+#endif
   // Chart tiles keep their map tiles in PSRAM (ADR-0030).
   if (psram)
     out.push_back("chart");
@@ -133,6 +137,7 @@ std::unique_ptr<Widget> make_tile_widget(lv_obj_t *cell, const esphelm::Tile &ti
       return make_alarms_widget(cell, tile, env);
     case esphelm::TileType::BATTERY:
       return make_battery_widget(cell, tile, env);
+#ifdef USE_ESPHELM_EXTRA_TILES  // ADR-0064
     case esphelm::TileType::WEATHER:
       return make_weather_widget(cell, tile, env);
     case esphelm::TileType::FORECAST:
@@ -145,6 +150,9 @@ std::unique_ptr<Widget> make_tile_widget(lv_obj_t *cell, const esphelm::Tile &ti
       return make_tack_widget(cell, tile, env);
     case esphelm::TileType::HVAC:
       return make_hvac_widget(cell, tile, env);
+    case esphelm::TileType::RACE_TIMER:
+      return make_race_widget(cell, tile, env);
+#endif
     case esphelm::TileType::ENGINE:
       // Like the rose, it sits on the page background, as on the legacy engine page.
       lv_obj_set_style_bg_color(cell, env.colors.background, LV_PART_MAIN);

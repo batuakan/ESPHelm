@@ -103,6 +103,7 @@ build_module() {
     "$ROOT/firmware/components/esphelm_runtime/widget_base.cpp"
     "$ROOT/firmware/components/esphelm_runtime/value_history.cpp"
     "$ROOT/firmware/components/esphelm_runtime/alarms.cpp"
+    "$ROOT/firmware/components/esphelm_runtime/race_timer.cpp"
     "$ROOT/firmware/components/esphelm_runtime/chart_store.cpp"
     "$ROOT/firmware/components/$tiles"/*.cpp
   )
@@ -110,7 +111,7 @@ build_module() {
   em++ -Os -std=gnu++20 -fno-exceptions "${PREFIX_MAP[@]}" \
     -DLV_CONF_H=1 "-DLV_CONF_PATH=\"$out/lv_conf.h\"" -DLV_KCONFIG_IGNORE -I"$lvgl" \
     -I"$out/inc" -I"$json/src" -I"$ROOT/firmware/components/esphelm_runtime" \
-    -DUSE_LVGL_FONT -DUSE_ESPHELM_CHARTS $extra -Wno-c++11-narrowing \
+    -DUSE_LVGL_FONT -DUSE_ESPHELM_CHARTS -DUSE_ESPHELM_EXTRA_TILES $extra -Wno-c++11-narrowing \
     "${cpp[@]}" "$out"/obj/*.o -o "$DEST/$name.js" \
     -sMODULARIZE=1 -sEXPORT_ES6=1 -sEXPORT_NAME=EsphelmPreview -sENVIRONMENT=web,node \
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=16MB \

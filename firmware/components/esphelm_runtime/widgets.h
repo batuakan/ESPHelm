@@ -27,6 +27,7 @@
 #include "layout_model.h"
 #include "esphelm_forecast.h"
 #include "esphelm_tide.h"
+#include "race_timer.h"
 #include "value_history.h"
 
 namespace esphome {
@@ -168,6 +169,14 @@ struct WidgetEnv {
   const esphelm::tide::Store *tide{nullptr};
   /// The fingers on the touchscreen (chart pinch, ADR-0059); null without a touchscreen.
   const Fingers *fingers{nullptr};
+  /// The display's race start timer (ADR-0063): signalk-racer's countdown, drawn by race_timer
+  /// tiles. Lives as long as the runtime.
+  esphelm::RaceTimer *race{nullptr};
+  /// A race timer button (sync, reset, minus, plus, boat, pin): the runtime sends it to signalk-racer.
+  std::function<void(const std::string &command)> race_command;
+  /// Whether the display has a touchscreen (`touch:` in the YAML); without one, buttons a tile
+  /// can't offer otherwise are left out.
+  bool touch{true};
 };
 
 class Widget {

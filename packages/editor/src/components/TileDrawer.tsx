@@ -85,10 +85,12 @@ import {
   PERFORMANCE_DEFAULTS,
   PERFORMANCE_ZONES,
   TACK_DEFAULTS,
+  RACE_DISTANCE_UNITS,
   SAILING_SPEED_UNITS,
   SAILING_DISTANCE_UNITS,
   type PerformanceTile,
   type TackTile,
+  type RaceTimerTile,
 } from '@esphelm/schema';
 import type { ChartInfo, PathInfo } from '../api';
 import { preferredUnit } from '../format';
@@ -1594,6 +1596,56 @@ function TackFields(
   );
 }
 
+function RaceFields(
+  props: Common & {
+    tile: RaceTimerTile;
+    onChange(patch: Patch): void;
+    onConfig(patch: Patch): void;
+  },
+) {
+  const { tile, onChange } = props;
+  return (
+    <>
+      <p className="hint">
+        For the{' '}
+        <a href="https://github.com/gregw/signalk-racer" target="_blank" rel="noreferrer">
+          signalk-racer
+        </a>{' '}
+        plugin, which keeps the start timer and the line: Start, Sync, -1 / +1 min and Reset drive
+        its countdown, and the race time counts up after the gun. Sail to each end of the start line
+        and press <em>Boat end</em> or <em>Pin end</em> on the display: signalk-racer sets that end
+        at the bow, and the display shows its distance and time to the line, time to burn and line
+        bias. The countdown&apos;s length is a signalk-racer setting.
+      </p>
+      <label className="field">
+        <span>Distance</span>
+        <select
+          value={tile.distanceUnit ?? 'm'}
+          onChange={(e) =>
+            onChange({ distanceUnit: e.target.value === 'm' ? undefined : e.target.value })
+          }
+          aria-label="Distance unit"
+        >
+          {RACE_DISTANCE_UNITS.map((u) => (
+            <option key={u} value={u}>
+              {UNITS[u].label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={tile.sound ?? true}
+          onChange={(e) => onChange({ sound: e.target.checked ? undefined : false })}
+          aria-label="Beep the countdown"
+        />
+        Beep the countdown (displays with a speaker)
+      </label>
+    </>
+  );
+}
+
 function TideFields(
   props: Common & { tile: TideTile; sizeHint?: string; onChange(patch: Patch): void },
 ) {
@@ -2824,6 +2876,8 @@ export function TileDrawer(
         ? tile.label || 'Performance'
         : tile.type === 'tack'
         ? 'Tack helper'
+        : tile.type === 'race_timer'
+        ? 'Race timer'
         : tile.type === 'hvac'
         ? tile.label || 'Heating'
         : tile.label ||
@@ -2914,6 +2968,15 @@ export function TileDrawer(
         />
       ) : tile.type === 'tack' ? (
         <TackFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          onChange={onChange}
+          onConfig={props.onConfig}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'race_timer' ? (
+        <RaceFields
           tile={tile}
           paths={props.paths}
           values={props.values}
