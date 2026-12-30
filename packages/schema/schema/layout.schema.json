@@ -705,6 +705,19 @@
                           "pattern": "^[\\x20-\\x7E\\u00B0]*$",
                           "errorCode": "INVALID_LABEL",
                           "description": "Printable ASCII plus the degree sign (U+00B0)."
+                        },
+                        "style": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "toggle"
+                            },
+                            {
+                              "type": "string",
+                              "const": "button"
+                            }
+                          ],
+                          "description": "toggle (default): a caption, a toggle and on/off; button: the whole tile is the button, its label on it and a status LED in the corner (ADR-0065)."
                         }
                       },
                       "additionalProperties": false

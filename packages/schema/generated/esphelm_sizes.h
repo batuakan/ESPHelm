@@ -135,6 +135,16 @@ inline constexpr double SAILING_DEADBAND = 2.0;
 inline constexpr double SAILING_NOW_SECONDS = 30.0;
 inline constexpr double SAILING_MIN_SPEED = 0.25;
 
+// Switch buttons (ADR-0065): the label's most lines and its line height's most % of the tile's
+// height; the LED's diameter as a % of the tile's
+// shorter side and its least and most px; its blink while a tap waits for confirmation.
+inline constexpr int SWITCH_BUTTON_MAX_LINES = 3;
+inline constexpr int SWITCH_BUTTON_MAX_LINE_PERCENT = 24;
+inline constexpr int SWITCH_BUTTON_LED_PERCENT = 12;
+inline constexpr int SWITCH_BUTTON_LED_MIN = 8;
+inline constexpr int SWITCH_BUTTON_LED_MAX = 22;
+inline constexpr int SWITCH_BUTTON_BLINK_MS = 400;
+
 // Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.
 inline constexpr int SERVER_ZONES_MAX_PER_PATH = 16;
 

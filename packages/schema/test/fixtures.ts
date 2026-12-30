@@ -473,3 +473,19 @@ export interface HvacCases {
 export const HVAC_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'hvac.cases.json'), 'utf8'),
 ) as HvacCases;
+/** Switch buttons (ADR-0065), shared by switchButton.ts and esphelm_switch.h. */
+export interface SwitchButtonCases {
+  text: { label: string | null; path: string; expected: string }[];
+  led: {
+    online: boolean;
+    known: boolean;
+    on: boolean;
+    pending: boolean;
+    failed: boolean;
+    expected: 'unknown' | 'off' | 'on' | 'pending' | 'failed';
+  }[];
+}
+
+export const SWITCH_BUTTON_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'switch-button.cases.json'), 'utf8'),
+) as SwitchButtonCases;

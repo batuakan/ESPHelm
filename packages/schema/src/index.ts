@@ -13,6 +13,7 @@ export * from './forecast.js';
 export * from './tide.js';
 export * from './sailing.js';
 export * from './hvac.js';
+export * from './switchButton.js';
 export * from './engine.js';
 export * from './svgPath.js';
 export * from './valueZones.js';

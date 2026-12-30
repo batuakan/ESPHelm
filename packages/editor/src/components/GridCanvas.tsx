@@ -209,6 +209,7 @@ export function GridCanvas(props: Props) {
             gesture?.id === tile.id && preview ? 'dragging' : '',
             props.supported.has(tile.type) ? '' : 'unsupported',
             `tile-type-${tile.type}`,
+            tile.type === 'switch' && tile.style === 'button' ? 'switch-button-tile' : '',
           ];
           const text = props.textSize?.(tile);
           return (
@@ -236,7 +237,8 @@ export function GridCanvas(props: Props) {
                 tile.type === 'forecast' ||
                 tile.type === 'tide' ||
                 tile.type === 'performance' ||
-                tile.type === 'tack'
+                tile.type === 'tack' ||
+                (tile.type === 'switch' && tile.style === 'button')
                   ? ''
                   : tile.type === 'clock'
                     ? [tile.label, tile.utc ? 'UTC' : ''].filter(Boolean).join(' ')

@@ -242,7 +242,8 @@ function newTile(
     case 'bar':
       return { type, ...place, path: '', min: 0, max: 100 };
     case 'switch':
-      return { type, ...place, path: '' };
+      // The whole tile as a button with a status LED (ADR-0065); `toggle` is the older look.
+      return { type, ...place, path: '', style: 'button' };
     case 'position':
       // navigation.position by default, so it shows the boat's position at once.
       return { type, ...place, label: 'Position' };

@@ -279,9 +279,33 @@ export const SwitchTile = Type.Object(
     ...Placement,
     path: SkPath,
     label: Type.Optional(Label),
+    style: Type.Optional(
+      Type.Union([Type.Literal('toggle'), Type.Literal('button')], {
+        description:
+          'toggle (default): a caption, a toggle and on/off; button: the whole tile is the button, ' +
+          'its label on it and a status LED in the corner (ADR-0065).',
+      }),
+    ),
   },
   { additionalProperties: false },
 );
+
+/**
+ * Switch buttons (ADR-0065): the label's font is the largest of the display's, its line height at
+ * most `maxLinePercent` % of the tile's height (so a panel of buttons reads evenly), that fits the
+ * tile in at most `maxLines` lines without breaking a word (the cap never rules out the smallest
+ * font; when nothing fits, the smallest, a word too wide cut with "..."); the
+ * status LED's diameter is `ledPercent` % of the tile's shorter side, from `ledMin` to `ledMax`
+ * px, inset by half of it; while a tap waits for confirmation it blinks every `blinkMs`.
+ */
+export const SWITCH_BUTTON_FIT = {
+  maxLines: 3,
+  maxLinePercent: 24,
+  ledPercent: 12,
+  ledMin: 8,
+  ledMax: 22,
+  blinkMs: 400,
+} as const;
 
 /**
  * GPS position: latitude over longitude, as text in one of the POSITION_FORMATS (position.ts

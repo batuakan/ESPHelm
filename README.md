@@ -140,7 +140,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 | **Value** | One number with its label and unit | A fixed colour or colours by thresholds; the text grows and shrinks with the tile; tap for its history graph | ✓ |
 | **Gauge** | A value on an arc | Coloured zones; can be centre zero (rudder, heel, rate of turn) | ✓ |
 | **Bar** | A value as a filled bar | Coloured zones; can be centre zero (e.g. battery current: red to port, green to starboard, or plus and minus) | ✓ |
-| **Switch** | A button for a SignalK switch | Sends a SignalK PUT; shows the switch's state | |
+| **Switch** | A button for a SignalK switch | The whole tile as a button with its label and a status light (green on, amber while waiting for the switch to answer, red when it didn't), or a classic toggle; sends a SignalK PUT | |
 | **Position** | GPS position as text | Four formats | ✓ |
 | **Wind rose** | Apparent and true wind around a compass card | Up to seven values of your choice; laylines for both tacks upwind and downwind (from a polar plugin or angles you set), the bearing to the next waypoint and the polar's target angle | ✓ |
 | **Heading tape** | A compass strip that scrolls with the heading | Markers for COG, the next waypoint and the autopilot target | ✓ |

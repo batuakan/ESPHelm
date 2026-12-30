@@ -309,6 +309,8 @@ struct Tile {
   // gauge / bar: centred on zero, filled from zero to the value (ADR-0023)
   bool center_zero{false};
   center_zero::Sides sides{center_zero::Sides::PORT_STARBOARD};
+  // switch: the whole tile as a button with a status LED, else a toggle (ADR-0065)
+  bool switch_button{false};
   // position (data.path defaults to navigation.position; data.decimals -1 = the format's default)
   position::Format position_format{position::Format::DDM};
   // wind_rose; shared so that copying a layout stays cheap and other tiles stay small
