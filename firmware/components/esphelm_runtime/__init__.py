@@ -48,7 +48,8 @@ def _rtttl(value):
     return value
 
 
-# Default tunes (RTTTL), replaceable in the YAML (ADR-0033). The click is one very short high note;
+# Default tunes (RTTTL), replaceable in the YAML (ADR-0033); their order is SoundPlayer's tune
+# index. The click is one very short high note;
 # the alarm levels rise in urgency, and the tune of `alarm` and `emergency` repeats until acknowledged.
 SOUND_TUNES = {
     CONF_CLICK: "click:d=32,o=7,b=250:c",
@@ -56,6 +57,11 @@ SOUND_TUNES = {
     "warn": "warn:d=8,o=6,b=180:a,p,a",
     "alarm": "alarm:d=8,o=6,b=200:c7,p,c7,p,c7",
     "emergency": "emergency:d=16,o=6,b=220:c7,g,c7,g,c7,g,c7,g",
+    # The race timer's countdown (ADR-0063): a short beep every 10 s in the last minute and every
+    # second in the last 10, a long one at each minute, and the gun.
+    "race_short": "race_short:d=16,o=6,b=200:a",
+    "race_long": "race_long:d=4,o=6,b=200:a",
+    "race_gun": "race_gun:d=1,o=6,b=120:a",
 }
 
 # LVGL features the core needs: the page grid, footer, alarm banner, settings panel and history

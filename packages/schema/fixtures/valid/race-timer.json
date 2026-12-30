@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "id": "race-timer",
+  "name": "A race timer with every field",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "race",
+      "title": "Race",
+      "grid": {
+        "cols": 2,
+        "rows": 2
+      },
+      "tiles": [
+        {
+          "type": "race_timer",
+          "id": "r",
+          "x": 0,
+          "y": 0,
+          "w": 2,
+          "h": 2,
+          "distanceUnit": "m",
+          "sound": true
+        }
+      ]
+    }
+  ]
+}

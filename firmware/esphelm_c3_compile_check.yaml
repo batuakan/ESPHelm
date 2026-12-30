@@ -70,8 +70,11 @@ lvgl:
             width: 100%
             height: 100%
 
-# The tiles this display renders (ADR-0035): the colour tile set.
+# The tiles this display renders (ADR-0035): the colour tile set without its specialist tiles
+# (weather, forecast, tide, performance, tack, hvac, race timer), which don't fit in the flash
+# with the rest (ADR-0064).
 esphelm_tiles_color:
+  extra_tiles: false
 
 esphelm_runtime:
   container: esphelm_container

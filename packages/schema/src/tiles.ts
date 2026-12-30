@@ -1387,6 +1387,48 @@ export const TACK_DEFAULTS = {
   fixedGybe: WIND_ROSE_TACK.gybe.fixed,
 } as const;
 
+/** The distance units a race timer can show (ADR-0063): start lines are a few hundred metres. */
+export const RACE_DISTANCE_UNITS = ['m', 'ft'] as const;
+export const RaceDistanceUnit = Type.Union(RACE_DISTANCE_UNITS.map((u) => Type.Literal(u)));
+
+/**
+ * Race start timer (ADR-0063), for the signalk-racer plugin: its countdown with Start, Sync (to the
+ * nearest minute), −1 / +1 min and Reset, counting the race time up after the gun; beeps on a
+ * display with a speaker unless `sound` is false. Boat end / Pin end set the start line's ends at
+ * the bow (signalk-racer keeps them), and signalk-racer's distance and time to the line, time to
+ * burn and line bias show below. The countdown's length is signalk-racer's setting. No paths: the
+ * tile reads signalk-racer's `navigation.racing.*` (RACE_PATHS in race.ts). The countdown belongs
+ * to the display, not the tile: every race timer on it shows the same, and it keeps counting while
+ * the server is away. race.ts defines the text; the firmware mirrors it.
+ */
+export const RaceTimerTile = Type.Object(
+  {
+    type: Type.Literal('race_timer'),
+    ...Placement,
+    distanceUnit: Type.Optional(RaceDistanceUnit),
+    sound: Type.Optional(
+      Type.Boolean({
+        description: 'Beep the countdown on a display with a speaker. Absent: true.',
+      }),
+    ),
+  },
+  { additionalProperties: false },
+);
+
+/**
+ * How a race timer shares its content height (ADR-0063), in device pixels: the rows' font is the
+ * largest at most `linePercent` % of the height whose line height fits `lineWidths` times in the
+ * width; a button row is `buttonLines` / 10 line heights, at least `minButton`; rows are dropped
+ * while the countdown's band would be under `minBody`. Generated into esphelm_sizes.h.
+ */
+export const RACE_FIT = {
+  linePercent: 9,
+  lineWidths: 14,
+  buttonLines: 18,
+  minButton: 30,
+  minBody: 40,
+} as const;
+
 /** Every grid tile type, keyed by its `type` value. Used by the validator to dispatch. */
 export const TILE_TYPES = {
   value: ValueTile,
@@ -1409,6 +1451,7 @@ export const TILE_TYPES = {
   performance: PerformanceTile,
   tack: TackTile,
   hvac: HvacTile,
+  race_timer: RaceTimerTile,
 } as const;
 export type TileType = keyof typeof TILE_TYPES;
 
@@ -1439,6 +1482,7 @@ export const Tile = Type.Union([
   PerformanceTile,
   TackTile,
   HvacTile,
+  RaceTimerTile,
 ]);
 export type ValueTile = Type.Static<typeof ValueTile>;
 export type GaugeTile = Type.Static<typeof GaugeTile>;
@@ -1460,4 +1504,5 @@ export type TideTile = Type.Static<typeof TideTile>;
 export type PerformanceTile = Type.Static<typeof PerformanceTile>;
 export type TackTile = Type.Static<typeof TackTile>;
 export type HvacTile = Type.Static<typeof HvacTile>;
+export type RaceTimerTile = Type.Static<typeof RaceTimerTile>;
 export type Tile = Type.Static<typeof Tile>;

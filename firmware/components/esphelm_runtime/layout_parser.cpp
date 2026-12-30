@@ -732,6 +732,8 @@ void check_weather(Checker &chk, JsonObjectConst obj, const std::string &ptr, We
 /// SAILING_DISTANCE_UNITS in the schema).
 const char *const SAILING_SPEED_UNITS[] = {"kn", "mps", "kmh", "mph"};
 const char *const SAILING_DISTANCE_UNITS[] = {"nmi", "km"};
+/// A race timer's distance units (RACE_DISTANCE_UNITS).
+const char *const RACE_DISTANCE_UNITS[] = {"m", "ft"};
 
 /// A tile's optional `config` object into `out` (its pointer in `cp`); false when absent or not an object.
 bool config_object(Checker &chk, JsonObjectConst obj, const std::string &ptr, JsonObjectConst &out, std::string &cp) {
@@ -875,6 +877,8 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::TACK;
   } else if (t != nullptr && std::strcmp(t, "hvac") == 0) {
     tile.type = TileType::HVAC;
+  } else if (t != nullptr && std::strcmp(t, "race_timer") == 0) {
+    tile.type = TileType::RACE_TIMER;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -1002,6 +1006,16 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
         tack->fixed_gybe = static_cast<int>(angle);
     }
     tile.tack = std::move(tack);
+    return;
+  }
+  if (tile.type == TileType::RACE_TIMER) {
+    // ADR-0063: a distance unit and sound; the countdown and the line are signalk-racer's.
+    auto race = std::make_shared<RaceTimerConfig>();
+    const int du = enum_field(chk, obj, ptr, "distanceUnit", false, RACE_DISTANCE_UNITS, 2);
+    if (du >= 0)
+      race->distance_unit = units::find_unit(RACE_DISTANCE_UNITS[du]);
+    bool_field(chk, obj, ptr, "sound", race->sound);
+    tile.race = std::move(race);
     return;
   }
   if (tile.type == TileType::ALARMS) {

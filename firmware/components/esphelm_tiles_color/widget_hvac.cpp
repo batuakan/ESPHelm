@@ -4,6 +4,10 @@
 //
 // Memory: about 20 LVGL objects (4 labels, a switch, 2 buttons with labels, 2 setpoint labels, up to
 // 4 mode buttons with labels) and a few strings; nothing is allocated per value update.
+#include "esphome/core/defines.h"
+
+#ifdef USE_ESPHELM_EXTRA_TILES  // extra_tiles: false leaves the tile out (ADR-0064)
+
 #include "widget_common.h"
 
 #include <algorithm>
@@ -601,3 +605,5 @@ std::unique_ptr<Widget> make_hvac_widget(lv_obj_t *cell, const esphelm::Tile &ti
 
 }  // namespace esphelm_runtime
 }  // namespace esphome
+
+#endif  // USE_ESPHELM_EXTRA_TILES

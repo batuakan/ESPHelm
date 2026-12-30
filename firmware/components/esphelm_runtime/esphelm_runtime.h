@@ -39,6 +39,7 @@
 #include "alarms.h"
 #include "chart_store.h"
 #include "display_prefs.h"
+#include "race_timer.h"
 #include "esphelm_apply_zones.h"
 #include "esphelm_mono.h"
 #include "esphelm_server_zones.h"
@@ -96,9 +97,7 @@ class EsphelmRuntime : public Component {
   void set_sound_speaker(speaker::Speaker *speaker) { this->sound_.set_speaker(speaker); }
 #endif
   /// 0: the touch click, 1..4: alert, warn, alarm, emergency.
-  void set_sound_tune(int index, const std::string &tune) {
-    this->sound_.set_tune(static_cast<esphelm::sound::Level>(index), tune);
-  }
+  void set_sound_tune(int index, const std::string &tune) { this->sound_.set_tune(index, tune); }
 #endif
 #ifdef USE_ESPHELM_OTA
   /// Firmware updates from the plugin (ADR-0036): `ota: - platform: esphelm_runtime`.
@@ -371,6 +370,20 @@ class EsphelmRuntime : public Component {
   // Brightness and day/night chosen on the display (ADR-0025), saved. A day/night choice is
   // dropped when the sun changes (autoTheme); any override when the layout brings other values.
   esphelm::DisplayPrefs prefs_;
+  // The race start timer (ADR-0063): signalk-racer's countdown followed by one RaceTimer per
+  // display, whatever page shows; `race_sound_` is whether the layout's race timers beep.
+  esphelm::RaceTimer race_;
+  bool race_sound_{true};
+  bool race_watched_{false};
+  uint32_t race_listeners_[2]{0, 0};
+  void tick_race_(uint32_t now);
+  bool page_has_race_() const;
+  /// Follows signalk-racer's countdown while the layout has a race timer.
+  void watch_race_();
+  void unwatch_race_();
+  /// A race timer button: start, sync (start when idle), reset, minus, plus, boat, pin; a PUT to
+  /// signalk-racer.
+  void race_command_(const std::string &command);
   std::string sun_path_;
   uint32_t sun_listener_{0};
   int applied_brightness_{-1};

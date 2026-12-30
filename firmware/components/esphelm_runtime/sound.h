@@ -27,9 +27,11 @@ class SoundPlayer {
 #ifdef USE_SPEAKER
   void set_speaker(speaker::Speaker *speaker) { this->speaker_ = speaker; }
 #endif
-  /// The RTTTL tune of a level (ALERT .. EMERGENCY), or the touch click (NONE).
-  void set_tune(esphelm::sound::Level level, const std::string &tune) {
-    this->tunes_[static_cast<int>(level)] = tune;
+  /// The RTTTL tune by index: the touch click (0), a level's (ALERT .. EMERGENCY, 1..4), the race
+  /// timer's short, long and gun beeps (5..7; ADR-0063). SOUND_TUNES in __init__.py, in order.
+  void set_tune(int index, const std::string &tune) {
+    if (index >= 0 && index < TUNES)
+      this->tunes_[index] = tune;
   }
 
   /// Volume in % (10..100), applied to the speaker (or rtttl's gain without one).
@@ -45,6 +47,9 @@ class SoundPlayer {
   /// A touch on something that reacts to it; skipped while an alarm tune plays or when off.
   /// `force`: play even with touch sounds off (the volume slider's preview).
   void click(bool force = false);
+  /// A race timer beep (ADR-0063): 0 short, 1 long, 2 the gun. Not when muted or while an alarm
+  /// tune plays (an alarm wins); it cuts a click short.
+  void race_beep(int which);
 
  protected:
   bool playing_() { return this->rtttl_ != nullptr && this->rtttl_->is_playing(); }
@@ -53,7 +58,8 @@ class SoundPlayer {
 #ifdef USE_SPEAKER
   speaker::Speaker *speaker_{nullptr};
 #endif
-  std::string tunes_[5];  // click, alert, warn, alarm, emergency
+  static constexpr int TUNES = 8;
+  std::string tunes_[TUNES];  // click, alert, warn, alarm, emergency, race short, long, gun
   bool touch_{true};
   bool muted_{false};
   int volume_{-1};

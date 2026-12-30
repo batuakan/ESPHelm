@@ -31,7 +31,8 @@
     "forecast",
     "tide",
     "performance",
-    "tack"
+    "tack",
+    "race_timer"
   ],
   "fonts": [
     "tiny",

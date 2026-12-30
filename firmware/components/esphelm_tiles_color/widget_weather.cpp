@@ -1,5 +1,9 @@
 // The weather tile (ADR-0054). Shared helpers: widget_common.h; text and rows: esphelm_weather.h;
 // icons: esphelm_weather_shapes.h, filled by esphelm_icon_raster.h.
+#include "esphome/core/defines.h"
+
+#ifdef USE_ESPHELM_EXTRA_TILES  // extra_tiles: false leaves the tile out (ADR-0064)
+
 #include "widget_common.h"
 
 #include <algorithm>
@@ -357,3 +361,5 @@ std::unique_ptr<Widget> make_weather_widget(lv_obj_t *cell, const esphelm::Tile 
 
 }  // namespace esphelm_runtime
 }  // namespace esphome
+
+#endif  // USE_ESPHELM_EXTRA_TILES

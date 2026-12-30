@@ -9,6 +9,7 @@ import {
   batteryDefaults,
   PERFORMANCE_DEFAULTS,
   TACK_DEFAULTS,
+  RACE_PATHS,
   type PerformanceTile,
   type TackTile,
   FORECAST_DEFAULTS,
@@ -190,6 +191,8 @@ export function tilePaths(tile: Tile): string[] {
   if (tile.type === 'engine') return [tile.path, ...Object.values(tile.slots).map((s) => s.path)];
   if (tile.type === 'battery') return batteryPaths(tile);
   if (tile.type === 'performance' || tile.type === 'tack') return sailingPaths(tile);
+  // signalk-racer's (ADR-0063): the preview follows its countdown and line.
+  if (tile.type === 'race_timer') return Object.values(RACE_PATHS);
   if (tile.type === 'weather') return weatherPaths(tile);
   if (tile.type === 'hvac') return hvacPathRefs(tile).map((r) => r.path);
   if (tile.type !== 'wind_rose') return [tile.path];
@@ -285,6 +288,9 @@ function newTile(
     case 'tack':
       // A polar plugin's paths and the course API's (ADR-0062), so they show something at once.
       return { type, ...place };
+    case 'race_timer':
+      // signalk-racer's paths, the same on every boat (ADR-0063): nothing to set.
+      return { type, ...place };
     case 'hvac':
       // The diesel heater's paths when the server has them (ADR-0053), else a power path to pick.
       return opts.hvacHeater
@@ -373,7 +379,9 @@ export function addTile(
                                   ? 'tack'
                                   : type === 'hvac'
                                     ? 'hvac'
-                                    : 'tile';
+                                    : type === 'race_timer'
+                                      ? 'race'
+                                      : 'tile';
   const id = nextId(usedIds(layout), prefix);
   const tile = newTile(type, id, cell, opts);
   const big =
@@ -383,7 +391,8 @@ export function addTile(
     type === 'engine' ||
     type === 'alarms' ||
     type === 'weather' ||
-    type === 'hvac';
+    type === 'hvac' ||
+    type === 'race_timer';
   if (big && fits(page, { ...cell, w: 2, h: 2 })) {
     tile.w = 2;
     tile.h = 2;
@@ -978,6 +987,8 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
           for (const [k, path] of Object.entries(sailingPathConfig(t)))
             add(path, ...at, 'config', k);
           return;
+        case 'race_timer':
+          return; // signalk-racer's paths, not the layout's (ADR-0063)
         case 'weather':
           for (const k of WEATHER_TEXT_PATHS) {
             const p = t[k];

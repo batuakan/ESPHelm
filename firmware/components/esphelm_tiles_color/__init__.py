@@ -15,7 +15,12 @@ DEPENDENCIES = ["esphelm_runtime"]
 # "image": lv_scale links against it for image needles.
 LVGL_FEATURES = ("scale", "line", "bar", "switch", "button", "image", "chart", "arc", "canvas")
 
-CONFIG_SCHEMA = cv.Schema({})
+CONF_EXTRA_TILES = "extra_tiles"
+
+# extra_tiles: false leaves the specialist tiles out (weather, forecast, tide, performance, tack,
+# hvac, race_timer; ADR-0064), for a board whose flash is full (the C3). The display then doesn't
+# list them in its hello, so the plugin refuses layouts with one and the editor doesn't offer them.
+CONFIG_SCHEMA = cv.Schema({cv.Optional(CONF_EXTRA_TILES, default=True): cv.boolean})
 
 
 def _enable_lvgl_features(config):
@@ -42,3 +47,5 @@ async def to_code(config):
             cg.add_build_flag(f"-DLV_USE_{feature.upper()}=1")
     # Chart tiles (ADR-0030): the core's map tile store and its worker are compiled in.
     cg.add_define("USE_ESPHELM_CHARTS")
+    if config[CONF_EXTRA_TILES]:
+        cg.add_define("USE_ESPHELM_EXTRA_TILES")

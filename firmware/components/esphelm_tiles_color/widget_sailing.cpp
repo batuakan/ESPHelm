@@ -1,5 +1,9 @@
 // The performance and tack tiles (ADR-0062). Shared helpers: widget_common.h; their values:
 // sailing_values.h.
+#include "esphome/core/defines.h"
+
+#ifdef USE_ESPHELM_EXTRA_TILES  // extra_tiles: false leaves the tile out (ADR-0064)
+
 #include "widget_common.h"
 
 #include <algorithm>
@@ -273,3 +277,5 @@ std::unique_ptr<Widget> make_tack_widget(lv_obj_t *cell, const esphelm::Tile &ti
 
 }  // namespace esphelm_runtime
 }  // namespace esphome
+
+#endif  // USE_ESPHELM_EXTRA_TILES
