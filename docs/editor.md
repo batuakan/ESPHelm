@@ -21,6 +21,7 @@ Web editor for display layouts (`packages/editor`, React 19 + Vite). It is built
    - **Templates** replaces *all* pages (and the theme) with a starter layout: Wind, Speeds, Energy, Engine, Switchboard, Autopilot, Passage (for black-and-white displays), or the denser *Sailing*, *Wind and engine* and *Helm* (rose and autopilot side by side) layouts for large displays (listed first when the display's shorter side is at least 600 px). It asks first.
    - **Share** (ADR-0027):
      - **Export file:** downloads the layout as `esphelm-<name>.json` (plain layout v1, including changes not yet sent).
+     - **Picture of all pages (PNG)** (ADR-0066): one image of every page as the editor shows it, live values, charts and graphs included. Each page sits in a display bezel with its title, three to a row, under the layout's name, and the file is `<name>-pages.png`. The editor steps through the pages for a moment while it makes the picture, then returns to the page it showed. Only offered when the display's own drawing is shown.
      - **Import file…:** replaces all pages, the theme and the settings with a file's. The layout keeps this display's id and name, and nothing is sent until *Save & send*.
        - A file that isn't a valid layout is refused, with its first errors.
        - Paths and charts this server doesn't have are then listed with a picker each. A replacement applies to every use; *Keep as is* skips them.
@@ -174,6 +175,7 @@ The page in the middle is drawn by the firmware itself: its layout parser, rende
     - *Helm (large display)*: the autopilot gets its buttons (size hint), WIND unticked, and the display downloads it without WIND
     - a chart page with the test chart of a charts stand-in: tiles in the preview around the sample-data position, a value added beside the chart, and the display downloads the chart tile and the value
     - an engine tile on a new page: a faint *+* in each of its four empty corners, and the bottom-right one (beside the resize handle) opens that corner in the drawer
+    - the picture of all pages: a PNG of the size the page count and screen give, with the chart and graph previews copied in, and the editor back on its page afterwards
     - sharing: a second display; *Export file* downloads exactly the layout the display gets; a file with a path the server lacks is imported on the second display, the path replaced in the list, and the display gets it under its own id; *Link* gives both displays one layout and *Make a separate copy* separates them again
     - rotation: the display says hello as a 1280×800 panel that can turn; the editor follows without a reload with a wider preview (`17-desktop-landscape`); *Display settings → Mounted → 90°* previews 800×1280 at once, fitting the window (`18-desktop-portrait`), and *Save & send* puts `settings.rotation: 90` in the layout; linking a square display to it warns
     - phone: tile drawer, and a tap on a rose slot opens that slot in the drawer

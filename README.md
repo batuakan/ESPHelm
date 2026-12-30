@@ -106,6 +106,12 @@ Layouts can be shared: export one as a file and import it on another display, or
  <img width="800px" src="/docs/images/editor-share.png">
 </p>
 
+*Share → Picture of all pages* downloads one image of every page, in display bezels with their names, to post or show off:
+
+<p align="center">
+ <img width="800px" src="/docs/images/editor-pages-picture.png">
+</p>
+
 A display mounted sideways or upside down is set up in the editor (*Display settings → Mounted*): the display turns its picture and touch, and you design the pages for the turned screen. A portrait display gets a tall canvas, a landscape one a wide canvas.
 
 <p align="center">
@@ -177,6 +183,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 - **Pages:** as many as you like, with page buttons in the footer; tap the page name for a list of them all.
 - **Templates** porting the original apps (wind, speeds, energy, engine, switchboard, autopilot, chart), and denser layouts for 720×720 displays.
 - **Sharing:** export a layout as a file and import it on any display, here or on another boat, with a list to replace the SignalK paths and charts that server doesn't have. Displays on one boat can copy another's layout, or link to it so both show one layout.
+- **A picture of every page:** *Share → Picture of all pages* downloads one PNG of the layout's pages in display bezels, with their live values, charts and graphs, to post or show off.
 - **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size.
 - **Resolution agnostic:** layouts are grids, so the same layout works on 480×480 and 720×720.
 - **Try it without a display:** demo displays (480×480, 720×720, 480×320, 400×300 black and white, and a small one without PSRAM) let you design with your boat's live values before you have one. Turn them off in the plugin's settings.

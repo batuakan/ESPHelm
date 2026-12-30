@@ -2459,6 +2459,9 @@ button.link {
   padding: 0;
   gap: 0;
   overflow: hidden;
+  /* Never squashed by a short window (the page column scrolls instead): the screen keeps the
+     display's shape, and the grid over it the display's cells. */
+  flex-shrink: 0;
 }
 .display-screen {
   position: relative;

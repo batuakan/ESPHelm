@@ -5,6 +5,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -77,6 +78,7 @@ import { SettingsDrawer } from './components/SettingsDrawer';
 import { GridCanvas, type NewTileDrag } from './components/GridCanvas';
 import { DisplayCanvas, type CanvasState } from './components/DisplayCanvas';
 import { pickModule } from './preview/displayPreview';
+import { capturePage, composePicture, downloadCanvas, pictureFileName, type PicturePage } from './picture';
 import { LayoutBar } from './components/LayoutBar';
 import { PageTabs, pageWidgets } from './components/PageTabs';
 import { ImportConfirm, RemapDialog } from './components/ShareDialogs';
@@ -161,6 +163,14 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
   const [newTileDrag, setNewTileDrag] = useState<NewTileDrag | null>(null);
   // The display's own drawing of the page (ADR-0048), when a module draws like this display.
   const [canvasState, setCanvasState] = useState<CanvasState>({ kind: 'loading' });
+  // The picture of every page (ADR-0066): each canvas state counted, so it can wait for a page.
+  const canvasSeq = useRef<{ n: number; state: CanvasState }>({ n: 0, state: { kind: 'loading' } });
+  const onCanvasState = useCallback((state: CanvasState) => {
+    canvasSeq.current = { n: canvasSeq.current.n + 1, state };
+    setCanvasState(state);
+  }, []);
+  const screenRef = useRef<HTMLDivElement>(null);
+  const [picturing, setPicturing] = useState(false);
   // Layout files (ADR-0027): a checked file waiting for "Replace", then what to remap.
   const [pendingImport, setPendingImport] = useState<{ layout: Layout; name: string; unsupported: string[] } | null>(
     null,
@@ -491,6 +501,75 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     setStatus({ kind: 'ok', text: `Exported ${fileName}.` });
   };
 
+  /**
+   * A picture of every page (ADR-0066): shows each page in turn, copies the display's drawing with
+   * the chart and graph previews over it, then lays them out in bezels and downloads one PNG.
+   */
+  const downloadPicture = async () => {
+    if (!layout || picturing) return;
+    const back = { page: index, selection };
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const frames = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+    setPicturing(true);
+    setSettingsOpen(false);
+    const pages: PicturePage[] = [];
+    let failed = 0;
+    let drawn = index;
+    try {
+      for (let i = 0; i < layout.pages.length; i++) {
+        setStatus({ kind: 'info', text: `Making the picture: page ${i + 1} of ${layout.pages.length}…` });
+        const seen = canvasSeq.current.n;
+        showPage(i);
+        // Another page than the one drawn: wait for the display's code to draw it (a new state).
+        if (i !== drawn) {
+          for (let t = 0; canvasSeq.current.n === seen; t++) {
+            if (t > 100) throw new Error('the page took too long to draw');
+            await sleep(50);
+          }
+          drawn = i;
+        }
+        const state = canvasSeq.current.state;
+        if (state.kind === 'refused') throw new Error(`page ${i + 1} is refused by the display: ${state.error}`);
+        if (state.kind !== 'ready') throw new Error(`page ${i + 1} could not be drawn`);
+        // Chart map tiles and server history load after the page is shown.
+        await frames();
+        await sleep(700);
+        const screen = screenRef.current?.querySelector<HTMLCanvasElement>('canvas.display-canvas');
+        if (!screen) throw new Error('the display drawing is not shown');
+        const overlays = Array.from(
+          screenRef.current?.querySelectorAll<HTMLElement>('.over-canvas .tile:is(.tile-type-chart, .tile-type-graph)') ?? [],
+        );
+        const shot = await capturePage(screen, overlays);
+        failed += shot.failed;
+        const p = layout.pages[i]!;
+        pages.push({ title: p.title ?? `Page ${i + 1}`, screen: shot.canvas });
+      }
+      const name = layout.name ?? (device ? displayName(device) : 'ESPHelm');
+      const board = device ? `${displayName(device) === name ? device.hello.board : displayName(device)} · ` : '';
+      const picture = composePicture(
+        pages,
+        display.width,
+        display.height,
+        name,
+        `${board}${display.width}×${display.height} · ${pages.length} page${pages.length === 1 ? '' : 's'}`,
+        mono ? 'day' : layout.theme,
+      );
+      const fileName = pictureFileName(name);
+      await downloadCanvas(picture, fileName);
+      setStatus({
+        kind: 'ok',
+        text:
+          `Saved ${fileName}.` +
+          (failed > 0 ? ` This browser could not copy ${failed} chart or graph preview(s); they show the display's drawing.` : ''),
+      });
+    } catch (e) {
+      setStatus({ kind: 'error', text: `No picture: ${e instanceof Error ? e.message : String(e)}` });
+    } finally {
+      showPage(back.page, back.selection);
+      setPicturing(false);
+    }
+  };
+
   const importFile = async (file: File) => {
     if (!layout) return;
     // A large file isn't read at all (parseImport checks the size of what it is given too).
@@ -766,6 +845,9 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
                 sharedWith,
                 dirty,
                 onExport: exportLayout,
+                ...(previewModule && canvasState.kind !== 'failed'
+                  ? { onPicture: () => void downloadPicture(), picturing }
+                  : {}),
                 onImportFile: (f) => void importFile(f),
                 onCopyFrom: (id) => void copyFrom(id),
                 onLinkTo: (id) => void linkTo(id),
@@ -910,6 +992,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
             >
               {previewModule && grid && canvasState.kind !== 'failed' && (
                 <div
+                  ref={screenRef}
                   className={overCanvas ? 'display-screen' : 'display-screen hidden'}
                   style={{ aspectRatio: `${display.width} / ${display.height}` }}
                 >
@@ -926,7 +1009,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
                     sound={device?.hello.capabilities.sound === true}
                     forecast={serverForecast.forecast}
                     tide={serverTide.tide}
-                    onState={setCanvasState}
+                    onState={onCanvasState}
                   />
                   {overCanvas && renderGrid(overCanvas)}
                 </div>
