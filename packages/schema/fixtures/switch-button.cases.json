@@ -1,0 +1,26 @@
+{
+  "description": "Switch buttons (ADR-0065): the text a switch shows as a button and its status LED. switchButtonText() in src/switchButton.ts and esphelm_switch.h in the firmware must both reproduce these.",
+  "text": [
+    { "label": "Boiler 230V", "path": "electrical.switches.boiler.state", "expected": "Boiler 230V" },
+    { "label": "  AIS TX ", "path": "electrical.switches.ais.state", "expected": "AIS TX" },
+    { "label": "", "path": "electrical.switches.anchorLight.state", "expected": "Anchor light" },
+    { "label": null, "path": "electrical.switches.bilgePump.state", "expected": "Bilge pump" },
+    { "label": null, "path": "electrical.switches.AIS.state", "expected": "AIS" },
+    { "label": null, "path": "electrical.switches.bank1.relay_2", "expected": "Relay 2" },
+    { "label": null, "path": "electrical.switches.deck-wash.value", "expected": "Deck wash" },
+    { "label": null, "path": "electrical.switches.light12.state", "expected": "Light 12" },
+    { "label": null, "path": "electrical.switches.navLightsUSB.state", "expected": "Nav lights USB" },
+    { "label": null, "path": "state", "expected": "State" },
+    { "label": null, "path": "a.__.state", "expected": "Switch" }
+  ],
+  "led": [
+    { "online": true, "known": true, "on": true, "pending": false, "failed": false, "expected": "on" },
+    { "online": true, "known": true, "on": false, "pending": false, "failed": false, "expected": "off" },
+    { "online": true, "known": false, "on": false, "pending": false, "failed": false, "expected": "unknown" },
+    { "online": false, "known": true, "on": true, "pending": false, "failed": false, "expected": "unknown" },
+    { "online": true, "known": true, "on": false, "pending": true, "failed": false, "expected": "pending" },
+    { "online": false, "known": false, "on": false, "pending": true, "failed": false, "expected": "pending" },
+    { "online": true, "known": true, "on": true, "pending": false, "failed": true, "expected": "failed" },
+    { "online": false, "known": true, "on": true, "pending": false, "failed": true, "expected": "unknown" }
+  ]
+}

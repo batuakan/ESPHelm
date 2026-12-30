@@ -277,6 +277,7 @@ const char *const CENTER_ZERO_SIDES[] = {"portStarboard", "plusMinus"};
 const char *const THEMES[] = {"day", "night", "dark"};
 // Same order as position::Format.
 const char *const POSITION_FORMATS[] = {"ddm", "dms", "dd", "decimal"};
+const char *const SWITCH_STYLES[] = {"toggle", "button"};
 const char *const VALUE_COLORS[] = {"blue", "green", "yellow", "orange", "red", "purple"};
 const char *const SLOT_NAMES[RoseConfig::MAX_SLOTS] = {"center1",  "center2",  "center3",   "topLeft",
                                                        "topRight", "bottomLeft", "bottomRight"};
@@ -1066,6 +1067,7 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
   if (tile.type == TileType::SWITCH) {
     string_field(chk, obj, ptr, "path", true, StrKind::PATH, tile.data.path);
     string_field(chk, obj, ptr, "label", false, StrKind::LABEL, tile.data.label);
+    tile.switch_button = enum_field(chk, obj, ptr, "style", false, SWITCH_STYLES, 2) == 1;
     return;
   }
   data_item_fields(chk, obj, ptr, tile.data);

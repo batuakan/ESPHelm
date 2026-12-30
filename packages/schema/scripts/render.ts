@@ -258,6 +258,14 @@ function renderSizesHeader(
     minButton: number;
     minBody: number;
   },
+  switchButton: {
+    maxLines: number;
+    maxLinePercent: number;
+    ledPercent: number;
+    ledMin: number;
+    ledMax: number;
+    blinkMs: number;
+  },
 ): string {
   return [
     `// ${GENERATED_NOTE}`,
@@ -404,6 +412,16 @@ function renderSizesHeader(
     `inline constexpr int RACE_BUTTON_LINES = ${race.buttonLines};`,
     `inline constexpr int RACE_MIN_BUTTON = ${race.minButton};`,
     `inline constexpr int RACE_MIN_BODY = ${race.minBody};`,
+    '',
+    "// Switch buttons (ADR-0065): the label's most lines and its line height's most % of the tile's",
+    "// height; the LED's diameter as a % of the tile's",
+    '// shorter side and its least and most px; its blink while a tap waits for confirmation.',
+    `inline constexpr int SWITCH_BUTTON_MAX_LINES = ${switchButton.maxLines};`,
+    `inline constexpr int SWITCH_BUTTON_MAX_LINE_PERCENT = ${switchButton.maxLinePercent};`,
+    `inline constexpr int SWITCH_BUTTON_LED_PERCENT = ${switchButton.ledPercent};`,
+    `inline constexpr int SWITCH_BUTTON_LED_MIN = ${switchButton.ledMin};`,
+    `inline constexpr int SWITCH_BUTTON_LED_MAX = ${switchButton.ledMax};`,
+    `inline constexpr int SWITCH_BUTTON_BLINK_MS = ${switchButton.blinkMs};`,
     '',
     "// Zones read from SignalK metadata (ADR-0020): how many of a path's zones are used.",
     `inline constexpr int SERVER_ZONES_MAX_PER_PATH = ${serverZones.maxPerPath};`,
@@ -669,6 +687,7 @@ export async function renderAll(): Promise<Record<string, string>> {
     FONT_FIT,
     SAILING_FIT,
     RACE_FIT,
+    SWITCH_BUTTON_FIT,
   } = await import('../src/tiles.js');
   const { ENGINE_ARCS, ENGINE_GEOMETRY, ENGINE_ICONS } = await import('../src/engine.js');
   const { WEATHER_ICON_NAMES, WEATHER_ICONS } = await import('../src/weather.js');
@@ -711,6 +730,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       FONT_FIT,
       SAILING_FIT,
       RACE_FIT,
+      SWITCH_BUTTON_FIT,
     ),
     '../../firmware/components/esphelm_runtime/esphelm_sizes.h': renderSizesHeader(
       WIND_ROSE_FIT,
@@ -737,6 +757,7 @@ export async function renderAll(): Promise<Record<string, string>> {
       FONT_FIT,
       SAILING_FIT,
       RACE_FIT,
+      SWITCH_BUTTON_FIT,
     ),
     'generated/esphelm_engine_shapes.h': engineShapes,
     '../../firmware/components/esphelm_runtime/esphelm_engine_shapes.h': engineShapes,

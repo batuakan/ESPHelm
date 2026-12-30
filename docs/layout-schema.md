@@ -77,7 +77,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `value` | DataItem + `color?`, `zones?` (value zones), `history?` | big number + label + unit; the number coloured by a fixed colour or by value (below); a tap opens its history graph |
 | `gauge` | DataItem + `min`, `max`, `zones?`, `centerZero?`, `sides?` | round gauge with needle; centre zero below |
 | `bar` | DataItem + `min`, `max`, `zones?`, `orientation?` (`horizontal` / `vertical`), `centerZero?`, `sides?` | tank level, SoC; centre zero below |
-| `switch` | `path`, `label?` | boolean path: shows state, sends a PUT to the same path when tapped. Takes no `unit`. |
+| `switch` | `path`, `label?`, `style?` | boolean path: shows state, sends a PUT to the same path when tapped. Takes no `unit`. `style`: `toggle` (default) or `button`, see below |
 | `wind_rose` | `config?`, `slots`, `history?` | see below |
 | `autopilot` | `label?`, `modes?`, `config?` | see below |
 | `graph` | DataItem + `window?`, `min?`, `max?`, `zones?` (value zones) | line graph of the value's recent history, see below |
@@ -112,6 +112,19 @@ For values either side of zero: rudder angle, heel, rate of turn, battery curren
 { "type": "gauge", "id": "rudder", "x": 0, "y": 0, "w": 1, "h": 1,
   "path": "steering.rudderAngle", "unit": "deg180", "decimals": 0, "label": "Rudder",
   "min": -35, "max": 35, "centerZero": true }
+```
+
+### Switch buttons (ADR-0065)
+A switch tile with `"style": "button"` is one big button: the whole tile reacts to a tap, its text is on it and a status LED sits in the top right corner. Without `style` (or with `toggle`) it is a caption over a toggle, as before.
+
+- **Text:** the `label`, else a name made from the path (`switchButtonText()` in `src/switchButton.ts`, mirrored by `esphelm_switch.h`): the last part that isn't `state` or `value`, split into words ("electrical.switches.anchorLight.state" is "Anchor light", "…AIS.state" is "AIS").
+- **Size is the device's business** (`SWITCH_BUTTON_FIT`): the largest of the display's fonts, its line height at most 24 % of the tile's height but never ruling out the smallest (so a panel of buttons reads evenly), in which the text breaks at spaces into at most 3 lines; else the smallest font, a word too wide for the tile cut with "...". The text is always centred; small tiles keep less padding.
+- **LED** (`switchLed()`): green when on (and the tile tinted), dark when off, amber and blinking while a tap waits for the path to confirm it, red with "!" when it never did (5 s), a hollow ring when the state is unknown or the display is offline. At night all of these are reds.
+- **Offline,** a tap does nothing.
+
+```json
+{ "type": "switch", "id": "ais", "x": 0, "y": 0, "w": 1, "h": 1,
+  "path": "electrical.switches.ais.state", "label": "AIS TX", "style": "button" }
 ```
 
 ### Value tile colours (ADR-0016)

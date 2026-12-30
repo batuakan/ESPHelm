@@ -313,6 +313,9 @@ async function main(): Promise<void> {
       port: PORT,
       putEcho: [
         'electrical.switches.bilgePump.state',
+        // Switch buttons (9b3c); shoreLimit is left unanswered on purpose.
+        'electrical.switches.boiler.state',
+        'electrical.switches.anchorLight.state',
         // The hvac tile's heater (9b4); the fridge's target is left unanswered on purpose.
         'environment.inside.heater.on',
         'environment.inside.heater.mode',
@@ -1250,6 +1253,73 @@ async function main(): Promise<void> {
     fw.start();
     await fw.waitLog(/Sending hello/, 15000);
     await sleep(1000);
+    // 9b3d. Switch buttons (ADR-0065): a panel of switches as whole-tile buttons with long
+    //       labels, one named from its path and one with no value yet (a hollow LED), beside a
+    //       toggle; a tap turns the boiler on (green, the tile tinted); a tap the server never
+    //       confirms ends red with "!"; the night theme.
+    const switchButtons = fixture('valid/switch-buttons.json');
+    publish({
+      'electrical.switches.inverter.state': true,
+      'electrical.switches.shoreLimit.state': false,
+      'electrical.switches.boiler.state': false,
+      'electrical.switches.starterCharger.state': true,
+      'electrical.switches.AIS.state': true,
+      'electrical.switches.anchorLight.state': false,
+      'electrical.switches.deckWash.state': false,
+    });
+    await json('PUT', '/plugins/esphelm/api/layouts/switch-buttons', admin, switchButtons);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, {
+      layoutId: 'switch-buttons',
+    });
+    check(
+      'switch buttons: the layout renders',
+      await fw.waitLog(/Showing fetched layout "switch-buttons" \(1 pages/),
+    );
+    await sleep(1500); // subscribed
+    await fw.screenshot('99s-switch-buttons', shots);
+    writeFileSync(join(fw.workDir, 'esphelm_tap_request'), 's2');
+    check(
+      'switch buttons: a tap sends a PUT',
+      await fw.waitLog(/Put request: .*electrical\.switches\.boiler\.state.*true/),
+    );
+    writeFileSync(join(fw.workDir, 'esphelm_tap_request'), 's1');
+    check(
+      'switch buttons: an unconfirmed tap is flagged',
+      await fw.waitLog(/No confirmation for PUT electrical\.switches\.shoreLimit\.state/, 10000),
+    );
+    await sleep(800);
+    await fw.screenshot('99t-switch-buttons-tapped', shots);
+    await json('PUT', '/plugins/esphelm/api/layouts/switch-buttons', admin, {
+      ...switchButtons,
+      theme: 'night',
+    });
+    check(
+      'switch buttons: the night layout renders',
+      await fw.waitLog(/Showing fetched layout "switch-buttons" \(1 pages/, 15000, 2),
+    );
+    await sleep(1500);
+    await fw.screenshot('99u-switch-buttons-night', shots);
+    // 1x1 buttons in a 4x4 grid: less padding, the smallest font, every label centred, a word too
+    // wide for the tile cut with "..." rather than broken.
+    const smallButtons = {
+      ...switchButtons,
+      pages: [
+        {
+          ...switchButtons.pages[0],
+          grid: { cols: 4, rows: 4 },
+          tiles: (switchButtons.pages[0]?.tiles ?? [])
+            .filter((t) => t.style === 'button')
+            .map((t, i) => ({ ...t, x: i % 4, y: Math.floor(i / 4), w: 1, h: 1 })),
+        },
+      ],
+    };
+    await json('PUT', '/plugins/esphelm/api/layouts/switch-buttons', admin, smallButtons);
+    check(
+      'switch buttons: the 4x4 layout renders',
+      await fw.waitLog(/Showing fetched layout "switch-buttons" \(1 pages/, 15000, 3),
+    );
+    await sleep(1500);
+    await fw.screenshot('99v-switch-buttons-small', shots);
 
     // 9b4. Weather tiles (ADR-0054): the next hour from a forecast plugin's paths (an OpenWeather
     //      icon id) with every row, then a page of a WMO code, a group text and the boat's own
@@ -3014,6 +3084,22 @@ async function main(): Promise<void> {
     check('720 page hook', await fw720.waitLog(/Page 2\/2 "Small roses"/));
     await sleep(1500);
     await fw720.screenshot('720-02-small-roses', shots);
+    await fw720.stop();
+    // Switch buttons (ADR-0065) at 720 with the larger fonts, offline: every LED a hollow ring.
+    writeFileSync(
+      join(work720, 'esphelm_cur.bin'),
+      cacheRecord(
+        readFileSync(join(FIXTURES, 'valid/switch-buttons.json'), 'utf8'),
+        '"seed-switches"',
+      ),
+    );
+    fw720.start();
+    check(
+      '720 build shows the switch buttons',
+      await fw720.waitLog(/Showing cached layout "switch-buttons" \(1 pages/),
+    );
+    await sleep(1500);
+    await fw720.screenshot('720-switch-buttons-offline', shots);
     await fw720.stop();
 
     // 12. The same 720 build with the Helm starter layout: a wind rose and the autopilot side by

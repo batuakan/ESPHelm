@@ -3052,6 +3052,19 @@ export function TileDrawer(
             prefer={tile.type === 'switch' ? 'boolean' : undefined}
             onChange={onChange}
           />
+          {tile.type === 'switch' && (
+            <label className="field">
+              <span>Look</span>
+              <select
+                value={tile.style ?? 'toggle'}
+                onChange={(e) => onChange({ style: e.target.value })}
+                aria-label="Switch look"
+              >
+                <option value="button">Button: the whole tile, a status light</option>
+                <option value="toggle">Toggle: a caption and a toggle</option>
+              </select>
+            </label>
+          )}
           {(tile.type === 'gauge' || tile.type === 'bar') && (
             <RangeFields
               tile={tile}

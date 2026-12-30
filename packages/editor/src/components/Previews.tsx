@@ -44,6 +44,9 @@ import {
   type CenterZeroSides,
   type HeadingTapeMarker,
   type HeadingTapeTile,
+  type SwitchTile,
+  switchButtonText,
+  switchLed,
 } from '@esphelm/schema';
 import { useEffect, useState } from 'react';
 import { DEFAULT_FONT_LINE_HEIGHTS, textWidth } from '@esphelm/schema';
@@ -229,6 +232,26 @@ function BarPreview({ tile, value }: { tile: Extract<Tile, { type: 'bar' }>; val
         )}
       </span>
       <span className="bar-value">{s.text}</span>
+    </span>
+  );
+}
+
+/**
+ * A switch as a button (ADR-0065): its text on the tile and the status LED top right, as the
+ * display draws it (switchButton.ts); the display fits the text to the tile with its own fonts.
+ */
+function SwitchButtonPreview({ tile, value }: { tile: SwitchTile; value: unknown }) {
+  const led = switchLed({
+    online: true,
+    known: typeof value === 'boolean',
+    on: value === true,
+    pending: false,
+    failed: false,
+  });
+  return (
+    <span className={`tile-graphic switch-button led-${led}`}>
+      <span className="switch-led" />
+      <span className="switch-button-text">{switchButtonText(tile.label, tile.path)}</span>
     </span>
   );
 }
@@ -444,7 +467,11 @@ export function TilePreview(props: {
     case 'bar':
       return <BarPreview tile={tile} value={value} />;
     case 'switch':
-      return <SwitchPreview value={value} />;
+      return tile.style === 'button' ? (
+        <SwitchButtonPreview tile={tile} value={value} />
+      ) : (
+        <SwitchPreview value={value} />
+      );
     default:
       return (
         <>

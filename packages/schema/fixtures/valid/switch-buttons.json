@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "id": "switch-buttons",
+  "name": "Switch buttons with long labels, one without a label, and a toggle",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "switches",
+      "title": "Switches",
+      "grid": {
+        "cols": 3,
+        "rows": 3
+      },
+      "tiles": [
+        {
+          "type": "switch",
+          "id": "s0",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.inverter.state",
+          "label": "Omvormer",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "s1",
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.shoreLimit.state",
+          "label": "Limiet walstroom",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "s2",
+          "x": 2,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.boiler.state",
+          "label": "Boiler 230V",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "s3",
+          "x": 0,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.starterCharger.state",
+          "label": "StartAccu lader",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "s4",
+          "x": 1,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.AIS.state",
+          "label": "AIS",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "s5",
+          "x": 2,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.anchorLight.state",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "s6",
+          "x": 0,
+          "y": 2,
+          "w": 1,
+          "h": 1,
+          "path": "electrical.switches.orion.state",
+          "label": "Orion <-> service",
+          "style": "button"
+        },
+        {
+          "type": "switch",
+          "id": "toggle",
+          "x": 1,
+          "y": 2,
+          "w": 2,
+          "h": 1,
+          "path": "electrical.switches.deckWash.state",
+          "label": "Deck wash",
+          "style": "toggle"
+        }
+      ]
+    }
+  ]
+}
