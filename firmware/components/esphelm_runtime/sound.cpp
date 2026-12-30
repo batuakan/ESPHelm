@@ -96,6 +96,15 @@ void SoundPlayer::click(bool force) {
   this->rtttl_->play(this->tunes_[0]);
 }
 
+void SoundPlayer::race_beep(int which) {
+  if (this->rtttl_ == nullptr || this->muted_ || this->alarm_ != Level::NONE || which < 0 || which > 2)
+    return;
+  // rtttl ignores play() while a tune (a click) is playing.
+  if (this->rtttl_->is_playing())
+    this->rtttl_->stop();
+  this->rtttl_->play(this->tunes_[5 + which]);
+}
+
 }  // namespace esphelm_runtime
 }  // namespace esphome
 

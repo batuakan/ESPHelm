@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "id": "race-timer-minimal",
+  "name": "A race timer with defaults",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "race",
+      "title": "Race",
+      "grid": {
+        "cols": 1,
+        "rows": 1
+      },
+      "tiles": [
+        {
+          "type": "race_timer",
+          "id": "r",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 1
+        }
+      ]
+    }
+  ]
+}

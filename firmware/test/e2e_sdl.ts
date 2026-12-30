@@ -327,6 +327,7 @@ async function main(): Promise<void> {
       historySim: true,
       weatherSim: true,
       tideSim: true,
+      racerSim: true,
     });
     // History from the server (ADR-0049) only where it is tested (9h2): elsewhere the provider
     // has nothing, so recorded values start empty as in every golden.
@@ -1126,7 +1127,133 @@ async function main(): Promise<void> {
     await sleep(1500);
     await fw.screenshot('99d-sailing-downwind', shots);
 
-    // 9b3c. Switch buttons (ADR-0065): a panel of switches as whole-tile buttons with long
+    // 9b3c. Race start timer (ADR-0063) on signalk-racer (a stand-in in the harness that doesn't
+    //       tick: the test publishes the countdown and the line's numbers as signalk-racer would).
+    //       The display's clock is frozen (ESPHELM_TEST_RACE) and moved on by "@race advance:<ms>"
+    //       so every run draws the same seconds. Idle with no line; both ends pinged (signalk-racer
+    //       takes the bow position); Start, Sync, +1 and -1 as PUTs; the last minute (amber, burn,
+    //       the pin favoured); over the line in the last 10 s (red, OCS) after a page change and
+    //       back; the gun; a restart after the gun counts the race from the start time and clock.
+    const raceLayout = {
+      ...fixture('valid/race-timer.json'),
+      pages: [
+        fixture('valid/race-timer.json').pages[0],
+        {
+          kind: 'grid',
+          id: 'other',
+          title: 'Other',
+          grid: { cols: 1, rows: 1 },
+          tiles: [
+            {
+              type: 'value',
+              id: 'sog',
+              x: 0,
+              y: 0,
+              w: 1,
+              h: 1,
+              path: 'navigation.speedOverGround',
+            },
+          ],
+        },
+      ],
+    };
+    const tapRace = async (tile: string, part: string) => {
+      writeFileSync(join(fw.workDir, 'esphelm_tap_request'), `${tile} ${part}`);
+      await sleep(600);
+    };
+    const racer = sk.racerSim;
+    // What signalk-racer would publish, through the stand-in (one source per path, as the real one).
+    const racerSet = async (values: Record<string, number | string | null>) => {
+      const got = await json(
+        'PUT',
+        '/signalk/v1/api/vessels/self/navigation/racing/esphelmTestSet',
+        admin,
+        { value: values },
+      );
+      if (got.status !== 200) throw new Error(`racer stand-in: ${got.status}`);
+      await sleep(300);
+    };
+    const racerSaw = (command: string) => racer.commands().some((line) => line === command);
+    await fw.stop();
+    fw.start({ ESPHELM_TEST_RACE: 'frozen' });
+    await fw.waitLog(/Sending hello/, 15000);
+    await json('PUT', '/plugins/esphelm/api/layouts/race-timer', admin, raceLayout);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, {
+      layoutId: 'race-timer',
+    });
+    check(
+      'race: the layout renders',
+      await fw.waitLog(/Showing fetched layout "race-timer" \(2 pages/),
+    );
+    await sleep(1500); // subscribed
+    await fw.screenshot('99e-race-idle', shots);
+    await tapRace('r', 'boat');
+    await tapRace('r', 'pin');
+    await sleep(600);
+    check(
+      'race: the boat and pin ends are pinged through signalk-racer',
+      racerSaw('navigation.racing.setStartLine {"end":"stb","position":"bow"}') &&
+        racerSaw('navigation.racing.setStartLine {"end":"port","position":"bow"}'),
+    );
+    await tapRace('r', 'sync'); // Start: 5:00
+    check(
+      'race: Start while idle starts signalk-racer',
+      racerSaw('navigation.racing.setStartTime {"command":"start"}'),
+    );
+    await tapRace('@race', 'advance:236000'); // 1:04
+    await racerSet({ timeToStart: 64 });
+    await sleep(600);
+    await tapRace('r', 'sync'); // to the nearest minute: 1:00
+    await tapRace('r', 'plus'); // 2:00
+    await tapRace('r', 'minus'); // 1:00
+    check(
+      'race: Sync, +1 and -1 are sent to signalk-racer',
+      racerSaw('navigation.racing.setStartTime {"command":"sync"}') &&
+        racerSaw('navigation.racing.setStartTime {"command":"adjust","delta":60}') &&
+        racerSaw('navigation.racing.setStartTime {"command":"adjust","delta":-60}'),
+    );
+    await tapRace('@race', 'advance:4000'); // 0:56
+    await racerSet({
+      timeToStart: 56,
+      distanceStartline: 48,
+      timeToLine: 19,
+      timeToBurn: 37,
+      stbLineBias: -12,
+    });
+    await sleep(1200);
+    await fw.screenshot('99f-race-last-minute', shots);
+    writeFileSync(join(fw.workDir, 'esphelm_page_request'), '1');
+    await sleep(800);
+    await tapRace('@race', 'advance:48000'); // 0:08, on the other page
+    await racerSet({
+      timeToStart: 8,
+      distanceStartline: -4,
+      timeToLine: null,
+      timeToBurn: null,
+    });
+    writeFileSync(join(fw.workDir, 'esphelm_page_request'), '0');
+    await sleep(1500);
+    await fw.screenshot('99g-race-ocs', shots);
+    await tapRace('@race', 'advance:9000'); // the gun, then 0:01
+    await racerSet({
+      timeToStart: 0,
+      distanceStartline: 120,
+    });
+    await sleep(800);
+    await fw.screenshot('99h-race-racing', shots);
+    // Late to the race: started at 12:05:00, the display's clock 12:07:30, timeToStart already 0.
+    await racerSet({ startTime: '2030-01-07T12:05:00.000Z' });
+    await fw.stop();
+    fw.start({ ESPHELM_TEST_RACE: 'frozen', ESPHELM_TEST_CLOCK: 'frozen@2030-01-07T12:07:30Z' });
+    check('race: the cached layout shows', await fw.waitLog(/race-timer/, 15000));
+    await fw.waitLog(/Sending hello/, 15000);
+    await sleep(2500);
+    await fw.screenshot('99i-race-restarted', shots);
+    await fw.stop();
+    fw.start();
+    await fw.waitLog(/Sending hello/, 15000);
+    await sleep(1000);
+    // 9b3d. Switch buttons (ADR-0065): a panel of switches as whole-tile buttons with long
     //       labels, one named from its path and one with no value yet (a hollow LED), beside a
     //       toggle; a tap turns the boiler on (green, the tile tinted); a tap the server never
     //       confirms ends red with "!"; the night theme.
@@ -3299,7 +3426,7 @@ async function main(): Promise<void> {
     // 15. The black-and-white build (ADR-0035): the mono tile set at 400x300 with 1-bit fonts,
     //     against a fresh server. It says it is mono, gets only layouts it can draw, shows zones
     //     as a heavy frame (warn) or an inverted tile (alarm), and every pixel is black or white.
-    sk = await startSignalK({ port: PORT, tideSim: true });
+    sk = await startSignalK({ port: PORT, tideSim: true, racerSim: true });
     const mono = sk;
     const twoColours = (name: string) => {
       const out = execFileSync(
@@ -3336,10 +3463,10 @@ async function main(): Promise<void> {
     }[];
     const monoHello = monoDevices.find((d) => d.id === MONO_ID)?.hello;
     check(
-      'mono: hello says mono and lists its thirteen tile types',
+      'mono: hello says mono and lists its fourteen tile types',
       monoHello?.display.kind === 'mono' &&
         JSON.stringify(monoHello.widgets) ===
-          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tide","performance","tack"]',
+          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tide","performance","tack","race_timer"]',
       JSON.stringify(monoHello),
     );
     const monoLayout = fixture('valid/mono-400.json');
@@ -3628,7 +3755,11 @@ async function main(): Promise<void> {
     );
     // Goldens need a fixed curve: restart with the test hook seeding the graph.
     await fwMono.stop();
-    fwMono.start({ ESPHELM_TEST_CLOCK: 'frozen', ESPHELM_TEST_HISTORY: 'depth' });
+    fwMono.start({
+      ESPHELM_TEST_CLOCK: 'frozen',
+      ESPHELM_TEST_HISTORY: 'depth',
+      ESPHELM_TEST_RACE: 'frozen',
+    });
     check(
       'mono: restarted with a seeded graph',
       (await fwMono.waitLog(/Showing cached layout "mono-helm"/)) &&
@@ -3706,6 +3837,44 @@ async function main(): Promise<void> {
     });
     await sleep(2500);
     await monoShot('mono-16-sailing-tack-now');
+
+    // 15a2c. The mono race timer (ADR-0063): both ends set, the last minute as the heavy frame.
+    await mono.json('PUT', '/plugins/esphelm/api/layouts/mono-race', mono.admin, {
+      ...fixture('valid/race-timer.json'),
+      id: 'mono-race',
+    });
+    await mono.json('PUT', `/plugins/esphelm/api/devices/${MONO_ID}`, mono.admin, {
+      layoutId: 'mono-race',
+    });
+    check(
+      'mono: the race timer layout is shown',
+      await fwMono.waitLog(/Showing fetched layout "mono-race" \(1 pages/),
+    );
+    await sleep(1500); // subscribed
+    const tapMonoRace = async (part: string) => {
+      tapMono(`${part.startsWith('advance:') ? '@race' : 'r'} ${part}`);
+      await sleep(600);
+    };
+    await tapMonoRace('boat');
+    await tapMonoRace('pin');
+    await tapMonoRace('sync');
+    await tapMonoRace('advance:244000'); // 0:56
+    await mono.json(
+      'PUT',
+      '/signalk/v1/api/vessels/self/navigation/racing/esphelmTestSet',
+      mono.admin,
+      {
+        value: {
+          timeToStart: 56,
+          distanceStartline: 48,
+          timeToLine: 19,
+          timeToBurn: 37,
+          stbLineBias: -12,
+        },
+      },
+    );
+    await sleep(1500);
+    await monoShot('mono-16b-race');
 
     // 15a3. The mono tide tile (ADR-0057): the same tide at the same fixed time, in the ink. The
     // vessel's time first, so the plugin's answer is for it (the clock tests left July 2026).

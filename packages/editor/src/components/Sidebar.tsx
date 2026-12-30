@@ -248,6 +248,12 @@ const ICONS: Record<string, JSX.Element> = {
       <path d="M12.5 3H15v2.5" />
     </svg>
   ),
+  race_timer: (
+    <svg viewBox="0 0 20 20">
+      <circle cx="10" cy="11" r="6.5" />
+      <path d="M10 11V7.5M8 2.5h4M15 5.5l1.2-1.2" />
+    </svg>
+  ),
   clock: (
     <svg viewBox="0 0 20 20">
       <circle cx="10" cy="10" r="7.5" />
@@ -299,6 +305,7 @@ const TILE_INFO: Record<string, { title: string }> = {
   tide: { title: 'Tide' },
   performance: { title: 'Performance' },
   tack: { title: 'Tack helper' },
+  race_timer: { title: 'Race timer' },
   hvac: { title: 'HVAC' },
   wind_rose: { title: 'Wind rose' },
   autopilot: { title: 'Autopilot' },

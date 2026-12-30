@@ -91,6 +91,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `performance` | `label?`, `speedUnit?`, `zones?` (of the %), `config?` | the boat speed as a % of the polar, with the speed, VMG and true wind angle against their targets and a steering hint, see below |
 | `tack` | `speedUnit?`, `distanceUnit?`, `config?` | the heading after a tack or gybe, and with a waypoint the distance to the layline and "Tack now", see below |
 | `hvac` | `label?`, `powerPath`, `temperature?`, `target?`, `level?`, `mode?`, `statusPath?` | heating or climate control: power, temperature and − / + by PUT, see below |
+| `race_timer` | `distanceUnit?`, `sound?` | the signalk-racer plugin's start countdown and start line: sync, the distance and time to the line, the time to burn and the favoured end, see below |
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
@@ -503,6 +504,21 @@ Two sailing tiles that read a polar plugin's paths and the course API (ADR-0062)
 { "type": "performance", "id": "perf", "x": 0, "y": 0, "w": 1, "h": 2, "label": "Polar" },
 { "type": "tack", "id": "tack", "x": 1, "y": 0, "w": 1, "h": 2, "distanceUnit": "nmi",
   "config": { "fixedBeat": 42 } }
+```
+
+### Race timer tiles
+A race start countdown and the start line from the [signalk-racer](https://github.com/gregw/signalk-racer) plugin (ADR-0063). The plugin keeps the timer and the line; the tile shows its `navigation.racing.*` values and sends its PUTs. On the display the countdown belongs to the runtime, not the tile: every race timer on a display shows the same, and it goes on when the page changes or the server is away.
+
+- **`distanceUnit`:** `m` (default) or `ft`.
+- **`sound`:** beep the countdown on a display with a speaker (a long beep each minute, short ones every 10 s in the last minute and every second in the last 10, the gun); default `true`.
+- **No paths and no length:** signalk-racer's paths are fixed (`RACE_PATHS` in `race.ts`), and the countdown's length is its `timer` option. A `minutes` or `config` field is `UNKNOWN_FIELD`.
+- **Buttons:** *Start* while idle, then *Sync* (signalk-racer rounds to the nearest minute), −1 / +1, *Reset* (`navigation.racing.setStartTime`); *Boat end* and *Pin end* set signalk-racer's starboard and port ends at the bow (`navigation.racing.setStartLine`), filled while it has them.
+- **Rows:** the line ("Line 84 m" and the time to it, or "OCS 4 m" when `distanceStartline` is negative before the gun), the time to burn ("+2:37", "-0:12" when late, only while counting) and the favoured end from `stbLineBias` ("Boat +4 m", "Pin +12 m", "Square"). "No signalk-racer" while nothing is heard from it, "Ping both ends" until it has the line.
+- **Text** (`countdownText()`, `raceBeep()`, `lineTexts()`, `burnText()`, `favouredText()` in `race.ts`, mirrored by `esphelm_race.h`, shared cases in `fixtures/race.cases.json`).
+- **Rows are the device's business** (`raceRows()` with `RACE_FIT`): their font is the largest at most 9 % of the content height whose line height fits 14 times in the width, a button row 1.8 lines and at least 30 px; rows are dropped (the ping buttons, the favoured end, the burn, the line, the caption) while the countdown would be under 40 px. The Start / Sync row always stays. A display without touch leaves the ping buttons out.
+
+```json
+{ "type": "race_timer", "id": "race", "x": 0, "y": 0, "w": 2, "h": 2, "distanceUnit": "m" }
 ```
 
 ### Autopilot tiles

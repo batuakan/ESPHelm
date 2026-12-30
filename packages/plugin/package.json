@@ -67,6 +67,13 @@
       "./screenshots/editor-night-settings.png",
       "./screenshots/display-wind-day.png",
       "./screenshots/editor-firmware.png"
+    ],
+    "recommends": [
+      "signalk-racer",
+      "signalk-tides",
+      "openmeteo-signalk",
+      "signalk-virtual-weather-sensors",
+      "signalk-polar-performance-plugin"
     ]
   }
 }

@@ -5,6 +5,10 @@ import type {
   AlarmSoundInput,
   BatteryRows,
   BatteryState,
+  LineStatus,
+  RaceBeep,
+  RacePhase,
+  RaceRows,
   SailingRows,
   SteerHint,
   TackAdvice,
@@ -473,6 +477,36 @@ export interface HvacCases {
 export const HVAC_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'hvac.cases.json'), 'utf8'),
 ) as HvacCases;
+
+/** Race start timer cases (ADR-0063), shared by race.test.ts and race.cpp.test.ts. */
+export interface RaceCases {
+  clockText: { seconds: number; expected: string }[];
+  countdownText: {
+    phase: RacePhase;
+    leftMs: number | null;
+    idleSeconds: number | null;
+    expected: string;
+  }[];
+  caption: { phase: RacePhase; expected: string }[];
+  beep: { prevMs: number; leftMs: number; expected: RaceBeep }[];
+  distanceText: { m: number; unit: 'm' | 'ft'; expected: string }[];
+  lineTexts: {
+    status: LineStatus;
+    phase: RacePhase;
+    distance: number | null;
+    seconds: number | null;
+    unit: 'm' | 'ft';
+    expected: { left: string; right: string };
+    ocs: boolean;
+  }[];
+  burnText: { phase: RacePhase; seconds: number | null; expected: string }[];
+  favouredText: { bias: number | null; unit: 'm' | 'ft'; expected: string }[];
+  rows: { width: number; height: number; ladder: number[]; want: boolean[]; expected: RaceRows }[];
+}
+
+export const RACE_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'race.cases.json'), 'utf8'),
+) as RaceCases;
 /** Switch buttons (ADR-0065), shared by switchButton.ts and esphelm_switch.h. */
 export interface SwitchButtonCases {
   text: { label: string | null; path: string; expected: string }[];

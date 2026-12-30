@@ -57,6 +57,7 @@ std::unique_ptr<Widget> make_battery(lv_obj_t *cell, const esphelm::Tile &tile, 
 std::unique_ptr<Widget> make_tide(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 std::unique_ptr<Widget> make_performance(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 std::unique_ptr<Widget> make_tack(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
+std::unique_ptr<Widget> make_race(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 /// A tile type this set doesn't render (the plugin doesn't send one; a cached layout might).
 std::unique_ptr<Widget> make_unsupported(lv_obj_t *cell, const esphelm::Tile &tile, const WidgetEnv &env);
 

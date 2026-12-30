@@ -35,6 +35,7 @@ export const COLOR_TILES = [
   'performance',
   'tack',
   'hvac',
+  'race_timer',
 ] as const;
 export const MONO_TILES = [
   'value',
@@ -50,6 +51,7 @@ export const MONO_TILES = [
   'tide',
   'performance',
   'tack',
+  'race_timer',
 ] as const;
 
 const FONTS = ['value', 'label', 'small'];

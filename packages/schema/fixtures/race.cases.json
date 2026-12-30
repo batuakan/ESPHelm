@@ -1,0 +1,828 @@
+{
+  "description": "Race start timer (ADR-0063): every function in src/race.ts and esphelm_race.h must reproduce these. The values are signalk-racer's (navigation.racing.*): times in ms or s as named, distances and the line bias in metres.",
+  "clockText": [
+    {
+      "seconds": 0,
+      "expected": "0:00"
+    },
+    {
+      "seconds": 9,
+      "expected": "0:09"
+    },
+    {
+      "seconds": 59,
+      "expected": "0:59"
+    },
+    {
+      "seconds": 60,
+      "expected": "1:00"
+    },
+    {
+      "seconds": 299,
+      "expected": "4:59"
+    },
+    {
+      "seconds": 300,
+      "expected": "5:00"
+    },
+    {
+      "seconds": 600,
+      "expected": "10:00"
+    },
+    {
+      "seconds": 3599,
+      "expected": "59:59"
+    },
+    {
+      "seconds": 3600,
+      "expected": "1:00:00"
+    },
+    {
+      "seconds": 3852,
+      "expected": "1:04:12"
+    },
+    {
+      "seconds": -5,
+      "expected": "0:00"
+    },
+    {
+      "seconds": 400000,
+      "expected": "99:59:59"
+    }
+  ],
+  "countdownText": [
+    {
+      "phase": "idle",
+      "leftMs": null,
+      "idleSeconds": 300,
+      "expected": "5:00"
+    },
+    {
+      "phase": "idle",
+      "leftMs": null,
+      "idleSeconds": 600,
+      "expected": "10:00"
+    },
+    {
+      "phase": "counting",
+      "leftMs": 300000,
+      "idleSeconds": null,
+      "expected": "5:00"
+    },
+    {
+      "phase": "counting",
+      "leftMs": 222001,
+      "idleSeconds": null,
+      "expected": "3:43"
+    },
+    {
+      "phase": "counting",
+      "leftMs": 222000,
+      "idleSeconds": null,
+      "expected": "3:42"
+    },
+    {
+      "phase": "counting",
+      "leftMs": 1,
+      "idleSeconds": null,
+      "expected": "0:01"
+    },
+    {
+      "phase": "counting",
+      "leftMs": 999,
+      "idleSeconds": null,
+      "expected": "0:01"
+    },
+    {
+      "phase": "racing",
+      "leftMs": 0,
+      "idleSeconds": null,
+      "expected": "0:00"
+    },
+    {
+      "phase": "racing",
+      "leftMs": -999,
+      "idleSeconds": null,
+      "expected": "0:00"
+    },
+    {
+      "phase": "racing",
+      "leftMs": -1000,
+      "idleSeconds": null,
+      "expected": "0:01"
+    },
+    {
+      "phase": "racing",
+      "leftMs": -3852400,
+      "idleSeconds": null,
+      "expected": "1:04:12"
+    },
+    {
+      "phase": "idle",
+      "leftMs": null,
+      "idleSeconds": null,
+      "expected": "--:--"
+    },
+    {
+      "phase": "idle",
+      "leftMs": null,
+      "idleSeconds": 240,
+      "expected": "4:00"
+    },
+    {
+      "phase": "counting",
+      "leftMs": null,
+      "idleSeconds": 300,
+      "expected": "--:--"
+    },
+    {
+      "phase": "racing",
+      "leftMs": null,
+      "idleSeconds": null,
+      "expected": "--:--"
+    }
+  ],
+  "caption": [
+    {
+      "phase": "idle",
+      "expected": "Start"
+    },
+    {
+      "phase": "counting",
+      "expected": "Start in"
+    },
+    {
+      "phase": "racing",
+      "expected": "Racing"
+    }
+  ],
+  "beep": [
+    {
+      "prevMs": 300000,
+      "leftMs": 299990,
+      "expected": "none"
+    },
+    {
+      "prevMs": 240005,
+      "leftMs": 239990,
+      "expected": "long"
+    },
+    {
+      "prevMs": 240000,
+      "leftMs": 239990,
+      "expected": "none"
+    },
+    {
+      "prevMs": 180300,
+      "leftMs": 179000,
+      "expected": "long"
+    },
+    {
+      "prevMs": 60001,
+      "leftMs": 59990,
+      "expected": "long"
+    },
+    {
+      "prevMs": 50001,
+      "leftMs": 49800,
+      "expected": "short"
+    },
+    {
+      "prevMs": 55000,
+      "leftMs": 54000,
+      "expected": "none"
+    },
+    {
+      "prevMs": 10050,
+      "leftMs": 9950,
+      "expected": "short"
+    },
+    {
+      "prevMs": 9001,
+      "leftMs": 8999,
+      "expected": "short"
+    },
+    {
+      "prevMs": 8500,
+      "leftMs": 8400,
+      "expected": "none"
+    },
+    {
+      "prevMs": 3200,
+      "leftMs": 1200,
+      "expected": "short"
+    },
+    {
+      "prevMs": 500,
+      "leftMs": 0,
+      "expected": "gun"
+    },
+    {
+      "prevMs": 500,
+      "leftMs": -20,
+      "expected": "gun"
+    },
+    {
+      "prevMs": 0,
+      "leftMs": -50,
+      "expected": "none"
+    },
+    {
+      "prevMs": 100000,
+      "leftMs": 100000,
+      "expected": "none"
+    },
+    {
+      "prevMs": 100000,
+      "leftMs": 100500,
+      "expected": "none"
+    },
+    {
+      "prevMs": 121000,
+      "leftMs": 50000,
+      "expected": "long"
+    }
+  ],
+  "distanceText": [
+    {
+      "m": 84.4,
+      "unit": "m",
+      "expected": "84 m"
+    },
+    {
+      "m": 84.5,
+      "unit": "m",
+      "expected": "85 m"
+    },
+    {
+      "m": 0,
+      "unit": "m",
+      "expected": "0 m"
+    },
+    {
+      "m": 84.2,
+      "unit": "ft",
+      "expected": "276 ft"
+    },
+    {
+      "m": -3,
+      "unit": "m",
+      "expected": "0 m"
+    }
+  ],
+  "lineTexts": [
+    {
+      "status": "no_racer",
+      "phase": "counting",
+      "distance": 12,
+      "seconds": 5,
+      "unit": "m",
+      "expected": {
+        "left": "No signalk-racer",
+        "right": ""
+      },
+      "ocs": false
+    },
+    {
+      "status": "ping_both",
+      "phase": "counting",
+      "distance": 12,
+      "seconds": 5,
+      "unit": "m",
+      "expected": {
+        "left": "Ping both ends",
+        "right": ""
+      },
+      "ocs": false
+    },
+    {
+      "status": "ping_boat",
+      "phase": "counting",
+      "distance": 12,
+      "seconds": 5,
+      "unit": "m",
+      "expected": {
+        "left": "Ping boat end",
+        "right": ""
+      },
+      "ocs": false
+    },
+    {
+      "status": "ping_pin",
+      "phase": "counting",
+      "distance": 12,
+      "seconds": 5,
+      "unit": "m",
+      "expected": {
+        "left": "Ping pin end",
+        "right": ""
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": null,
+      "seconds": null,
+      "unit": "m",
+      "expected": {
+        "left": "Line",
+        "right": "--"
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": 84.4,
+      "seconds": 65.4,
+      "unit": "m",
+      "expected": {
+        "left": "Line 84 m",
+        "right": "1:05"
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": 84.5,
+      "seconds": 65.5,
+      "unit": "m",
+      "expected": {
+        "left": "Line 85 m",
+        "right": "1:06"
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "idle",
+      "distance": 120,
+      "seconds": null,
+      "unit": "m",
+      "expected": {
+        "left": "Line 120 m",
+        "right": ""
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": 84.4,
+      "seconds": 65.4,
+      "unit": "ft",
+      "expected": {
+        "left": "Line 277 ft",
+        "right": "1:05"
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": -3.2,
+      "seconds": null,
+      "unit": "m",
+      "expected": {
+        "left": "OCS 3 m",
+        "right": ""
+      },
+      "ocs": true
+    },
+    {
+      "status": "ok",
+      "phase": "idle",
+      "distance": -3.2,
+      "seconds": null,
+      "unit": "m",
+      "expected": {
+        "left": "OCS 3 m",
+        "right": ""
+      },
+      "ocs": true
+    },
+    {
+      "status": "ok",
+      "phase": "racing",
+      "distance": -12,
+      "seconds": null,
+      "unit": "m",
+      "expected": {
+        "left": "Line 12 m",
+        "right": ""
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "racing",
+      "distance": 40,
+      "seconds": 20,
+      "unit": "m",
+      "expected": {
+        "left": "Line 40 m",
+        "right": "0:20"
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": 0,
+      "seconds": 0,
+      "unit": "m",
+      "expected": {
+        "left": "Line 0 m",
+        "right": "0:00"
+      },
+      "ocs": false
+    },
+    {
+      "status": "ok",
+      "phase": "counting",
+      "distance": 1200,
+      "seconds": 3725,
+      "unit": "m",
+      "expected": {
+        "left": "Line 1200 m",
+        "right": "1:02:05"
+      },
+      "ocs": false
+    }
+  ],
+  "burnText": [
+    {
+      "phase": "counting",
+      "seconds": 157,
+      "expected": "+2:37"
+    },
+    {
+      "phase": "counting",
+      "seconds": 156.6,
+      "expected": "+2:37"
+    },
+    {
+      "phase": "counting",
+      "seconds": 0,
+      "expected": "+0:00"
+    },
+    {
+      "phase": "counting",
+      "seconds": -12,
+      "expected": "-0:12"
+    },
+    {
+      "phase": "counting",
+      "seconds": -12.4,
+      "expected": "-0:12"
+    },
+    {
+      "phase": "counting",
+      "seconds": null,
+      "expected": "--"
+    },
+    {
+      "phase": "idle",
+      "seconds": 157,
+      "expected": "--"
+    },
+    {
+      "phase": "racing",
+      "seconds": 157,
+      "expected": "--"
+    }
+  ],
+  "favouredText": [
+    {
+      "bias": null,
+      "unit": "m",
+      "expected": "--"
+    },
+    {
+      "bias": 0,
+      "unit": "m",
+      "expected": "Square"
+    },
+    {
+      "bias": 0.4,
+      "unit": "m",
+      "expected": "Square"
+    },
+    {
+      "bias": -0.49,
+      "unit": "m",
+      "expected": "Square"
+    },
+    {
+      "bias": 0.5,
+      "unit": "m",
+      "expected": "Boat +1 m"
+    },
+    {
+      "bias": 4.2,
+      "unit": "m",
+      "expected": "Boat +4 m"
+    },
+    {
+      "bias": -12.3,
+      "unit": "m",
+      "expected": "Pin +12 m"
+    },
+    {
+      "bias": -12.3,
+      "unit": "ft",
+      "expected": "Pin +40 ft"
+    },
+    {
+      "bias": 0.1,
+      "unit": "ft",
+      "expected": "Square"
+    },
+    {
+      "bias": 0.2,
+      "unit": "ft",
+      "expected": "Boat +1 ft"
+    }
+  ],
+  "rows": [
+    {
+      "width": 480,
+      "height": 480,
+      "ladder": [
+        10,
+        13,
+        16,
+        22,
+        30,
+        39,
+        48
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 30,
+        "button": 54,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 30,
+        "height": 252
+      }
+    },
+    {
+      "width": 240,
+      "height": 240,
+      "ladder": [
+        10,
+        13,
+        16,
+        22,
+        30,
+        39,
+        48
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 16,
+        "button": 30,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 16,
+        "height": 116
+      }
+    },
+    {
+      "width": 240,
+      "height": 120,
+      "ladder": [
+        10,
+        13,
+        16,
+        22,
+        30,
+        39,
+        48
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 10,
+        "button": 30,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        "top": 10,
+        "height": 50
+      }
+    },
+    {
+      "width": 160,
+      "height": 100,
+      "ladder": [
+        10,
+        13,
+        16,
+        22,
+        30,
+        39,
+        48
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 10,
+        "button": 30,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          false,
+          false
+        ],
+        "top": 10,
+        "height": 40
+      }
+    },
+    {
+      "width": 160,
+      "height": 60,
+      "ladder": [
+        10,
+        13,
+        16,
+        22,
+        30,
+        39,
+        48
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 10,
+        "button": 30,
+        "show": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "top": 0,
+        "height": 30
+      }
+    },
+    {
+      "width": 240,
+      "height": 240,
+      "ladder": [
+        10,
+        13,
+        16,
+        22,
+        30,
+        39,
+        48
+      ],
+      "want": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ],
+      "expected": {
+        "line": 16,
+        "button": 30,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          false
+        ],
+        "top": 16,
+        "height": 146
+      }
+    },
+    {
+      "width": 400,
+      "height": 300,
+      "ladder": [
+        12,
+        17,
+        24,
+        33,
+        44
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 24,
+        "button": 43,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 24,
+        "height": 118
+      }
+    },
+    {
+      "width": 700,
+      "height": 700,
+      "ladder": [
+        14,
+        20,
+        28,
+        39,
+        52,
+        66
+      ],
+      "want": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "expected": {
+        "line": 39,
+        "button": 70,
+        "show": [
+          true,
+          true,
+          true,
+          true,
+          true,
+          true
+        ],
+        "top": 39,
+        "height": 404
+      }
+    }
+  ]
+}

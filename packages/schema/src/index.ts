@@ -12,6 +12,7 @@ export * from './weather.js';
 export * from './forecast.js';
 export * from './tide.js';
 export * from './sailing.js';
+export * from './race.js';
 export * from './hvac.js';
 export * from './switchButton.js';
 export * from './engine.js';

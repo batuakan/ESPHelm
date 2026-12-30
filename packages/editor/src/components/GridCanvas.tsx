@@ -238,6 +238,7 @@ export function GridCanvas(props: Props) {
                 tile.type === 'tide' ||
                 tile.type === 'performance' ||
                 tile.type === 'tack' ||
+                tile.type === 'race_timer' ||
                 (tile.type === 'switch' && tile.style === 'button')
                   ? ''
                   : tile.type === 'clock'

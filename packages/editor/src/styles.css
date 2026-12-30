@@ -2581,3 +2581,22 @@ button.link {
   color: var(--accent);
   min-height: 1.2em;
 }
+
+/* Race timer (ADR-0063), the HTML fallback preview: its buttons as outlined boxes. */
+.race-buttons {
+  display: flex;
+  gap: 4px;
+}
+.race-buttons span {
+  flex: 1;
+  text-align: center;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  padding: 2px 0;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.race-buttons span.off {
+  border-color: var(--muted);
+  color: var(--muted);
+}

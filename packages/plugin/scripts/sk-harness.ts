@@ -55,6 +55,8 @@ export interface SignalKHarness {
   weatherSim: { mode(m: 'ok' | 'empty' | 'fail'): void; count(): number };
   /** The signalk-tides stand-in's mode, and how many questions it has had. */
   tideSim: { mode(m: 'ok' | 'nostation' | 'noposition' | 'fail'): void; count(): number };
+  /** The PUTs the signalk-racer stand-in has had, oldest first: `<path> <value as JSON>`. */
+  racerSim: { commands(): string[] };
   json(
     method: string,
     path: string,
@@ -416,6 +418,69 @@ module.exports = (app) => ({
 `;
 
 /**
+ * A stand-in for signalk-racer (ADR-0063): its two PUT handlers, navigation.racing.setStartTime
+ * ({command: start | sync | reset | adjust, delta}) and navigation.racing.setStartLine ({end: stb |
+ * port, position: "bow"}), answered as signalk-racer does but without its clock: each command
+ * publishes the time to start and the start time once, so a display's frozen clock draws the same
+ * every run, and the test publishes the rest (the countdown moving on, the distance to the line).
+ * The ends are set at fixed positions. Every PUT is appended to `log` as `<path> <value>`.
+ */
+const RACER_SIM_PLUGIN = (log: string) => `
+const fs = require('fs');
+const START = Date.parse('2030-01-07T12:05:00Z');
+const BOW = { stb: { latitude: 60.15, longitude: 24.95 }, port: { latitude: 60.15, longitude: 24.9536 } };
+module.exports = (app) => {
+  let tts = 300, started = false;
+  const send = (values) => app.handleMessage('esphelm-racer-sim', { updates: [{ values }] });
+  const timer = () => send([
+    { path: 'navigation.racing.timeToStart', value: tts },
+    { path: 'navigation.racing.startTime', value: started ? new Date(START - (300 - tts) * 1000).toISOString() : null },
+  ]);
+  const record = (path, value) => fs.appendFileSync(${JSON.stringify(log)}, path + ' ' + JSON.stringify(value) + '\\n');
+  return {
+    id: 'esphelm-racer-sim',
+    name: 'ESPHelm e2e signalk-racer stand-in',
+    schema: {},
+    start() {
+      timer();
+      send([
+        { path: 'navigation.racing.startLineStb', value: null },
+        { path: 'navigation.racing.startLinePort', value: null },
+      ]);
+      app.registerPutHandler('vessels.self', 'navigation.racing.setStartTime', (c, p, v) => {
+        record(p, v);
+        const cmd = v && v.command;
+        if (cmd === 'start') started = true;
+        else if (cmd === 'reset') { started = false; tts = 300; }
+        else if (cmd === 'sync' && started) tts = Math.round(tts / 60) * 60;
+        else if (cmd === 'adjust' && typeof v.delta === 'number' && tts + v.delta > 0) tts += v.delta;
+        else return { state: 'COMPLETED', statusCode: 400, message: 'bad command' };
+        timer();
+        return { state: 'COMPLETED', statusCode: 200 };
+      });
+      // Test only: the e2e sets the values signalk-racer would publish, under the stand-in's own
+      // source, so the display never sees two sources for one path.
+      app.registerPutHandler('vessels.self', 'navigation.racing.esphelmTestSet', (c, p, v) => {
+        if (!v || typeof v !== 'object') return { state: 'COMPLETED', statusCode: 400 };
+        if (typeof v.timeToStart === 'number') tts = v.timeToStart;
+        send(Object.entries(v).map(([k, value]) => ({ path: 'navigation.racing.' + k, value })));
+        return { state: 'COMPLETED', statusCode: 200 };
+      });
+      app.registerPutHandler('vessels.self', 'navigation.racing.setStartLine', (c, p, v) => {
+        record(p, v);
+        const end = v && v.end;
+        if ((end !== 'stb' && end !== 'port') || v.position !== 'bow')
+          return { state: 'COMPLETED', statusCode: 400, message: 'bad end' };
+        send([{ path: end === 'stb' ? 'navigation.racing.startLineStb' : 'navigation.racing.startLinePort', value: BOW[end] }]);
+        return { state: 'COMPLETED', statusCode: 200 };
+      });
+    },
+    stop() {},
+  };
+};
+`;
+
+/**
  * Start the server. SIGNALK_SERVER=/path/to/bin/signalk-server picks an install; default: the
  * first `signalk-server` on PATH. `port` fixes the HTTP port (default: a free one);
  * `sampleData` feeds the server's bundled NMEA 0183 sample (live wind, speed, depth, ...);
@@ -436,6 +501,8 @@ export async function startSignalK(
     weatherSim?: boolean;
     /** The signalk-tides stand-in above (ADR-0057). */
     tideSim?: boolean;
+    /** The signalk-racer stand-in above (ADR-0063). */
+    racerSim?: boolean;
     /**
      * HTTPS and WSS on `port` with the server's own self-signed certificate (generated into the
      * config dir as ssl-cert.pem / ssl-key.pem); the plain port then only redirects. The harness's
@@ -594,6 +661,25 @@ export async function startSignalK(
     );
     dependencies['esphelm-tide-sim'] = '*';
   }
+  if (opts.racerSim) {
+    const sim = join(config, 'node_modules', 'esphelm-racer-sim');
+    mkdirSync(sim);
+    writeFileSync(
+      join(sim, 'package.json'),
+      JSON.stringify({
+        name: 'esphelm-racer-sim',
+        version: '1.0.0',
+        main: 'index.js',
+        keywords: ['signalk-node-server-plugin'],
+      }),
+    );
+    writeFileSync(join(sim, 'index.js'), RACER_SIM_PLUGIN(join(config, 'racer-sim-log')));
+    writeFileSync(
+      join(config, 'plugin-config-data', 'esphelm-racer-sim.json'),
+      JSON.stringify({ enabled: true, configuration: {} }),
+    );
+    dependencies['esphelm-racer-sim'] = '*';
+  }
   writeFileSync(
     join(config, 'package.json'),
     JSON.stringify({ name: 'e2e', private: true, dependencies }),
@@ -734,6 +820,15 @@ export async function startSignalK(
           return Number(readFileSync(join(config, 'history-sim-count'), 'utf8')) || 0;
         } catch {
           return 0;
+        }
+      },
+    },
+    racerSim: {
+      commands: () => {
+        try {
+          return readFileSync(join(config, 'racer-sim-log'), 'utf8').split('\n').filter(Boolean);
+        } catch {
+          return [];
         }
       },
     },
