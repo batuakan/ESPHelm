@@ -16,6 +16,8 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **Companion plugins in the App Store.** signalk-esphelm now recommends the plugins its tiles use (signalk-racer, signalk-tides, openmeteo-signalk, signalk-virtual-weather-sensors and signalk-polar-performance-plugin), so the SignalK App Store (server 2.30 and later) offers them with it, one click each.
 - **HVAC tile.** Switch a heater, air conditioner or fridge on and off and set its temperature or power level from the display, through SignalK. Taps on − / + go out as one change a second after the last; the number stays highlighted until the device reports it, and shows "!" when it doesn't. Optional modes (such as *Level* and *Auto*) pick what − / + adjust. The editor fills in a diesel heater's paths when the server has one. Colour displays.
 
+- **Waveshare ESP32-P4-WIFI6-Touch-LCD-7.** Firmware for the 7-inch, 720×1280 P4 display (`esphelm-p4-lcd7-<version>.factory.bin`), upright in portrait; turn the layout to 90° in the editor's *Display settings → Mounted* to use it in landscape. Not yet tested on hardware.
+
 ### Changed
 - **Built with ESPHome 2026.12.** The firmware images are built with ESPHome 2026.12.3 (LVGL 9.6, ESP-IDF 6.1). If you compile your own, use 2026.12.3 or later: older ESPHome can't build the firmware any more and says so; ESPHome 2026.12 builds failed on displays with an error about `mbedtls/sha256.h`, which the matching ESPHomeSignalK fixes. Black-and-white displays built with 2026.12 showed grey edges; they are black and white again.
 

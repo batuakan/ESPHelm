@@ -88,6 +88,9 @@ jobs:
           - board: p4
             yaml: esphelm_p4.yaml
             node: esphelm-p4
+          - board: p4-lcd7
+            yaml: esphelm_waveshare_p4_lcd7.yaml
+            node: esphelm-p4-lcd7
           - board: guition
             yaml: esphelm_guition_4848s040.yaml
             node: esphelm-guition
@@ -122,7 +125,7 @@ jobs:
           path: ~/.cache/esphome
           key: toolchains-${{ matrix.board }}-esphome-${{ env.ESPHOME_VERSION }}
       - name: Fetch the P4's Wi-Fi co-processor firmware
-        if: matrix.board == 'p4'
+        if: startsWith(matrix.board, 'p4')
         run: |
           curl -fsSL -o firmware/network_adapter_esp32c6.bin \
             "https://github.com/esphome/esp-hosted-firmware/releases/download/$ESP_HOSTED_VERSION/network_adapter_esp32c6.bin"
@@ -198,6 +201,7 @@ jobs:
           | Board | Screen | First install (USB) | Update | Hardware |
           |---|---|---|---|---|
           | Waveshare ESP32-P4-86 | 720×720, PSRAM | \`esphelm-p4-$VERSION.factory.bin\` | \`esphelm-p4-$VERSION.ota.bin\` | tested |
+          | Waveshare ESP32-P4-WIFI6-Touch-LCD-7 | 720×1280, PSRAM | \`esphelm-p4-lcd7-$VERSION.factory.bin\` | \`esphelm-p4-lcd7-$VERSION.ota.bin\` | not yet tested |
           | Guition ESP32-S3-4848S040 | 480×480, PSRAM | \`esphelm-guition-$VERSION.factory.bin\` | \`esphelm-guition-$VERSION.ota.bin\` | not yet tested |
           | Waveshare ESP32-S3-Touch-LCD-4, revisions before V4 | 480×480, PSRAM | \`esphelm-ws-lcd4-$VERSION.factory.bin\` | \`esphelm-ws-lcd4-$VERSION.ota.bin\` | not yet tested |
           | Waveshare ESP32-S3-Touch-LCD-4, revision V4 | 480×480, PSRAM | \`esphelm-ws-lcd4v4-$VERSION.factory.bin\` | \`esphelm-ws-lcd4v4-$VERSION.ota.bin\` | not yet tested |

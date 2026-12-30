@@ -35,6 +35,8 @@ jobs:
         include:
           - board: p4
             yaml: esphelm_p4.yaml
+          - board: p4-lcd7
+            yaml: esphelm_waveshare_p4_lcd7.yaml
           - board: guition
             yaml: esphelm_guition_4848s040.yaml
           - board: ws-lcd4
@@ -65,7 +67,7 @@ jobs:
           path: ~/.cache/esphome
           key: toolchains-${{ matrix.board }}-esphome-${{ env.ESPHOME_VERSION }}
       - name: Fetch the P4's Wi-Fi co-processor firmware
-        if: matrix.board == 'p4'
+        if: startsWith(matrix.board, 'p4')
         run: |
           curl -fsSL -o firmware/network_adapter_esp32c6.bin \
             "https://github.com/esphome/esp-hosted-firmware/releases/download/$ESP_HOSTED_VERSION/network_adapter_esp32c6.bin"
