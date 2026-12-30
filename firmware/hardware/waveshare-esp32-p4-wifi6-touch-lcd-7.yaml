@@ -1,0 +1,182 @@
+# Waveshare ESP32-P4-WIFI6-Touch-LCD-7: a 7" 720×1280 (portrait) MIPI-DSI touchscreen with an
+# ESP32-P4, an ESP32-C6 for Wi-Fi (esp_hosted) and an ES8311 codec with a speaker connector.
+# Wiki: https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-X
+# Schematic: https://github.com/waveshareteam/ESP32-P4-WIFI6-Touch-LCD-X
+#
+# The panel is an ILI9881C, the same as Waveshare's 7-DSI-TOUCH-A, which ESPHome has as the model
+# WAVESHARE-7-DSI-TOUCH-A. The rest (C6 SDIO pins, I2C, backlight, ES8311, amplifier) uses the
+# P4-86's pins, which this board shares; see hardware/waveshare-esp32-p4-86.yaml for the reasons
+# behind the sdkconfig options and the audio set-up.
+substitutions:
+  # esp32_hosted coprocessor firmware, relative to the top-level config dir
+  esp32_hosted_firmware: network_adapter_esp32c6.bin
+  screen_width: 720
+  screen_height: 1280
+  byte_order: little_endian
+  color_encoding: RGB565
+
+esphome:
+  min_version: 2026.12.0
+  project:
+    name: "Waveshare.ESP32-P4-WIFI6-Touch-LCD-7"
+    version: "1.0"
+  on_boot:
+    # Runs I2S once with the amplifier still off, so the first sound doesn't pop (as on the P4-86).
+    - priority: -100
+      then:
+        - rtttl.play: "warmup:d=4,o=5,b=120:p"
+        - delay: 1s
+        - switch.turn_on: speaker_amplifier
+
+esp32:
+  board: esp32-p4-evboard
+  flash_size: 32Mb
+  cpu_frequency: 360MHz
+  framework:
+    type: esp-idf
+    advanced:
+      enable_idf_experimental_features: yes
+    sdkconfig_options:
+      # As on the P4-86: esp_hosted's task stacks in PSRAM (boot loop on P4 rev < 3 otherwise),
+      # code run from PSRAM (no flicker while an update is written, ADR-0036) and mbedTLS's
+      # buffers in PSRAM (ADR-0043).
+      CONFIG_ESP_HOSTED_DFLT_TASK_FROM_SPIRAM: y
+      CONFIG_SPIRAM_XIP_FROM_PSRAM: y
+      CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: y
+
+logger:
+  level: DEBUG
+  hardware_uart: UART0
+
+json:
+
+psram:
+  speed: 200MHz
+
+esp_ldo:
+  - channel: 3
+    voltage: 2.5V
+
+esp32_hosted:
+  active_high: true
+  variant: ESP32C6
+  reset_pin: GPIO54
+  cmd_pin: GPIO19
+  clk_pin: GPIO18
+  d0_pin: GPIO14
+  d1_pin: GPIO15
+  d2_pin: GPIO16
+  d3_pin: GPIO17
+
+update:
+  - platform: esp32_hosted
+    id: esp32_hosted_update
+    type: embedded
+    path: ${esp32_hosted_firmware}
+    # The same esp-hosted-firmware as the P4-86 (release.yml's ESP_HOSTED_VERSION).
+    sha256: 7868ed3949bcf5c0d64f212ab375919fe8c1d4424ca1f16074316294578fed83
+
+preferences:
+  flash_write_interval: 5min
+
+display:
+  - platform: mipi_dsi
+    id: main_display
+    model: WAVESHARE-7-DSI-TOUCH-A
+    reset_pin:
+      number: GPIO27
+    update_interval: never
+    auto_clear_enabled: false
+
+i2c:
+  sda: GPIO7
+  scl: GPIO8
+  scan: true
+  frequency: 400kHz
+  id: i2c_bus
+
+# Audio (ADR-0033): ES8311 on the I2C bus, the amplifier enabled by GPIO53. The microphone (ES7210)
+# is not used. The speaker set-up is the P4-86's: rtttl into a mixer source, the I2S speaker
+# behind it never stops, so the codec never pops.
+i2s_audio:
+  - id: i2s_audio_bus
+    i2s_mclk_pin: GPIO13
+    i2s_lrclk_pin: GPIO10
+    i2s_bclk_pin: GPIO12
+
+audio_dac:
+  - platform: es8311
+    id: es8311_dac
+    i2c_id: i2c_bus
+    address: 0x18
+
+speaker:
+  - platform: i2s_audio
+    id: board_i2s_speaker
+    i2s_audio_id: i2s_audio_bus
+    i2s_dout_pin: GPIO9
+    dac_type: external
+    audio_dac: es8311_dac
+    channel: mono
+    bits_per_sample: 16bit
+    sample_rate: 16000
+    buffer_duration: 100ms
+    timeout: never
+  - platform: mixer
+    output_speaker: board_i2s_speaker
+    source_speakers:
+      - id: board_speaker
+        timeout: never
+      # Unused; ESPHome's mixer needs at least two sources.
+      - id: board_speaker_spare
+
+switch:
+  - platform: gpio
+    id: speaker_amplifier
+    pin: GPIO53
+    # Turned on by on_boot once the codec has settled (no pop on the first sound).
+    restore_mode: ALWAYS_OFF
+
+rtttl:
+  id: board_rtttl
+  speaker: board_speaker
+
+touchscreen:
+  platform: gt911
+  id: touchscreen_
+  on_release:
+    - if:
+        condition: lvgl.is_paused
+        then:
+          - logger.log: "LVGL resuming"
+          - lvgl.resume:
+          - lvgl.widget.redraw:
+          - light.turn_on: display_backlight
+
+output:
+  - platform: ledc
+    id: backlight_
+    pin: GPIO26
+    # Active high on this board (the P4-86's is inverted).
+    inverted: false
+    frequency: 1000Hz
+
+light:
+  - platform: monochromatic
+    name: "display_backlight"
+    output: backlight_
+    id: display_backlight
+    restore_mode: ALWAYS_ON
+    default_transition_length: 250ms
+    on_turn_on:
+      - if:
+          condition: lvgl.is_paused
+          then:
+            - logger.log: "LVGL resuming by backlight on"
+            - lvgl.resume:
+            - lvgl.widget.redraw:
+
+lvgl:
+  id: lvgl_component
+  buffer_size: 100%
+  byte_order: little_endian
