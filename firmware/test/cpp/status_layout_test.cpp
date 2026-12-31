@@ -27,6 +27,12 @@ int main() {
   CHECK(!plan(800, 1280, true).side_by_side);
   CHECK(plan(800, 1280, true).qr_size == 320);
 
+  // Waveshare P4 LCD 4.3: portrait at first setup, landscape after a quarter turn.
+  CHECK(!plan(480, 800, true).side_by_side);
+  CHECK(plan(480, 800, true).qr_size == 192);
+  CHECK(plan(800, 480, true).side_by_side);
+  CHECK(plan(800, 480, true).qr_size == 240);
+
   // The 400x300 reflective LCD and the 320x240 screen: code on the left.
   CHECK(plan(400, 300, true).side_by_side);
   CHECK(plan(400, 300, true).qr_size == 140);
