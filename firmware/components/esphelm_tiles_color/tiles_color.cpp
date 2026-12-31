@@ -96,7 +96,7 @@ lv_obj_t *make_history_mark(lv_obj_t *parent, const Colors &c) {
 
 void tile_types(std::vector<const char *> &out, bool psram) {
   for (const char *t : {"value", "gauge", "bar", "switch", "position", "wind_rose", "autopilot", "graph",
-                        "heading_tape", "clock", "engine", "alarms", "battery"})
+                        "heading_tape", "clock", "engine", "alarms", "battery", "tank"})
     out.push_back(t);
 #ifdef USE_ESPHELM_EXTRA_TILES
   // The specialist tiles, left out where the flash is full (extra_tiles: false, ADR-0064).
@@ -137,6 +137,8 @@ std::unique_ptr<Widget> make_tile_widget(lv_obj_t *cell, const esphelm::Tile &ti
       return make_alarms_widget(cell, tile, env);
     case esphelm::TileType::BATTERY:
       return make_battery_widget(cell, tile, env);
+    case esphelm::TileType::TANK:
+      return make_tank_widget(cell, tile, env);
 #ifdef USE_ESPHELM_EXTRA_TILES  // ADR-0064
     case esphelm::TileType::WEATHER:
       return make_weather_widget(cell, tile, env);

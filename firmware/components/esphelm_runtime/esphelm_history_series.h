@@ -17,11 +17,11 @@ inline const char *const ROSE_HISTORY_TITLES[esphelm::RoseConfig::HISTORY_KEYS] 
     "Centre 1", "Centre 2", "Centre 3", "Top left", "Top right", "Bottom left", "Bottom right", "AWA", "TWD", "HDG"};
 
 /// The values of `tile` that ask to record, in the order of historySeries() in packages/schema:
-/// a value tile with history on, a graph tile (it always records, ADR-0021), or a wind rose's
+/// a value, battery or tank tile with history on, a graph tile (it always records, ADR-0021), or a wind rose's
 /// `history` names whose slot is filled.
 inline void tile_series(const esphelm::Tile &tile, std::vector<HistorySeries> &out) {
   if (tile.type == esphelm::TileType::VALUE || tile.type == esphelm::TileType::GRAPH ||
-      tile.type == esphelm::TileType::BATTERY) {
+      tile.type == esphelm::TileType::BATTERY || tile.type == esphelm::TileType::TANK) {
     if (tile.history || tile.type == esphelm::TileType::GRAPH)
       out.push_back({tile.id, "", tile.data.label, tile.data, tile.zones, tile.color});
     return;

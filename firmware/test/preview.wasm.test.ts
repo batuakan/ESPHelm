@@ -286,6 +286,18 @@ const monoLayout = JSON.parse(readFileSync(fixture('mono-400.json'), 'utf8')) as
 };
 const monoBoat = { ...monoLayout, id: 'mono-boat', pages: monoLayout.pages.slice(0, 1) };
 
+// e2e_sdl.ts's TANK_VALUES: every tank at a normal level, ballast's volume from its capacity.
+const TANK_VALUES = {
+  'tanks.freshWater.0.currentLevel': 0.65,
+  'tanks.freshWater.0.currentVolume': 0.102,
+  'tanks.freshWater.0.capacity': 0.16,
+  'tanks.fuel.0.currentLevel': 0.29,
+  'tanks.fuel.0.currentVolume': 0.0341,
+  'tanks.blackWater.0.currentLevel': 0.07,
+  'tanks.ballast.port.currentLevel': 0.5,
+  'tanks.ballast.port.capacity': 0.4,
+};
+
 const deg = (d: number) => (d * Math.PI) / 180;
 const SAILING_UPWIND = {
   'navigation.headingTrue': deg(315),
@@ -373,6 +385,22 @@ const CASES: Case[] = [
     size: [400, 300],
     layout: fixture('sailing.json'),
     values: SAILING_UPWIND,
+  },
+  // The tank tile (ADR-0067), the values of e2e_sdl.ts's TANK_VALUES; in colour and in black and
+  // white.
+  {
+    golden: '98c-tanks',
+    module: 'color-480',
+    size: [480, 480],
+    layout: fixture('tank.json'),
+    values: TANK_VALUES,
+  },
+  {
+    golden: 'mono-13b-tanks',
+    module: 'mono-400',
+    size: [400, 300],
+    layout: fixture('tank.json'),
+    values: TANK_VALUES,
   },
   // The weather tile (ADR-0054): the next hour from a forecast plugin's paths, every row.
   {

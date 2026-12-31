@@ -215,6 +215,13 @@ const ICONS: Record<string, JSX.Element> = {
       <path d="M18 9v2" />
     </svg>
   ),
+  tank: (
+    <svg viewBox="0 0 20 20">
+      <path d="M5 2.5h10M5 17.5h10" />
+      <rect x="5.5" y="4.5" width="9" height="11" rx="1" />
+      <rect x="7" y="10" width="6" height="4" className="fill" />
+    </svg>
+  ),
   weather: (
     <svg viewBox="0 0 20 20">
       <circle cx="7.5" cy="7.5" r="3" />
@@ -300,6 +307,7 @@ const TILE_INFO: Record<string, { title: string }> = {
   clock: { title: 'Clock' },
   alarms: { title: 'Alarms' },
   battery: { title: 'Battery' },
+  tank: { title: 'Tank' },
   weather: { title: 'Weather' },
   forecast: { title: 'Weather forecast' },
   tide: { title: 'Tide' },

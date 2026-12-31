@@ -136,6 +136,36 @@ const BATTERY_CHARGING: Record<string, number | string> = {
   'electrical.chargers.main.chargingMode': 'bulk',
 };
 
+/**
+ * The tank fixture (ADR-0067) for the e2e: fresh water (volume, capacity, history, zones, its level
+ * going stale after 3 s), fuel in gallons, black water with high zones, and ballast in blue.
+ */
+function tankLayout(id: string) {
+  const l = fixture('valid/tank.json');
+  const [fresh, ...rest] = l.pages[0]!.tiles;
+  return { ...l, id, pages: [{ ...l.pages[0]!, tiles: [{ ...fresh, staleAfter: 3 }, ...rest] }] };
+}
+/** Tank values: every tank at a normal level, fuel's volume from SignalK. */
+const TANK_VALUES: Record<string, number> = {
+  'tanks.freshWater.0.currentLevel': 0.65,
+  'tanks.freshWater.0.currentVolume': 0.102,
+  'tanks.freshWater.0.capacity': 0.16,
+  'tanks.fuel.0.currentLevel': 0.29,
+  'tanks.fuel.0.currentVolume': 0.0341,
+  'tanks.blackWater.0.currentLevel': 0.07,
+  'tanks.ballast.port.currentLevel': 0.5,
+  'tanks.ballast.port.capacity': 0.4, // no volume path: 200 L from level x capacity
+};
+/** Fresh water low (alarm), black water nearly full (alarm), more ballast (320 L). */
+const TANK_ALARMS: Record<string, number> = {
+  'tanks.freshWater.0.currentLevel': 0.08,
+  'tanks.freshWater.0.currentVolume': 0.0128,
+  'tanks.freshWater.0.capacity': 0.16,
+  'tanks.fuel.0.currentLevel': 0.2,
+  'tanks.blackWater.0.currentLevel': 0.95,
+  'tanks.ballast.port.currentLevel': 0.8,
+};
+
 /** Degrees to SignalK radians, for the sailing values. */
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /**
@@ -1084,6 +1114,41 @@ async function main(): Promise<void> {
     publish(BATTERY_VALUES);
     await sleep(1500);
     await fw.screenshot('98-battery-night', shots);
+
+    // 9b3a. Tank tiles (ADR-0067): every tank at a normal level in its fluid's colour, the level's
+    //       text changing colour at the fill; then fresh water low and black water nearly full in
+    //       their alarm zones, ballast's volume from its capacity; fresh water going stale; night.
+    const tanks = tankLayout('tanks');
+    await json('PUT', '/plugins/esphelm/api/layouts/tanks', admin, tanks);
+    await json('PUT', `/plugins/esphelm/api/devices/${DEVICE_ID}`, admin, { layoutId: 'tanks' });
+    check(
+      'tanks: the layout renders',
+      await fw.waitLog(/Showing fetched layout "tanks" \(1 pages/),
+    );
+    await sleep(1500); // subscribed
+    publish(TANK_VALUES);
+    await sleep(1500);
+    await fw.screenshot('98c-tanks', shots);
+    publish(TANK_ALARMS);
+    await sleep(1500);
+    await fw.screenshot('98d-tanks-alarm', shots);
+    const withoutFresh = Object.fromEntries(
+      Object.entries(TANK_ALARMS).filter(([path]) => !path.startsWith('tanks.freshWater.')),
+    );
+    publish(withoutFresh);
+    await sleep(2000);
+    publish(withoutFresh); // the rest stays fresh while fresh water's level goes stale (3 s)
+    await sleep(2000);
+    await fw.screenshot('98e-tanks-stale', shots);
+    await json('PUT', '/plugins/esphelm/api/layouts/tanks', admin, { ...tanks, theme: 'night' });
+    check(
+      'tanks: the night layout renders',
+      await fw.waitLog(/Showing fetched layout "tanks" \(1 pages/, 15000, 2),
+    );
+    await sleep(1500);
+    publish(TANK_VALUES);
+    await sleep(1500);
+    await fw.screenshot('98f-tanks-night', shots);
 
     // 9b3b. Performance and tack tiles (ADR-0062): first a boat without a polar plugin or a
     //       waypoint (STW, TWA and a VMG from them; "No waypoint"); then upwind below target with
@@ -3101,6 +3166,19 @@ async function main(): Promise<void> {
     await sleep(1500);
     await fw720.screenshot('720-switch-buttons-offline', shots);
     await fw720.stop();
+    // Tank tiles (ADR-0067) at 720, offline: every column empty, "--", in the muted colour.
+    writeFileSync(
+      join(work720, 'esphelm_cur.bin'),
+      cacheRecord(readFileSync(join(FIXTURES, 'valid/tank.json'), 'utf8'), '"seed-tanks"'),
+    );
+    fw720.start();
+    check(
+      '720 build shows the tanks',
+      await fw720.waitLog(/Showing cached layout "tank" \(1 pages/),
+    );
+    await sleep(1500);
+    await fw720.screenshot('720-tanks-offline', shots);
+    await fw720.stop();
 
     // 12. The same 720 build with the Helm starter layout: a wind rose and the autopilot side by
     //     side (offline, so the autopilot buttons are disabled).
@@ -3463,10 +3541,10 @@ async function main(): Promise<void> {
     }[];
     const monoHello = monoDevices.find((d) => d.id === MONO_ID)?.hello;
     check(
-      'mono: hello says mono and lists its fourteen tile types',
+      'mono: hello says mono and lists its fifteen tile types',
       monoHello?.display.kind === 'mono' &&
         JSON.stringify(monoHello.widgets) ===
-          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tide","performance","tack","race_timer"]',
+          '["value","bar","clock","position","wind_rose","engine","gauge","heading_tape","graph","battery","tank","tide","performance","tack","race_timer"]',
       JSON.stringify(monoHello),
     );
     const monoLayout = fixture('valid/mono-400.json');
@@ -3813,6 +3891,27 @@ async function main(): Promise<void> {
     publishMono(BATTERY_CHARGING);
     await sleep(2500);
     await monoShot('mono-14-battery-charging');
+
+    // 15a2a. The mono tank tile (ADR-0067): normal levels, the level's text in the page colour on
+    //        the fill; then fresh water and black water in their alarm zones, inverted.
+    await mono.json('PUT', '/plugins/esphelm/api/layouts/mono-tanks', mono.admin, {
+      ...tankLayout('mono-tanks'),
+      theme: 'day',
+    });
+    await mono.json('PUT', `/plugins/esphelm/api/devices/${MONO_ID}`, mono.admin, {
+      layoutId: 'mono-tanks',
+    });
+    check(
+      'mono: the tank layout is shown',
+      await fwMono.waitLog(/Showing fetched layout "mono-tanks" \(1 pages/),
+    );
+    await sleep(1500); // subscribed
+    publishMono(TANK_VALUES);
+    await sleep(2500);
+    await monoShot('mono-13b-tanks');
+    publishMono(TANK_ALARMS);
+    await sleep(2500);
+    await monoShot('mono-13c-tanks-alarm');
 
     // 15a2b. The mono performance and tack tiles (ADR-0062): upwind below target (a heavy frame
     //        for the warn zone), then "Tack now" inverted.

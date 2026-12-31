@@ -1,0 +1,37 @@
+{
+  "description": "a tank's capacityPath is a SignalK path",
+  "expect": [
+    {
+      "code": "INVALID_PATH",
+      "pointer": "/pages/0/tiles/0/capacityPath"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "tanks",
+        "title": "Tanks",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "tank",
+            "id": "t",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "path": "tanks.freshWater.0.currentLevel",
+            "capacityPath": "tanks.*.capacity"
+          }
+        ]
+      }
+    ]
+  }
+}

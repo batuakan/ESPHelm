@@ -57,6 +57,7 @@ import { CENTER_SLOTS, CORNER_SLOTS, headingTapeSettings, type SlotName } from '
 import type { ChartInfo } from '../api';
 import { ChartPreview } from './ChartPreview';
 import { BatteryPreview } from './BatteryPreview';
+import { TankPreview } from './TankPreview';
 import { PerformancePreview, TackPreview } from './SailingPreview';
 import { RacePreview } from './RacePreview';
 import { WeatherPreview } from './WeatherPreview';
@@ -92,7 +93,7 @@ function arc(cx: number, cy: number, r: number, from: number, to: number): strin
 export function withServerZones<T extends Tile>(tile: T, serverZones: Map<string, unknown> | undefined): T {
   if (!serverZones) return tile;
   const t: Tile = tile;
-  if (t.type === 'value' || t.type === 'graph' || t.type === 'battery') {
+  if (t.type === 'value' || t.type === 'graph' || t.type === 'battery' || t.type === 'tank') {
     const zones = serverZonesToDisplay(serverZones.get(t.path), t.unit);
     return zones.length > 0 ? { ...tile, zones } : tile;
   }
@@ -358,6 +359,8 @@ export function TilePreview(props: {
   night?: boolean;
   /** Battery only: the tile's size on the display, in pixels (its rows depend on it). */
   batteryBox?: { width: number; height: number };
+  /** Tank only: the tile's size on the display, in pixels (its rows depend on it). */
+  tankBox?: { width: number; height: number };
   /** Weather only: the tile's size on the display, in pixels (its rows depend on it). */
   weatherBox?: { width: number; height: number };
   /** Forecast only: the tile's size on the display, in pixels (its days depend on it). */
@@ -403,6 +406,15 @@ export function TilePreview(props: {
         tile={tile}
         values={values}
         box={props.batteryBox ?? { width: 440, height: 200 }}
+        fontLines={props.fontLines}
+      />
+    );
+  if (tile.type === 'tank')
+    return (
+      <TankPreview
+        tile={tile}
+        values={values}
+        box={props.tankBox ?? { width: 200, height: 400 }}
         fontLines={props.fontLines}
       />
     );

@@ -27,6 +27,7 @@
     "engine",
     "alarms",
     "battery",
+    "tank",
     "weather",
     "forecast",
     "tide",

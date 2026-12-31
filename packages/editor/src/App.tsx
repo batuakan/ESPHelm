@@ -69,6 +69,8 @@ import {
   hasWeatherForecast,
   hasHeater,
   setBattery,
+  setTank,
+  tankRefs,
   updateBatteryValue,
   updateTile,
   type SlotName,
@@ -379,6 +381,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     if (!layout) return;
     const r = addTile(layout, index, type, at, {
       batteryId: batteryIds(paths.map((p) => p.path))[0],
+      tank: tankRefs(paths.map((p) => p.path))[0],
       weatherForecast: hasWeatherForecast(paths.map((p) => p.path)),
       hvacHeater: hasHeater(paths.map((p) => p.path)),
     });
@@ -1117,6 +1120,7 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
           onEngineSlot={(slot, patch) => edit(updateEngineSlot(layout, index, tile.id, slot, patch))}
           onBattery={(id) => edit(setBattery(layout, index, tile.id, id))}
           onBatteryValue={(name, patch) => edit(updateBatteryValue(layout, index, tile.id, name, patch))}
+          onTank={(t) => edit(setTank(layout, index, tile.id, t))}
           onDelete={() => {
             edit(removeTile(layout, index, tile.id));
             setSelection(undefined);

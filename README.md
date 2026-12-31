@@ -27,6 +27,7 @@ It connects directly to SignalK (and HomeAssistant) to show real-time vessel dat
  <img width="200px" src="/docs/images/display-alarm-night.png">
  <img width="200px" src="/docs/images/display-alarms-day.png">
  <img width="200px" src="/docs/images/display-battery-day.png">
+ <img width="200px" src="/docs/images/display-tanks-day.png">
  <img width="200px" src="/docs/images/display-weather-day.png">
  <img width="200px" src="/docs/images/display-forecast-week.png">
  <img width="200px" src="/docs/images/display-tide-day.png">
@@ -156,6 +157,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 | **Graph** | A line graph of a value | The last 10 min, 1 h or 6 h; optional fixed range and zone bands | ✓ |
 | **Engine** | A classic tachometer | A large RPM arc with three small gauges inside (oil pressure, fuel, coolant to start), each with its own range, zones and icon; up to four corner values (engine hours, alternator voltage, ...) | ✓ |
 | **Battery** | A battery filled to its state of charge | Voltage, current, power, time left ("14 h 20 left") or charging mode ("Charging: Bulk"), and solar; the editor finds your batteries and fills in their paths | ✓ |
+| **Tank** | A tank as a column filled to its level | In the colour of what it holds (fresh water teal, fuel orange, waste brown), the % over it and the volume in litres or gallons; warns when fresh water or fuel runs low and when waste is nearly full; the editor finds your tanks and fills in their paths | ✓ |
 | **Weather** | Conditions, temperature and wind | An icon for the sky (13, day and night), today's low and high, the wind with its direction and gust, up to three more values; from a forecast plugin such as openmeteo-signalk or your own sensors, and the editor fills in the forecast's paths | |
 | **Weather forecast** | The next days | Up to seven days with an icon, the high and low, and the wind (an arrow, speed and gust) or the rain; from SignalK's Weather API for the boat's position (a weather provider plugin such as signalk-virtual-weather-sensors), kept for when the display is offline | |
 | **Tide** | The tide as a curve | Six hours back to eighteen ahead with now marked, the height now and whether it's rising, the next high and low water; from the signalk-tides plugin for the boat's position, kept for when the display is offline; with a depth sounder, the keel and the seabed in shallow water and when you'd touch bottom | ✓ |
@@ -169,7 +171,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 
 **B&W:** the tile is also available on black-and-white (reflective) displays, drawn as outlined frames.
 
-**Zones from SignalK:** zones in a path's SignalK metadata replace a value, gauge, bar or graph tile's own zones (and an engine's RPM zones, a battery's charge zones). The display follows them when they change on the server.
+**Zones from SignalK:** zones in a path's SignalK metadata replace a value, gauge, bar or graph tile's own zones (and an engine's RPM zones, a battery's charge zones, a tank's level zones). The display follows them when they change on the server.
 
 ### History graphs
 
@@ -181,7 +183,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 ### Pages and layouts
 
 - **Pages:** as many as you like, with page buttons in the footer; tap the page name for a list of them all.
-- **Templates** porting the original apps (wind, speeds, energy, engine, switchboard, autopilot, chart), and denser layouts for 720×720 displays.
+- **Templates** porting the original apps (wind, speeds, energy, engine, switchboard, autopilot, chart), a page of tanks, and denser layouts for 720×720 displays.
 - **Sharing:** export a layout as a file and import it on any display, here or on another boat, with a list to replace the SignalK paths and charts that server doesn't have. Displays on one boat can copy another's layout, or link to it so both show one layout.
 - **A picture of every page:** *Share → Picture of all pages* downloads one PNG of the layout's pages in display bezels, with their live values, charts and graphs, to post or show off.
 - **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size.
@@ -284,7 +286,7 @@ The firmware also builds for your desktop (`firmware/esphelm_sdl.yaml`), which i
 npm test               # schema, plugin, editor and firmware parser tests (needs g++ and git)
 npm run typecheck
 npm run lint
-npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 180 golden screenshots
+npm run e2e:sdl        # the firmware on your desktop against a real signalk-server, 192 golden screenshots
 npm run e2e:editor     # the editor in Chrome
 npm run e2e -w signalk-esphelm   # the plugin against a real signalk-server
 ```

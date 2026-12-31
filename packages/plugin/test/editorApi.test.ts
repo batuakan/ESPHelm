@@ -259,6 +259,7 @@ describe('widget catalog', () => {
       'engine',
       'alarms',
       'battery',
+      'tank',
       'weather',
       'forecast',
       'tide',

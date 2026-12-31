@@ -3831,6 +3831,323 @@
                         "x",
                         "y",
                         "w",
+                        "h",
+                        "path"
+                      ],
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "const": "tank"
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]*$",
+                          "errorCode": "INVALID_ID",
+                          "description": "Lowercase ASCII identifier: a-z, 0-9, \"_\" and \"-\", starting with a letter or digit."
+                        },
+                        "x": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "y": {
+                          "type": "integer",
+                          "minimum": 0
+                        },
+                        "w": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "h": {
+                          "type": "integer",
+                          "minimum": 1
+                        },
+                        "path": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        },
+                        "unit": {
+                          "type": "string",
+                          "enum": [
+                            "mps",
+                            "kn",
+                            "kmh",
+                            "mph",
+                            "rad",
+                            "deg",
+                            "deg180",
+                            "radps",
+                            "degps",
+                            "degpm",
+                            "K",
+                            "degC",
+                            "degF",
+                            "ratio",
+                            "pct",
+                            "Hz",
+                            "rpm",
+                            "m",
+                            "km",
+                            "nmi",
+                            "ft",
+                            "fathom",
+                            "m3",
+                            "L",
+                            "gal",
+                            "m3ps",
+                            "Lpm",
+                            "Lph",
+                            "galph",
+                            "Pa",
+                            "hPa",
+                            "mbar",
+                            "bar",
+                            "psi",
+                            "coulomb",
+                            "Ah",
+                            "J",
+                            "kWh",
+                            "W",
+                            "kW",
+                            "V",
+                            "A",
+                            "mA",
+                            "s",
+                            "min",
+                            "h"
+                          ],
+                          "errorCode": "UNKNOWN_UNIT",
+                          "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                        },
+                        "decimals": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 6
+                        },
+                        "label": {
+                          "type": "string",
+                          "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                          "errorCode": "INVALID_LABEL",
+                          "description": "Printable ASCII plus the degree sign (U+00B0)."
+                        },
+                        "staleAfter": {
+                          "type": "number",
+                          "exclusiveMinimum": 0,
+                          "description": "Seconds without an update before the value is shown as stale."
+                        },
+                        "fluid": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "freshWater"
+                            },
+                            {
+                              "type": "string",
+                              "const": "wasteWater"
+                            },
+                            {
+                              "type": "string",
+                              "const": "blackWater"
+                            },
+                            {
+                              "type": "string",
+                              "const": "fuel"
+                            },
+                            {
+                              "type": "string",
+                              "const": "lubrication"
+                            },
+                            {
+                              "type": "string",
+                              "const": "liveWell"
+                            },
+                            {
+                              "type": "string",
+                              "const": "baitWell"
+                            },
+                            {
+                              "type": "string",
+                              "const": "gas"
+                            },
+                            {
+                              "type": "string",
+                              "const": "ballast"
+                            }
+                          ]
+                        },
+                        "color": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "const": "blue"
+                            },
+                            {
+                              "type": "string",
+                              "const": "green"
+                            },
+                            {
+                              "type": "string",
+                              "const": "yellow"
+                            },
+                            {
+                              "type": "string",
+                              "const": "orange"
+                            },
+                            {
+                              "type": "string",
+                              "const": "red"
+                            },
+                            {
+                              "type": "string",
+                              "const": "purple"
+                            }
+                          ],
+                          "description": "A named colour for the fill in place of the fluid's (normal level only)."
+                        },
+                        "zones": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "state"
+                            ],
+                            "properties": {
+                              "from": {
+                                "type": "number"
+                              },
+                              "to": {
+                                "type": "number"
+                              },
+                              "state": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "const": "normal"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "warn"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "alarm"
+                                  },
+                                  {
+                                    "type": "string",
+                                    "const": "emergency"
+                                  }
+                                ]
+                              }
+                            },
+                            "additionalProperties": false
+                          }
+                        },
+                        "history": {
+                          "type": "boolean",
+                          "description": "Record the level; a tap on the tile shows its graph (ADR-0018). Absent means false."
+                        },
+                        "volume": {
+                          "type": "object",
+                          "required": [
+                            "path"
+                          ],
+                          "properties": {
+                            "path": {
+                              "type": "string",
+                              "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                              "errorCode": "INVALID_PATH",
+                              "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                            },
+                            "unit": {
+                              "type": "string",
+                              "enum": [
+                                "mps",
+                                "kn",
+                                "kmh",
+                                "mph",
+                                "rad",
+                                "deg",
+                                "deg180",
+                                "radps",
+                                "degps",
+                                "degpm",
+                                "K",
+                                "degC",
+                                "degF",
+                                "ratio",
+                                "pct",
+                                "Hz",
+                                "rpm",
+                                "m",
+                                "km",
+                                "nmi",
+                                "ft",
+                                "fathom",
+                                "m3",
+                                "L",
+                                "gal",
+                                "m3ps",
+                                "Lpm",
+                                "Lph",
+                                "galph",
+                                "Pa",
+                                "hPa",
+                                "mbar",
+                                "bar",
+                                "psi",
+                                "coulomb",
+                                "Ah",
+                                "J",
+                                "kWh",
+                                "W",
+                                "kW",
+                                "V",
+                                "A",
+                                "mA",
+                                "s",
+                                "min",
+                                "h"
+                              ],
+                              "errorCode": "UNKNOWN_UNIT",
+                              "description": "Display unit id from units.json; the value is converted from SignalK SI units."
+                            },
+                            "decimals": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 6
+                            },
+                            "label": {
+                              "type": "string",
+                              "pattern": "^[\\x20-\\x7E\\u00B0]*$",
+                              "errorCode": "INVALID_LABEL",
+                              "description": "Printable ASCII plus the degree sign (U+00B0)."
+                            },
+                            "staleAfter": {
+                              "type": "number",
+                              "exclusiveMinimum": 0,
+                              "description": "Seconds without an update before the value is shown as stale."
+                            }
+                          },
+                          "additionalProperties": false
+                        },
+                        "capacityPath": {
+                          "type": "string",
+                          "pattern": "^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)*$",
+                          "errorCode": "INVALID_PATH",
+                          "description": "Dot-separated SignalK path relative to vessels.self, without wildcards."
+                        }
+                      },
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "type",
+                        "id",
+                        "x",
+                        "y",
+                        "w",
                         "h"
                       ],
                       "properties": {

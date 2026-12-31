@@ -410,6 +410,9 @@ async function main(): Promise<void> {
               { path: 'electrical.batteries.dock.capacity.stateOfCharge', value: 0.64 },
               { path: 'electrical.batteries.dock.voltage', value: 12.9 },
               { path: 'electrical.batteries.dock.current', value: -4.5 },
+              // A tank (ADR-0067), for the tank tile further down to find.
+              { path: 'tanks.fuel.1.currentLevel', value: 0.42 },
+              { path: 'tanks.fuel.1.currentVolume', value: 0.05 },
             ],
           },
         ],
@@ -796,6 +799,27 @@ async function main(): Promise<void> {
       batteryShown,
     );
     await shot(page, '07f-desktop-night-battery');
+    // A tank tile (ADR-0067) beside it: the drawer offers the server's tank, picking it fills
+    // SignalK's paths, the fluid and the label, and the preview shows its level and volume.
+    await page
+      .getByRole('region', { name: 'Tiles' })
+      .getByRole('button', { name: /^Tank/ })
+      .click();
+    const tankDrawer = page.getByRole('complementary', { name: 'Tile settings' });
+    const tankPick = tankDrawer.getByLabel('Tank', { exact: true });
+    await tankPick.locator('option[value="fuel.1"]').waitFor({ state: 'attached', timeout: 20000 });
+    await tankPick.selectOption('fuel.1');
+    const tankPreview = page.locator('[data-testid^="tank-tank-"]').first();
+    let tankShown = '';
+    for (let i = 0; i < 40 && !tankShown.includes('50 L'); i++) {
+      tankShown = (await tankPreview.textContent()) ?? '';
+      if (!tankShown.includes('50 L')) await page.waitForTimeout(250);
+    }
+    check(
+      "the tank preview shows the server's tank",
+      tankShown.includes('42') && tankShown.includes('50 L') && tankShown.includes('Fuel 1'),
+      tankShown,
+    );
     // A forecast tile (ADR-0055): this server has no weather provider, so the drawer says so and
     // the preview draws the example week, as many days as fit. Deleted again before saving.
     await page
@@ -882,6 +906,19 @@ async function main(): Promise<void> {
         JSON.stringify(batteryServed.voltage) ===
           JSON.stringify({ path: 'electrical.batteries.dock.voltage', unit: 'V', decimals: 1 }),
       JSON.stringify(batteryServed),
+    );
+    const tankServed = (withChart.body.pages as { tiles: Record<string, unknown>[] }[])
+      .flatMap((p) => p.tiles)
+      .find((t) => t.type === 'tank');
+    check(
+      'the display gets the tank tile with the paths of the tank picked',
+      tankServed?.path === 'tanks.fuel.1.currentLevel' &&
+        tankServed.label === 'Fuel 1' &&
+        tankServed.fluid === 'fuel' &&
+        tankServed.capacityPath === 'tanks.fuel.1.capacity' &&
+        JSON.stringify(tankServed.volume) ===
+          JSON.stringify({ path: 'tanks.fuel.1.currentVolume', unit: 'L', decimals: 0 }),
+      JSON.stringify(tankServed),
     );
     await page.getByRole('tab', { name: 'Helm' }).click();
 

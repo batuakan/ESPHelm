@@ -1,0 +1,106 @@
+{
+  "version": 1,
+  "id": "tank",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "tanks",
+      "title": "Tanks",
+      "grid": {
+        "cols": 3,
+        "rows": 2
+      },
+      "tiles": [
+        {
+          "type": "tank",
+          "id": "fresh",
+          "x": 0,
+          "y": 0,
+          "w": 1,
+          "h": 2,
+          "path": "tanks.freshWater.0.currentLevel",
+          "unit": "pct",
+          "decimals": 0,
+          "label": "Fresh water",
+          "fluid": "freshWater",
+          "zones": [
+            {
+              "to": 10,
+              "state": "alarm"
+            },
+            {
+              "from": 10,
+              "to": 25,
+              "state": "warn"
+            }
+          ],
+          "history": true,
+          "volume": {
+            "path": "tanks.freshWater.0.currentVolume",
+            "unit": "L",
+            "decimals": 0
+          },
+          "capacityPath": "tanks.freshWater.0.capacity"
+        },
+        {
+          "type": "tank",
+          "id": "fuel",
+          "x": 1,
+          "y": 0,
+          "w": 1,
+          "h": 2,
+          "path": "tanks.fuel.0.currentLevel",
+          "label": "Fuel",
+          "capacityPath": "tanks.fuel.0.capacity",
+          "volume": {
+            "path": "tanks.fuel.0.currentVolume",
+            "unit": "gal",
+            "decimals": 1,
+            "staleAfter": 120
+          },
+          "unit": "pct",
+          "decimals": 0
+        },
+        {
+          "type": "tank",
+          "id": "waste",
+          "x": 2,
+          "y": 0,
+          "w": 1,
+          "h": 1,
+          "path": "tanks.blackWater.0.currentLevel",
+          "zones": [
+            {
+              "from": 75,
+              "to": 90,
+              "state": "warn"
+            },
+            {
+              "from": 90,
+              "state": "alarm"
+            }
+          ],
+          "unit": "pct",
+          "label": "Black water",
+          "decimals": 0
+        },
+        {
+          "type": "tank",
+          "id": "ballast",
+          "x": 2,
+          "y": 1,
+          "w": 1,
+          "h": 1,
+          "path": "tanks.ballast.port.currentLevel",
+          "fluid": "ballast",
+          "color": "blue",
+          "unit": "ratio",
+          "decimals": 2,
+          "capacityPath": "tanks.ballast.port.capacity"
+        }
+      ]
+    }
+  ],
+  "name": "Tank tiles"
+}

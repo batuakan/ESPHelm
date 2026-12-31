@@ -85,6 +85,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 | `clock` | `label?`, `show?`, `hour12?`, `seconds?`, `dateFormat?`, `utc?` | the display's time and/or date, see below |
 | `engine` | DataItem + `min`, `max`, `zones?`, `slots` | a large RPM arc with three small gauges inside it, see below |
 | `battery` | DataItem + `zones?` (value zones), `history?`, `voltage?`, `current?`, `power?`, `timeRemaining?`, `solar?`, `chargingModePath?`, `invertCurrent?` | a battery filled to its state of charge, with what it is doing, see below |
+| `tank` | DataItem + `fluid?`, `color?`, `zones?` (value zones), `history?`, `volume?`, `capacityPath?` | a column filled to a tank's level in the fluid's colour, with its volume, see below |
 | `weather` | `label?`, `conditionPath?`, `descriptionPath?`, `temperature?`, `low?`, `high?`, `wind?`, `windDirectionPath?`, `gust?`, `details?` | conditions as an icon, the temperature, today's low and high, the wind and up to three more values, see below |
 | `forecast` | `label?`, `days?`, `temperatureUnit?`, `windUnit?`, `show?` | the next days from SignalK's Weather API through the plugin, a weekday, icon, high and low and the wind (arrow, speed and gust) or rain each; no paths, see below |
 | `tide` | `label?`, `unit?`, `hour12?` | the tide from signalk-tides through the plugin: a curve 6 h back to 18 h ahead with now marked, the height now and whether it rises, the next high and low; no paths, see below |
@@ -95,7 +96,7 @@ A value bound to one SignalK path. It is used by `value`/`gauge`/`bar` tiles and
 
 `min`, `max` and zones are in **display units**. A `Zone` is `{ from, to, state }` with `state` one of `normal`, `warn`, `alarm`, `emergency` (the SignalK alarm states). The theme supplies the colours; layouts never carry hex colours.
 
-**Zones on the server (ADR-0020):** when the SignalK server has usable zones in a path's metadata (`meta.zones`), they replace the `zones` of every `value`, `gauge`, `bar` and `graph` tile on that path, of an `engine` tile's RPM (not its slots) and of a `battery` tile's state of charge, on the display and in the editor's preview. A tile's own `zones` apply when the server has none. The layout itself doesn't change.
+**Zones on the server (ADR-0020):** when the SignalK server has usable zones in a path's metadata (`meta.zones`), they replace the `zones` of every `value`, `gauge`, `bar` and `graph` tile on that path, of an `engine` tile's RPM (not its slots) of a `battery` tile's state of charge and of a `tank` tile's level, on the display and in the editor's preview. A tile's own `zones` apply when the server has none. The layout itself doesn't change.
 
 ### Centre-zero gauges and bars (ADR-0023)
 For values either side of zero: rudder angle, heel, rate of turn, battery current, trim.
@@ -372,6 +373,30 @@ A battery outline filled to the state of charge, the % beside it, and rows for t
   "current": { "path": "electrical.batteries.house.current", "unit": "A", "decimals": 1 },
   "timeRemaining": { "path": "electrical.batteries.house.capacity.timeRemaining" },
   "chargingModePath": "electrical.chargers.main.chargingMode" }
+```
+
+### Tank tiles
+A column filled from the bottom to a tank's level, thin rules above and below it, the level large over it with its unit under the number, the label above and the volume below (ADR-0067). The tile's own DataItem is the **level**, SignalK's `tanks.<fluid>.<id>.currentLevel`, a ratio: the fill uses it as 0..1 whatever the display unit, and the number is shown in its unit (`pct` gives "65" over "%"). Its `zones` (value zones, open ends allowed, in that unit) colour the fill and frame the column when warn or worse, and the server's zones replace them as on a value tile. `history: true` records it, and a tap opens its graph (colour displays). Colour and mono displays.
+
+| Field | Notes |
+|---|---|
+| `fluid` | what the tank holds, one of SignalK's tank types: `freshWater`, `wasteWater`, `blackWater`, `fuel`, `lubrication`, `liveWell`, `baitWell`, `gas`, `ballast` (`INVALID_VALUE`). Absent: taken from the path's `tanks.<fluid>.` segment, else unknown (grey) |
+| `color` | a value tile colour name for the fill at a normal level, in place of the fluid's (`INVALID_VALUE`) |
+| `volume` | DataItem, `currentVolume` (m3), shown under the column in its unit (`L`, `gal`, `m3`; decimals 0 when absent) |
+| `capacityPath` | `capacity` (m3): without a fresh `volume`, the volume is the level times this, in the volume's unit or litres. Taken from its first value and never stale (SignalK sends it rarely) |
+
+- **Colours** (`TANK_COLORS` in `tank.ts`, mirrored by `esphelm_tank.h`): fresh water teal, waste water brown, black water dark brown, fuel orange, lubrication olive, live well blue, bait well light blue, gas purple, ballast slate, unknown grey; the same by day and in the dark theme, the text red at night. Red is left to the alarm zone. Warn and alarm fill with the zone's colour and frame the column; stale fills muted.
+- **Text on the fill** is black or white by the fill's brightness (`textOnFill()`; black at night), drawn by a second pair of labels the fill clips, so the number changes colour where the level crosses it.
+- **Volume** (`tankVolume()`, `volumeText()`): `volume` when fresh and not negative, else level × capacity (level clamped to 0..1, capacity above 0); "102 L", "26 gal", "0.15 m3"; "--" while neither is known, nothing when the tile has neither path.
+- **Rows are the device's business** (`tankRows()` with `TANK_FIT`, generated into `esphelm_sizes.h`): their font is the largest at most 14 % of the content height whose line height fits 6 times in the width; the volume, then the label, are dropped while the column would be under 48 px tall; the column is at most 80 % of its height wide, centred. Shared cases in `fixtures/tank.cases.json`.
+- **Defaults:** the editor fills a new tile with `tankDefaults(fluid, id)` for the first tank the server has (else fresh water 0): SignalK's level, volume (L) and capacity paths, the fluid's name as label ("Fuel", "Fresh water forward"), and `tankZones(fluid)`: alarm below 10 % and warn to 25 % for fresh water, fuel, lubrication and gas; warn from 75 % and alarm from 90 % for waste and black water; none for the rest. Picking another tank in the drawer moves the paths, and the fluid, label and zones when they were the old tank's defaults.
+
+```json
+{ "type": "tank", "id": "fresh", "x": 0, "y": 0, "w": 1, "h": 2,
+  "path": "tanks.freshWater.0.currentLevel", "unit": "pct", "decimals": 0, "label": "Fresh water",
+  "fluid": "freshWater", "zones": [{ "to": 10, "state": "alarm" }, { "from": 10, "to": 25, "state": "warn" }],
+  "volume": { "path": "tanks.freshWater.0.currentVolume", "unit": "L", "decimals": 0 },
+  "capacityPath": "tanks.freshWater.0.capacity" }
 ```
 
 ### Weather tiles
@@ -744,6 +769,7 @@ See `packages/schema/fixtures/valid/`:
 - `autopilot.json`: a full-screen autopilot, one next to a rose, and a status-only one with custom modes and paths.
 - `chart-page.json`: a page with a default chart tile filling it, an anchor page with every path set, and a value page.
 - `battery.json`: a house battery with every value, a minimal one, and an inverted BMS in `ratio` (ADR-0046).
+- `tank.json`: fresh water with every field, fuel in gallons, black water with high zones, ballast in blue in `ratio` with only a capacity (ADR-0067).
 - `tide.json`: a wide tide tile, a 1x1 one (text only) and one in feet with 12-hour times (ADR-0057).
 - `tide-keel.json`: two tide tiles with the keel on the curve, one with its own shallow limit (ADR-0058).
 - `alarms.json`: a full-width alarms panel and a narrow one filtered to `notifications.electrical` without acknowledged alarms (ADR-0038).

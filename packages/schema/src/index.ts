@@ -8,6 +8,7 @@ export * from './centerZero.js';
 export * from './clock.js';
 export * from './alarms.js';
 export * from './battery.js';
+export * from './tank.js';
 export * from './weather.js';
 export * from './forecast.js';
 export * from './tide.js';

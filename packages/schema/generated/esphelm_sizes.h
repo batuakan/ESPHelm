@@ -74,6 +74,14 @@ inline constexpr int BATTERY_LINE_PERCENT = 15;
 inline constexpr int BATTERY_LINE_WIDTHS = 8;
 inline constexpr int BATTERY_MIN_BODY = 40;
 
+// Tank tile (ADR-0067): the rows' font (at most this % of the height, its line height this many
+// times in the width), the column's least height before a row is dropped, and its widest, in %
+// of its height.
+inline constexpr int TANK_LINE_PERCENT = 14;
+inline constexpr int TANK_LINE_WIDTHS = 6;
+inline constexpr int TANK_MIN_BODY = 48;
+inline constexpr int TANK_COLUMN_ASPECT = 80;
+
 // Weather tile (ADR-0054): the icon and temperature keep at least this many px and this % of
 // the height before a text row is dropped; the icon takes at most this % of the width.
 inline constexpr int WEATHER_MIN_MAIN = 40;

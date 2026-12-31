@@ -16,10 +16,11 @@
 namespace esphelm {
 
 /// Tiles that draw zones: value, gauge, bar, graph, engine (its RPM, ADR-0032; its slots keep their
-/// own) and battery (its state of charge, ADR-0046).
+/// own), battery (its state of charge, ADR-0046) and tank (its level, ADR-0067).
 inline bool has_zones(const Tile &tile) {
   return tile.type == TileType::VALUE || tile.type == TileType::GAUGE || tile.type == TileType::BAR ||
-         tile.type == TileType::GRAPH || tile.type == TileType::ENGINE || tile.type == TileType::BATTERY;
+         tile.type == TileType::GRAPH || tile.type == TileType::ENGINE || tile.type == TileType::BATTERY ||
+         tile.type == TileType::TANK;
 }
 
 /// Set every zoned tile's zones from `server` (by path, SI) or its `own_zones`. `changed(tile,

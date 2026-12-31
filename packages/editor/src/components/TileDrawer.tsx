@@ -64,6 +64,10 @@ import {
   type PositionTile,
   type AlarmsTile,
   type BatteryTile,
+  type TankTile,
+  TANK_FLUIDS,
+  TANK_FLUID_NAMES,
+  tankZones,
   type WeatherTile,
   weatherForecastDefaults,
   HVAC_ADJUSTS,
@@ -97,6 +101,9 @@ import { preferredUnit } from '../format';
 import {
   BATTERY_VALUES,
   batteryIds,
+  tankRefs,
+  tankOf,
+  type TankRef,
   hasWeatherForecast,
   WEATHER_VALUES,
   type WeatherValueName,
@@ -536,7 +543,7 @@ function HistoryPreviewButton(props: { series: PreviewSeries[]; theme: Layout['t
 
 /** Whether the value tile records, so a tap opens its graph on the display (ADR-0018). */
 function ValueHistoryField(props: {
-  tile: ValueTile | BatteryTile;
+  tile: ValueTile | BatteryTile | TankTile;
   value: unknown;
   theme: Layout['theme'];
   count: HistoryCount;
@@ -2367,6 +2374,183 @@ function BatteryFields(
   );
 }
 
+/** Tank tiles (ADR-0067): the tank, what it holds, the level with zones and colour, the volume. */
+function TankFields(
+  props: Common & {
+    tile: TankTile;
+    mono: boolean;
+    theme: Layout['theme'];
+    count: HistoryCount;
+    serverZones: unknown;
+    onChange(patch: Patch): void;
+    onTank(tank: TankRef): void;
+  },
+) {
+  const { tile } = props;
+  const tanks = tankRefs(props.paths.map((p) => p.path));
+  const key = (t: TankRef | undefined) => (t ? `${t.fluid}.${t.id}` : '');
+  const current = key(tankOf(tile));
+  const zones = tile.zones ?? [];
+  const fluid = tile.fluid ?? tankOf(tile)?.fluid ?? null;
+  return (
+    <>
+      <label className="field">
+        <span>Tank</span>
+        <select
+          value={tanks.some((t) => key(t) === current) ? current : ''}
+          onChange={(e) => {
+            const t = tanks.find((x) => key(x) === e.target.value);
+            if (t) props.onTank(t);
+          }}
+          aria-label="Tank"
+        >
+          <option value="">{tanks.length > 0 ? 'other paths' : 'none on this server'}</option>
+          {tanks.map((t) => (
+            <option key={key(t)} value={key(t)}>
+              {TANK_FLUID_NAMES[t.fluid]} {t.id}
+            </option>
+          ))}
+        </select>
+        <small className="hint">
+          Picks SignalK's paths under tanks.&lt;fluid&gt;.&lt;id&gt;; each one can be changed below.
+        </small>
+      </label>
+      {!props.mono && (
+        <label className="field">
+          <span>Holds</span>
+          <select
+            value={tile.fluid ?? ''}
+            onChange={(e) => props.onChange({ fluid: e.target.value === '' ? undefined : e.target.value })}
+            aria-label="Holds"
+          >
+            <option value="">from the path{tankOf(tile) ? ` (${TANK_FLUID_NAMES[tankOf(tile)!.fluid]})` : ''}</option>
+            {TANK_FLUIDS.map((f) => (
+              <option key={f} value={f}>
+                {TANK_FLUID_NAMES[f]}
+              </option>
+            ))}
+          </select>
+          <small className="hint">Picks the fill colour: fresh water teal, fuel orange, waste brown.</small>
+        </label>
+      )}
+      {!props.mono && (
+        <label className="field">
+          <span>Colour</span>
+          <span className="field-row color-field">
+            <select
+              value={tile.color ?? ''}
+              onChange={(e) => props.onChange({ color: e.target.value === '' ? undefined : e.target.value })}
+              aria-label="Colour"
+            >
+              <option value="">the fluid's</option>
+              {VALUE_COLORS.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+            <span
+              className="color-swatch"
+              style={{ background: tile.color ? COLOR_SWATCH[tile.color] : 'transparent' }}
+              aria-hidden
+            />
+          </span>
+          <small className="hint">At a normal level; warn and alarm fill with their colour. At night every fill is red.</small>
+        </label>
+      )}
+      <details className="slot-section" open data-testid="tank-level">
+        <summary>
+          Level
+          <span className="now">{tile.path || 'no path yet'}</span>
+        </summary>
+        <DataItemFields item={tile} paths={props.paths} values={props.values} showFormat onChange={props.onChange} />
+        <fieldset className="zones">
+          <legend>{props.mono ? 'Zones' : 'Warn and alarm levels'}</legend>
+          <small className="hint">
+            In {tile.unit ?? 'the value as received'}; leave a bound empty for no limit.
+            {props.mono
+              ? ' Warn shows as a heavy frame, alarm as an inverted tile.'
+              : ' The fill takes the zone colour and the column a frame.'}
+          </small>
+          <ServerZones zones={serverZonesToDisplay(props.serverZones, tile.unit)} unit={tile.unit} />
+          <ZoneList
+            zones={zones}
+            openEnds
+            onChange={(next) => props.onChange({ zones: next.length > 0 ? next : undefined })}
+            newZone={() => tankZones(fluid)[0] ?? { to: 10, state: 'alarm' }}
+          />
+        </fieldset>
+        {!props.mono && (
+          <ValueHistoryField
+            tile={tile}
+            value={tile.path ? props.values.get(tile.path) : undefined}
+            theme={props.theme}
+            count={props.count}
+            serverZones={new Map(props.paths.map((p) => [p.path, p.zones]))}
+            onChange={props.onChange}
+          />
+        )}
+      </details>
+      <details className="slot-section" data-testid="tank-volume">
+        <summary>
+          Volume
+          <span className="now">{tile.volume ? tile.volume.path || 'no path yet' : 'not shown'}</span>
+        </summary>
+        <small className="hint">
+          Under the column, e.g. tanks.&lt;fluid&gt;.&lt;id&gt;.currentVolume in L or gal.
+        </small>
+        {tile.volume ? (
+          <>
+            <DataItemFields
+              item={tile.volume}
+              paths={props.paths}
+              values={props.values}
+              showFormat
+              onChange={(patch) => props.onChange({ volume: { ...tile.volume!, ...patch } })}
+            />
+            <button className="small" onClick={() => props.onChange({ volume: undefined })}>
+              Don't show the volume
+            </button>
+          </>
+        ) : (
+          <button
+            className="small"
+            onClick={() =>
+              props.onChange({
+                volume: { path: tile.path.replace(/currentLevel$/, 'currentVolume'), unit: 'L', decimals: 0 },
+              })
+            }
+          >
+            Show the volume
+          </button>
+        )}
+      </details>
+      <details className="slot-section" data-testid="tank-capacity">
+        <summary>
+          Capacity
+          <span className="now">{tile.capacityPath ?? 'not used'}</span>
+        </summary>
+        <PathPicker
+          path={tile.capacityPath ?? ''}
+          paths={props.paths}
+          values={props.values}
+          label="Capacity path"
+          placeholder="e.g. tanks.<fluid>.<id>.capacity"
+          onPick={(path) => props.onChange({ capacityPath: path || undefined })}
+        />
+        <small className="hint">
+          In m3. Without a volume path, or while it sends nothing, the volume is the level times this.
+        </small>
+        {tile.capacityPath && (
+          <button className="small" onClick={() => props.onChange({ capacityPath: undefined })}>
+            Don't use a capacity
+          </button>
+        )}
+      </details>
+    </>
+  );
+}
+
 const WEATHER_VALUE_TITLES: Record<WeatherValueName, string> = {
   temperature: 'Temperature',
   low: "Today's low",
@@ -2851,6 +3035,7 @@ export function TileDrawer(
     onEngineSlot(slot: EngineSlotName | EngineCornerName, patch: Patch | null): void;
     onBattery?(batteryId: string): void;
     onBatteryValue?(name: BatteryValueName, patch: Patch | null): void;
+    onTank?(tank: TankRef): void;
     onDelete(): void;
   },
 ) {
@@ -2866,6 +3051,8 @@ export function TileDrawer(
         ? tile.label || 'Alarms'
         : tile.type === 'battery'
         ? tile.label || 'Battery'
+        : tile.type === 'tank'
+        ? tile.label || 'Tank'
         : tile.type === 'weather'
         ? tile.label || 'Weather'
         : tile.type === 'forecast'
@@ -2937,6 +3124,19 @@ export function TileDrawer(
           onChange={onChange}
           onBattery={(id) => props.onBattery?.(id)}
           onValue={(name, patch) => props.onBatteryValue?.(name, patch)}
+          onClose={props.onClose}
+        />
+      ) : tile.type === 'tank' ? (
+        <TankFields
+          tile={tile}
+          paths={props.paths}
+          values={props.values}
+          mono={props.mono === true}
+          theme={props.theme ?? 'day'}
+          count={props.historyCount}
+          serverZones={props.paths.find((p) => p.path === tile.path)?.zones}
+          onChange={onChange}
+          onTank={(t) => props.onTank?.(t)}
           onClose={props.onClose}
         />
       ) : tile.type === 'weather' ? (
