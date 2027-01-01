@@ -2,7 +2,10 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
-## Unreleased
+## 0.9.0 (2027-01-01)
+Firmware and signalk-esphelm 0.9.0 · @esphelm/schema 1.6.0
+
+Tanks, tides, racing and sailing performance, heating and big switch buttons, charts you can drag, pinch and turn, and two more Waveshare P4 displays.
 
 ### New
 - **Tank tile.** A tank as a tall column filled to its level in the colour of what it holds (fresh water teal, fuel orange, waste brown), the % large over it, its name above and the volume below (from the tank's volume, or the level times its capacity, in litres or gallons). It warns when fresh water or fuel runs low and when waste is nearly full, filling amber or red and framing the column. In the editor, pick a tank the server has and its paths fill in; a new *Tanks* starter puts three side by side. A tap shows the level's history. Colour and black-and-white displays, the C3 included.
@@ -17,7 +20,6 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **Race timer.** The start countdown and start line of the [signalk-racer](https://github.com/gregw/signalk-racer) plugin on the display: Start, Sync to the nearest minute, −1 / +1 and Reset, counting the race time up after the gun, with beeps on a display with a speaker. Sail to each end of the start line and press *Boat end* and *Pin end*: signalk-racer works out how far you are from the line and how long it takes to get there, the time to burn, which end is favoured and OCS when you're over early, and the display shows them. Every display and signalk-racer's own app share the same countdown and line; the countdown keeps running when you change page or the server is away. Colour and black-and-white displays (on the reflective display without touch, the BOOT button starts and syncs).
 - **Companion plugins in the App Store.** signalk-esphelm now recommends the plugins its tiles use (signalk-racer, signalk-tides, openmeteo-signalk, signalk-virtual-weather-sensors and signalk-polar-performance-plugin), so the SignalK App Store (server 2.30 and later) offers them with it, one click each.
 - **HVAC tile.** Switch a heater, air conditioner or fridge on and off and set its temperature or power level from the display, through SignalK. Taps on − / + go out as one change a second after the last; the number stays highlighted until the device reports it, and shows "!" when it doesn't. Optional modes (such as *Level* and *Auto*) pick what − / + adjust. The editor fills in a diesel heater's paths when the server has one. Colour displays.
-
 - **Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3 Standard.** The 480×800 display supports touch, brightness control, rotation and sound through an attached speaker. [Check the chip revision](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4.3/FAQ) before flashing. Use `esphelm-p4-lcd43` for rev 3.2 or `esphelm-p4-lcd43-rev1` for rev 1.3. Both builds still need hardware testing.
 - **Waveshare ESP32-P4-WIFI6-Touch-LCD-7.** Firmware for the 7-inch, 720×1280 P4 display (`esphelm-p4-lcd7-<version>.factory.bin`), upright in portrait; turn the layout to 90° in the editor's *Display settings → Mounted* to use it in landscape. Not yet tested on hardware.
 
