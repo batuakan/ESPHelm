@@ -25,11 +25,11 @@ Requires Node 22 or later.
 
 ## Displays
 
-Firmware for the supported boards (Waveshare ESP32-P4-86, Guition ESP32-S3-4848S040, the ESP32-2432S028R "cheap yellow display", the Waveshare ESP32-S3-RLCD-4.2) is on the [releases page](https://github.com/batuakan/ESPHelm/releases). A new display:
+Find your display in the [list of supported boards](https://github.com/batuakan/ESPHelm#readme) and download its firmware from the [releases page](https://github.com/batuakan/ESPHelm/releases). For the Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3 Standard, [check the chip revision](https://docs.waveshare.com/ESP32-P4-WIFI6-Touch-LCD-4.3/FAQ) first. The images for rev 1.3 and rev 3.2 are incompatible.
 
-1. shows a QR code for its own setup network: join it and pick the boat's Wi-Fi;
-2. finds the SignalK server with mDNS and asks for access: approve it with read/write under *Security → Access Requests*;
-3. appears in the editor: adopt it and assign a layout.
+1. Scan the QR code on the display to join its setup network and pick the boat's Wi-Fi.
+2. The display finds the SignalK server with mDNS and asks for access. Grant read/write permission under *Security → Access Requests*.
+3. Adopt the display in the editor and assign a layout.
 
 Everything stays on the boat's network; nothing talks to the internet.
 

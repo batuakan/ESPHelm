@@ -1,0 +1,65 @@
+# Waveshare ESP32-P4-WIFI6-Touch-LCD-4.3 Standard (SKU 33874), ESP32-P4 rev 3.2.
+# For rev 1.3 use esphelm_waveshare_p4_lcd43_rev1.yaml.
+#   esphome run firmware/esphelm_waveshare_p4_lcd43.yaml
+# 480x800 portrait uses the default fonts in fonts.yaml (editor preview color-480).
+# For landscape set Mounted to 90 or 270 degrees in the editor (ADR-0028).
+substitutions:
+  # Release builds pin ESPHomeSignalK with -s signalk_ref <sha> (ADR-0031).
+  signalk_ref: main
+  esp32_hosted_firmware: network_adapter_esp32c6.bin
+
+packages:
+  hardware: !include hardware/waveshare-esp32-p4-wifi6-touch-lcd-4.3.yaml
+  wifi: !include wifi.yaml
+  signalk: !include signalk.yaml
+  ota: !include ota.yaml
+  fonts: !include fonts.yaml
+
+esphome:
+  name: esphelm-p4-lcd43
+  name_add_mac_suffix: true
+  friendly_name: "ESPHelm display"
+
+external_components:
+  # ESPHomeSignalK from GitHub (see CLAUDE.md §3).
+  - source:
+      type: git
+      url: https://github.com/batuakan/ESPHomeSignalK
+      ref: ${signalk_ref}
+      path: components
+    components: [signalk]
+  - source:
+      type: local
+      path: components
+    components: [esphelm_runtime, esphelm_tiles_color]
+
+lvgl:
+  # Lets the runtime turn the picture and touch to the layout's rotation, set in the editor for
+  # how the display is mounted (ADR-0028).
+  rotation: 0
+  pages:
+    - id: esphelm_page
+      widgets:
+        - obj:
+            id: esphelm_container
+            width: 100%
+            height: 100%
+
+# The tiles this display renders (ADR-0035): the colour tile set.
+esphelm_tiles_color:
+
+esphelm_runtime:
+  container: esphelm_container
+  fonts:
+    value: esphelm_font_value
+    label: esphelm_font_label
+    small: esphelm_font_small
+    extra: [esphelm_font_medium, esphelm_font_huge]
+    digits: [esphelm_font_digits_large, esphelm_font_digits_huge]
+  board: waveshare-esp32-p4-wifi6-touch-lcd-4.3
+  backlight: display_backlight
+  touch: true
+  # Alarm tones and touch clicks (ADR-0033) on the board's speaker (hardware package).
+  sound:
+    rtttl: board_rtttl
+    speaker: board_speaker
