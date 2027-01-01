@@ -35,6 +35,10 @@ jobs:
         include:
           - board: p4
             yaml: esphelm_p4.yaml
+          - board: p4-lcd43
+            yaml: esphelm_waveshare_p4_lcd43.yaml
+          - board: p4-lcd43-rev1
+            yaml: esphelm_waveshare_p4_lcd43_rev1.yaml
           - board: p4-lcd7
             yaml: esphelm_waveshare_p4_lcd7.yaml
           - board: guition
