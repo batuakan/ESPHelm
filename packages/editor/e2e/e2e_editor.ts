@@ -836,7 +836,8 @@ async function main(): Promise<void> {
     );
     await forecastDrawer.getByRole('button', { name: 'Delete tile' }).click();
     // A tide tile (ADR-0057): no signalk-tides here, so the drawer says so and the preview draws
-    // the example tide; feet show in its texts. Deleted again before saving.
+    // the example tide; feet show in the height now (the rows are elided to the tile's width, so
+    // their " ft" depends on the clock). Deleted again before saving.
     await page
       .getByRole('region', { name: 'Tiles' })
       .getByRole('button', { name: /^Tide/ })
@@ -845,13 +846,11 @@ async function main(): Promise<void> {
     await tideDrawer.getByTestId('tide-example').waitFor();
     await tideDrawer.getByLabel('Height unit').selectOption('ft');
     const tideCurve = await page.locator('[data-testid="tide-curve"]').count();
-    const tideRows = (await page.locator('[data-testid^="tide-row-"]').allTextContents()).join(
-      ' | ',
-    );
+    const tideNow = (await page.locator('[data-testid="tide-now"]').first().textContent()) ?? '';
     check(
       'a tide tile previews an example tide in feet and says the server has none',
-      tideCurve === 1 && tideRows.includes(' ft'),
-      `${tideCurve} curve, ${tideRows}`,
+      tideCurve === 1 && tideNow.endsWith(' ft'),
+      `${tideCurve} curve, now ${tideNow}`,
     );
     // The keel (ADR-0058): the Seabed checkbox fills the depth and speed paths.
     await tideDrawer.getByTestId('tide-seabed').locator('summary').click();
