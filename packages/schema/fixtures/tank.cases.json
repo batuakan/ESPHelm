@@ -1,0 +1,617 @@
+{
+ "fluids": [
+  {
+   "path": "tanks.freshWater.0.currentLevel",
+   "expected": "freshWater"
+  },
+  {
+   "path": "tanks.fuel.1.currentLevel",
+   "expected": "fuel"
+  },
+  {
+   "path": "tanks.blackWater.forward.currentLevel",
+   "expected": "blackWater"
+  },
+  {
+   "path": "tanks.diesel.0.currentLevel",
+   "expected": null
+  },
+  {
+   "path": "electrical.batteries.0.capacity.stateOfCharge",
+   "expected": null
+  },
+  {
+   "path": "tanks.fuel.0.currentLevel",
+   "fluid": "gas",
+   "expected": "gas"
+  },
+  {
+   "path": "tanks",
+   "fluid": "ballast",
+   "expected": "ballast"
+  },
+  {
+   "path": "tanks.freshWater",
+   "expected": null
+  }
+ ],
+ "colors": [
+  {
+   "fluid": null,
+   "expected": 9082531
+  },
+  {
+   "fluid": "freshWater",
+   "expected": 3127472
+  },
+  {
+   "fluid": "wasteWater",
+   "expected": 10122832
+  },
+  {
+   "fluid": "blackWater",
+   "expected": 7031866
+  },
+  {
+   "fluid": "fuel",
+   "expected": 15764004
+  },
+  {
+   "fluid": "lubrication",
+   "expected": 11771962
+  },
+  {
+   "fluid": "liveWell",
+   "expected": 3837664
+  },
+  {
+   "fluid": "baitWell",
+   "expected": 4892888
+  },
+  {
+   "fluid": "gas",
+   "expected": 10250966
+  },
+  {
+   "fluid": "ballast",
+   "expected": 7308960
+  }
+ ],
+ "textOnFill": [
+  {
+   "rgb": 3127472,
+   "expected": "white"
+  },
+  {
+   "rgb": 10122832,
+   "expected": "white"
+  },
+  {
+   "rgb": 7031866,
+   "expected": "white"
+  },
+  {
+   "rgb": 15764004,
+   "expected": "white"
+  },
+  {
+   "rgb": 11771962,
+   "expected": "white"
+  },
+  {
+   "rgb": 3837664,
+   "expected": "white"
+  },
+  {
+   "rgb": 4892888,
+   "expected": "white"
+  },
+  {
+   "rgb": 10250966,
+   "expected": "white"
+  },
+  {
+   "rgb": 7308960,
+   "expected": "white"
+  },
+  {
+   "rgb": 9082531,
+   "expected": "white"
+  },
+  {
+   "rgb": 16777215,
+   "expected": "black"
+  },
+  {
+   "rgb": 0,
+   "expected": "white"
+  },
+  {
+   "rgb": 15773770,
+   "expected": "black"
+  },
+  {
+   "rgb": 13072128,
+   "expected": "white"
+  },
+  {
+   "rgb": 13840175,
+   "expected": "white"
+  },
+  {
+   "rgb": 16739179,
+   "expected": "white"
+  },
+  {
+   "rgb": 1935951,
+   "expected": "white"
+  },
+  {
+   "rgb": 5030794,
+   "expected": "white"
+  },
+  {
+   "rgb": 14692394,
+   "expected": "white"
+  },
+  {
+   "rgb": 6955040,
+   "expected": "white"
+  },
+  {
+   "rgb": 683222,
+   "expected": "white"
+  },
+  {
+   "rgb": 4890367,
+   "expected": "white"
+  }
+ ],
+ "fractions": [
+  {
+   "level": null,
+   "expected": null
+  },
+  {
+   "level": 0,
+   "expected": 0
+  },
+  {
+   "level": 0.5,
+   "expected": 0.5
+  },
+  {
+   "level": 1,
+   "expected": 1
+  },
+  {
+   "level": 1.2,
+   "expected": 1
+  },
+  {
+   "level": -0.1,
+   "expected": 0
+  },
+  {
+   "level": 0.654,
+   "expected": 0.654
+  }
+ ],
+ "volumes": [
+  {
+   "level": 0.5,
+   "volume": 0.102,
+   "capacity": 0.2,
+   "expected": 0.102
+  },
+  {
+   "level": 0.5,
+   "volume": null,
+   "capacity": 0.2,
+   "expected": 0.1
+  },
+  {
+   "level": 1.3,
+   "volume": null,
+   "capacity": 0.2,
+   "expected": 0.2
+  },
+  {
+   "level": 0.5,
+   "volume": null,
+   "capacity": 0,
+   "expected": null
+  },
+  {
+   "level": 0.5,
+   "volume": null,
+   "capacity": -1,
+   "expected": null
+  },
+  {
+   "level": null,
+   "volume": null,
+   "capacity": 0.2,
+   "expected": null
+  },
+  {
+   "level": null,
+   "volume": 0.034,
+   "capacity": null,
+   "expected": 0.034
+  },
+  {
+   "level": 0.5,
+   "volume": -0.01,
+   "capacity": 0.2,
+   "expected": 0.1
+  },
+  {
+   "level": null,
+   "volume": -0.01,
+   "capacity": null,
+   "expected": null
+  },
+  {
+   "level": 0.25,
+   "volume": 0,
+   "capacity": 0.2,
+   "expected": 0
+  }
+ ],
+ "volumeText": [
+  {
+   "m3": 0.102,
+   "unit": "L",
+   "decimals": null,
+   "expected": "102 L"
+  },
+  {
+   "m3": 0.0345,
+   "unit": "L",
+   "decimals": 1,
+   "expected": "34.5 L"
+  },
+  {
+   "m3": 0.1,
+   "unit": "gal",
+   "decimals": null,
+   "expected": "26 gal"
+  },
+  {
+   "m3": 0.15,
+   "unit": "m3",
+   "decimals": 2,
+   "expected": "0.15 m3"
+  },
+  {
+   "m3": 0.0004,
+   "unit": "L",
+   "decimals": null,
+   "expected": "0 L"
+  },
+  {
+   "m3": 0.00004,
+   "unit": "L",
+   "decimals": 1,
+   "expected": "0.0 L"
+  },
+  {
+   "m3": 1.5,
+   "unit": "L",
+   "decimals": 0,
+   "expected": "1500 L"
+  }
+ ],
+ "rows": [
+  {
+   "width": 130,
+   "height": 130,
+   "ladder": [
+    17,
+    25,
+    38,
+    57,
+    85
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 17,
+    "label": true,
+    "volume": true,
+    "top": 17,
+    "height": 96,
+    "width": 76,
+    "left": 27
+   }
+  },
+  {
+   "width": 130,
+   "height": 290,
+   "ladder": [
+    17,
+    25,
+    38,
+    57,
+    85
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 17,
+    "label": true,
+    "volume": true,
+    "top": 17,
+    "height": 256,
+    "width": 130,
+    "left": 0
+   }
+  },
+  {
+   "width": 290,
+   "height": 130,
+   "ladder": [
+    17,
+    25,
+    38,
+    57,
+    85
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 17,
+    "label": true,
+    "volume": true,
+    "top": 17,
+    "height": 96,
+    "width": 76,
+    "left": 107
+   }
+  },
+  {
+   "width": 200,
+   "height": 60,
+   "ladder": [
+    17,
+    25,
+    38,
+    57,
+    85
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 17,
+    "label": false,
+    "volume": false,
+    "top": 0,
+    "height": 60,
+    "width": 48,
+    "left": 76
+   }
+  },
+  {
+   "width": 200,
+   "height": 80,
+   "ladder": [
+    17,
+    25,
+    38,
+    57,
+    85
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 17,
+    "label": true,
+    "volume": false,
+    "top": 17,
+    "height": 63,
+    "width": 50,
+    "left": 75
+   }
+  },
+  {
+   "width": 200,
+   "height": 100,
+   "ladder": [
+    17,
+    25,
+    38,
+    57,
+    85
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 17,
+    "label": true,
+    "volume": true,
+    "top": 17,
+    "height": 66,
+    "width": 52,
+    "left": 74
+   }
+  },
+  {
+   "width": 220,
+   "height": 220,
+   "ladder": [
+    33,
+    49,
+    75,
+    113,
+    169
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 33,
+    "label": true,
+    "volume": true,
+    "top": 33,
+    "height": 154,
+    "width": 123,
+    "left": 48
+   }
+  },
+  {
+   "width": 460,
+   "height": 460,
+   "ladder": [
+    33,
+    49,
+    75,
+    113,
+    169
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 49,
+    "label": true,
+    "volume": true,
+    "top": 49,
+    "height": 362,
+    "width": 289,
+    "left": 85
+   }
+  },
+  {
+   "width": 220,
+   "height": 220,
+   "ladder": [
+    33,
+    49,
+    75,
+    113,
+    169
+   ],
+   "want": {
+    "label": false,
+    "volume": true
+   },
+   "expected": {
+    "line": 33,
+    "label": false,
+    "volume": true,
+    "top": 0,
+    "height": 187,
+    "width": 149,
+    "left": 35
+   }
+  },
+  {
+   "width": 220,
+   "height": 220,
+   "ladder": [
+    33,
+    49,
+    75,
+    113,
+    169
+   ],
+   "want": {
+    "label": true,
+    "volume": false
+   },
+   "expected": {
+    "line": 33,
+    "label": true,
+    "volume": false,
+    "top": 33,
+    "height": 187,
+    "width": 149,
+    "left": 35
+   }
+  },
+  {
+   "width": 90,
+   "height": 90,
+   "ladder": [
+    12,
+    16,
+    24,
+    36
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 12,
+    "label": true,
+    "volume": true,
+    "top": 12,
+    "height": 66,
+    "width": 52,
+    "left": 19
+   }
+  },
+  {
+   "width": 60,
+   "height": 200,
+   "ladder": [
+    12,
+    16,
+    24,
+    36
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 12,
+    "label": true,
+    "volume": true,
+    "top": 12,
+    "height": 176,
+    "width": 60,
+    "left": 0
+   }
+  },
+  {
+   "width": 0,
+   "height": 0,
+   "ladder": [
+    12,
+    16,
+    24,
+    36
+   ],
+   "want": {
+    "label": true,
+    "volume": true
+   },
+   "expected": {
+    "line": 12,
+    "label": false,
+    "volume": false,
+    "top": 0,
+    "height": 0,
+    "width": 0,
+    "left": 0
+   }
+  }
+ ]
+}

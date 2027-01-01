@@ -7,6 +7,11 @@ import {
   AUTOPILOT_DEFAULTS,
   ALARMS_DEFAULTS,
   batteryDefaults,
+  tankDefaults,
+  tankZones,
+  TANK_FLUIDS,
+  type TankFluid,
+  type TankTile,
   PERFORMANCE_DEFAULTS,
   TACK_DEFAULTS,
   RACE_PATHS,
@@ -190,6 +195,12 @@ export function tilePaths(tile: Tile): string[] {
   }
   if (tile.type === 'engine') return [tile.path, ...Object.values(tile.slots).map((s) => s.path)];
   if (tile.type === 'battery') return batteryPaths(tile);
+  if (tile.type === 'tank')
+    return [
+      tile.path,
+      ...(tile.volume ? [tile.volume.path] : []),
+      ...(tile.capacityPath ? [tile.capacityPath] : []),
+    ];
   if (tile.type === 'performance' || tile.type === 'tack') return sailingPaths(tile);
   // signalk-racer's (ADR-0063): the preview follows its countdown and line.
   if (tile.type === 'race_timer') return Object.values(RACE_PATHS);
@@ -272,6 +283,18 @@ function newTile(
           'type' | keyof Rect | 'id'
         >),
       };
+    case 'tank': {
+      // SignalK's paths of the first tank the server has, so it shows something at once.
+      const tank = opts.tank ?? { fluid: 'freshWater', id: '0' };
+      return {
+        type,
+        ...place,
+        ...(structuredClone(tankDefaults(tank.fluid, tank.id)) as Omit<
+          TankTile,
+          'type' | keyof Rect | 'id'
+        >),
+      };
+    }
     case 'weather':
       // A forecast plugin's paths when the server has them (openmeteo-signalk), else the boat's sensors.
       return {
@@ -325,6 +348,8 @@ function newTile(
  */
 export interface AddTileOptions {
   batteryId?: string;
+  /** Tank: the tank it shows (tanks.<fluid>.<id>), else fresh water 0. */
+  tank?: TankRef;
   /** Weather: the server has a forecast under environment.forecast (hasWeatherForecast). */
   weatherForecast?: boolean;
   hvacHeater?: boolean;
@@ -368,21 +393,23 @@ export function addTile(
                       ? 'alarms'
                       : type === 'battery'
                         ? 'battery'
-                        : type === 'weather'
-                          ? 'weather'
-                          : type === 'forecast'
-                            ? 'forecast'
-                            : type === 'tide'
-                              ? 'tide'
-                              : type === 'performance'
-                                ? 'perf'
-                                : type === 'tack'
-                                  ? 'tack'
-                                  : type === 'hvac'
-                                    ? 'hvac'
-                                    : type === 'race_timer'
-                                      ? 'race'
-                                      : 'tile';
+                        : type === 'tank'
+                          ? 'tank'
+                          : type === 'weather'
+                            ? 'weather'
+                            : type === 'forecast'
+                              ? 'forecast'
+                              : type === 'tide'
+                                ? 'tide'
+                                : type === 'performance'
+                                  ? 'perf'
+                                  : type === 'tack'
+                                    ? 'tack'
+                                    : type === 'hvac'
+                                      ? 'hvac'
+                                      : type === 'race_timer'
+                                        ? 'race'
+                                        : 'tile';
   const id = nextId(usedIds(layout), prefix);
   const tile = newTile(type, id, cell, opts);
   const big =
@@ -397,8 +424,11 @@ export function addTile(
   if (big && fits(page, { ...cell, w: 2, h: 2 })) {
     tile.w = 2;
     tile.h = 2;
-  } else if ((type === 'performance' || type === 'tack') && fits(page, { ...cell, w: 1, h: 2 })) {
-    tile.h = 2; // a big value over rows of text reads better tall
+  } else if (
+    (type === 'performance' || type === 'tack' || type === 'tank') &&
+    fits(page, { ...cell, w: 1, h: 2 })
+  ) {
+    tile.h = 2; // a big value over rows of text, or a tank's column, reads better tall
   } else if (type === 'forecast' && fits(page, { ...cell, w: 3, h: 1 })) {
     tile.w = 3; // a row of days
   } else if (
@@ -820,6 +850,65 @@ export function setBattery(layout: Layout, index: number, id: string, batteryId:
   }));
 }
 
+// ---- tank tiles (ADR-0067) ----
+
+/** A tank on the server: tanks.<fluid>.<id>. */
+export interface TankRef {
+  fluid: TankFluid;
+  id: string;
+}
+
+/** The tanks the server has (tanks.<fluid>.<id>.…, SignalK's fluids only), by fluid then id. */
+export function tankRefs(paths: readonly string[]): TankRef[] {
+  const seen = new Map<string, TankRef>();
+  for (const p of paths) {
+    const m = /^tanks\.([A-Za-z]+)\.([A-Za-z0-9_-]+)\./.exec(p);
+    if (!m || !(TANK_FLUIDS as readonly string[]).includes(m[1]!)) continue;
+    seen.set(`${m[1]}.${m[2]}`, { fluid: m[1] as TankFluid, id: m[2]! });
+  }
+  return [...seen.values()].sort(
+    (a, b) =>
+      TANK_FLUIDS.indexOf(a.fluid) - TANK_FLUIDS.indexOf(b.fluid) || a.id.localeCompare(b.id),
+  );
+}
+
+/** The tank a tile's level path names, if it is one of SignalK's. */
+export function tankOf(tile: TankTile): TankRef | undefined {
+  return tankRefs([tile.path])[0];
+}
+
+/**
+ * Point a tank tile at `tank`: its level, volume and capacity move to that tank's standard paths
+ * (the volume and capacity only where the tile has them); the fluid follows when the tile had the
+ * old tank's; a label that was the old tank's name becomes the new one's; zones that were the old
+ * fluid's defaults become the new one's. Units, other zones and the colour stay.
+ */
+export function setTank(layout: Layout, index: number, id: string, tank: TankRef): Layout {
+  const d = tankDefaults(tank.fluid, tank.id);
+  return withGrid(layout, index, (p) => ({
+    ...p,
+    tiles: p.tiles.map((t) => {
+      if (t.id !== id || t.type !== 'tank') return t;
+      const old = tankOf(t);
+      const next: TankTile = { ...t, path: d.path };
+      const oldDefaults = old ? tankDefaults(old.fluid, old.id) : undefined;
+      if (!t.label || t.label === oldDefaults?.label) next.label = d.label;
+      if (!t.fluid || t.fluid === old?.fluid) next.fluid = tank.fluid;
+      if (t.volume) next.volume = { ...t.volume, path: d.volume.path };
+      if (t.capacityPath) next.capacityPath = d.capacityPath;
+      // Zones still the old fluid's defaults become the new one's (waste warns when full, fuel when low).
+      if (
+        JSON.stringify(t.zones ?? []) === JSON.stringify(tankZones(t.fluid ?? old?.fluid ?? null))
+      ) {
+        const zones = tankZones(next.fluid ?? null);
+        if (zones.length > 0) next.zones = zones;
+        else delete next.zones;
+      }
+      return next;
+    }),
+  }));
+}
+
 // ---- hvac tiles (ADR-0053) ----
 
 /** Whether the server has a diesel heater bridged to SignalK (the heater package's paths). */
@@ -982,6 +1071,11 @@ export function layoutPathRefs(layout: Layout): PathRef[] {
             if (item) add(item.path, ...at, name, 'path');
           }
           if (t.chargingModePath) add(t.chargingModePath, ...at, 'chargingModePath');
+          return;
+        case 'tank':
+          add(t.path, ...at, 'path');
+          if (t.volume) add(t.volume.path, ...at, 'volume', 'path');
+          if (t.capacityPath) add(t.capacityPath, ...at, 'capacityPath');
           return;
         case 'performance':
         case 'tack':

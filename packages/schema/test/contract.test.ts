@@ -63,6 +63,7 @@ describe('starter layouts (templates)', () => {
       'wind',
       'grid',
       'energy',
+      'tanks',
       'engine',
       'switchboard',
       'autopilot',

@@ -1,0 +1,41 @@
+{
+  "description": "a tank zone needs from, to or both",
+  "expect": [
+    {
+      "code": "INVALID_ZONE",
+      "pointer": "/pages/0/tiles/0/zones/0"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "tanks",
+        "title": "Tanks",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "tank",
+            "id": "t",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "path": "tanks.freshWater.0.currentLevel",
+            "zones": [
+              {
+                "state": "warn"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

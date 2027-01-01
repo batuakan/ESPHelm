@@ -132,7 +132,10 @@ export function TidePreview(props: {
         <text x={0} y={small / 2} fontSize={size} className="weather-muted">
           {elide(tile.label ?? '', Math.max(10, W - tri - 8 - nowW), small)}
         </text>
-        <text x={W - tri - 4} y={small / 2} fontSize={size} textAnchor="end" className="weather-text">
+        <text x={W - tri - 4} y={small / 2} fontSize={size} textAnchor="end"
+          className="weather-text"
+          data-testid="tide-now"
+        >
           {nowText}
         </text>
         {rising !== null && (

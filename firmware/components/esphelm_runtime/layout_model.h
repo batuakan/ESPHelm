@@ -48,7 +48,8 @@ enum class TileType : uint8_t {
   PERFORMANCE,
   TACK,
   HVAC,
-  RACE_TIMER
+  RACE_TIMER,
+  TANK
 };
 enum class AutopilotMode : uint8_t { AUTO, WIND, ROUTE };
 enum class Orientation : uint8_t { HORIZONTAL, VERTICAL };
@@ -203,6 +204,15 @@ struct BatteryConfig {
 inline constexpr const char *BATTERY_VALUE_NAMES[BatteryConfig::VALUES] = {"voltage", "current", "power",
                                                                            "timeRemaining", "solar"};
 
+/// Tank settings (ADR-0067): the level is the tile's own data, zones, colour and history, as a
+/// battery's state of charge.
+struct TankConfig {
+  int8_t fluid{-1};  // esphelm::tank::Fluid; -1: from the path, else unknown
+  bool has_volume{false};
+  DataItem volume;  // currentVolume, m3
+  std::string capacity_path;  // empty: none
+};
+
 /// A weather tile's paths and values (ADR-0054); its label is in Tile::data.label.
 struct WeatherConfig {
   static constexpr int MAX_DETAILS = 3;
@@ -311,8 +321,8 @@ struct Tile {
   uint8_t graph_window{0};  // graph: index of its `window` in GRAPH_WINDOWS (the display may keep fewer)
   std::vector<Zone> zones;  // value tiles too, with open ends as -inf / +inf; the server's if it has any
   std::vector<Zone> own_zones;  // the layout's, used when the server has none (ADR-0020)
-  ValueColor color{ValueColor::NONE};  // value
-  bool history{false};  // value, battery: records its history, tap for the graph (ADR-0018/0019)
+  ValueColor color{ValueColor::NONE};  // value, tank
+  bool history{false};  // value, battery, tank: records its history, tap for the graph (ADR-0018/0019)
   Orientation orientation{Orientation::HORIZONTAL};
   // gauge / bar: centred on zero, filled from zero to the value (ADR-0023)
   bool center_zero{false};
@@ -337,6 +347,8 @@ struct Tile {
   std::shared_ptr<const EngineConfig> engine;
   // battery: the state of charge in data and zones; the rest here
   std::shared_ptr<const BatteryConfig> battery;
+  // tank: the level in data, zones, color and history; the rest here (ADR-0067)
+  std::shared_ptr<const TankConfig> tank;
   // weather: everything here
   std::shared_ptr<const WeatherConfig> weather;
   // forecast (data.label is its caption)

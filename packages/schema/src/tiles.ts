@@ -901,6 +901,133 @@ export function batteryDefaults(id: string) {
 export const BATTERY_FIT = { linePercent: 15, lineWidths: 8, minBody: 40 } as const;
 
 /**
+ * SignalK's tank types (tanks.<fluid>.<id>), in the order of the tank tile's colours
+ * (tank.ts TANK_COLORS, esphelm_tank.h).
+ */
+export const TANK_FLUIDS = [
+  'freshWater',
+  'wasteWater',
+  'blackWater',
+  'fuel',
+  'lubrication',
+  'liveWell',
+  'baitWell',
+  'gas',
+  'ballast',
+] as const;
+export type TankFluid = (typeof TANK_FLUIDS)[number];
+// What the tank holds, SignalK's tank type; it picks the fill colour. Absent on a tile: from the
+// path (tanks.<fluid>.…), else grey.
+export const TankFluid = Type.Union([
+  Type.Literal('freshWater'),
+  Type.Literal('wasteWater'),
+  Type.Literal('blackWater'),
+  Type.Literal('fuel'),
+  Type.Literal('lubrication'),
+  Type.Literal('liveWell'),
+  Type.Literal('baitWell'),
+  Type.Literal('gas'),
+  Type.Literal('ballast'),
+]);
+
+/** The editor's name for each fluid, a new tank tile's label. */
+export const TANK_FLUID_NAMES: Record<TankFluid, string> = {
+  freshWater: 'Fresh water',
+  wasteWater: 'Waste water',
+  blackWater: 'Black water',
+  fuel: 'Fuel',
+  lubrication: 'Lubrication',
+  liveWell: 'Live well',
+  baitWell: 'Bait well',
+  gas: 'Gas',
+  ballast: 'Ballast',
+};
+
+/**
+ * Tank (ADR-0067): a column filled to the tank's level in the fluid's colour, the % large over it,
+ * the label above and the volume below. The tile's own DataItem is the level, a SignalK ratio
+ * (0..1; the fill uses it as such, the number is shown in its unit, % by default); its zones colour
+ * the fill (warn and alarm) and the server's zones replace them (ADR-0020), as on a battery tile.
+ * The volume is `volume` (currentVolume), else the level times `capacityPath`. tank.ts defines the
+ * colours, text and rows; the firmware mirrors it.
+ */
+export const TankTile = Type.Object(
+  {
+    type: Type.Literal('tank'),
+    ...Placement,
+    ...DataItem.properties,
+    fluid: Type.Optional(TankFluid),
+    color: Type.Optional(
+      Type.Union(ValueColor.anyOf, {
+        description: "A named colour for the fill in place of the fluid's (normal level only).",
+      }),
+    ),
+    zones: Type.Optional(Type.Array(ValueZone)),
+    history: Type.Optional(
+      Type.Boolean({
+        description:
+          'Record the level; a tap on the tile shows its graph (ADR-0018). Absent means false.',
+      }),
+    ),
+    // tanks.<fluid>.<id>.currentVolume, m3, shown in its unit (L by default)
+    volume: Type.Optional(DataItem),
+    // tanks.<fluid>.<id>.capacity, m3: without `volume`, the volume is the level times this,
+    // shown in the volume's unit when there is one, else litres
+    capacityPath: Type.Optional(SkPath),
+  },
+  { additionalProperties: false },
+);
+
+/** A tank tile's zones when the editor makes one, by what it holds (on the %). */
+export function tankZones(fluid: TankFluid | null): ValueZone[] {
+  switch (fluid) {
+    case 'wasteWater':
+    case 'blackWater':
+      // Full is the problem.
+      return [
+        { from: 75, to: 90, state: 'warn' },
+        { from: 90, state: 'alarm' },
+      ];
+    case 'freshWater':
+    case 'fuel':
+    case 'lubrication':
+    case 'gas':
+      return [
+        { to: 10, state: 'alarm' },
+        { from: 10, to: 25, state: 'warn' },
+      ];
+    default:
+      return [];
+  }
+}
+
+/** The fields a new tank tile gets for tank `id` of `fluid` (tanks.<fluid>.<id>, SignalK's paths). */
+export function tankDefaults(fluid: TankFluid, id: string) {
+  const base = `tanks.${fluid}.${id}`;
+  const name = TANK_FLUID_NAMES[fluid];
+  const zones = tankZones(fluid);
+  return {
+    path: `${base}.currentLevel`,
+    unit: 'pct' as const,
+    decimals: 0,
+    label: id === '0' ? name : `${name} ${id}`,
+    fluid,
+    ...(zones.length > 0 ? { zones } : {}),
+    volume: { path: `${base}.currentVolume`, unit: 'L' as const, decimals: 0 },
+    capacityPath: `${base}.capacity`,
+  } satisfies Omit<Type.Static<typeof TankTile>, 'type' | 'id' | 'x' | 'y' | 'w' | 'h'>;
+}
+
+/**
+ * How a tank tile shares its content (ADR-0067), in device pixels: its text lines (label, volume)
+ * use the largest font at most `linePercent` % of the height whose line height fits `lineWidths`
+ * times in the width; a row is dropped (the volume, then the label) while the column would be less
+ * than `minBody` tall. The column is at most `columnAspect` % of its height wide, centred.
+ * Generated into esphelm_sizes.h; tank.ts tankRows().
+ */
+export const TANK_FIT = { linePercent: 14, lineWidths: 6, minBody: 48, columnAspect: 80 } as const;
+
+/**
  * Weather (ADR-0054): the conditions as an icon, the temperature, today's low and high, the wind
  * and up to three more values, from SignalK paths (a forecast plugin such as openmeteo-signalk, or
  * the boat's own sensors). `conditionPath` is read as an OpenWeather icon id ("04n"), a WMO code
@@ -1469,6 +1596,7 @@ export const TILE_TYPES = {
   engine: EngineTile,
   alarms: AlarmsTile,
   battery: BatteryTile,
+  tank: TankTile,
   weather: WeatherTile,
   forecast: ForecastTile,
   tide: TideTile,
@@ -1500,6 +1628,7 @@ export const Tile = Type.Union([
   EngineTile,
   AlarmsTile,
   BatteryTile,
+  TankTile,
   WeatherTile,
   ForecastTile,
   TideTile,
@@ -1522,6 +1651,7 @@ export type ChartTile = Type.Static<typeof ChartTile>;
 export type EngineTile = Type.Static<typeof EngineTile>;
 export type AlarmsTile = Type.Static<typeof AlarmsTile>;
 export type BatteryTile = Type.Static<typeof BatteryTile>;
+export type TankTile = Type.Static<typeof TankTile>;
 export type WeatherTile = Type.Static<typeof WeatherTile>;
 export type ForecastTile = Type.Static<typeof ForecastTile>;
 export type TideTile = Type.Static<typeof TideTile>;

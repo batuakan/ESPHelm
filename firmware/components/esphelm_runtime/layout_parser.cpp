@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "esphelm_sizes.h"
+#include "esphelm_tank.h"
 
 // Mirrors packages/schema/src/validate.ts: structural checks first (dispatching on page `kind`
 // and tile `type`, so each problem is reported once at the field that is wrong), then
@@ -660,6 +661,22 @@ void check_engine(Checker &chk, JsonObjectConst obj, const std::string &ptr, Eng
   }
 }
 
+/// A tank tile's settings (ADR-0067); its level, colour, zones and history are parsed like a value tile's.
+void check_tank(Checker &chk, JsonObjectConst obj, const std::string &ptr, TankConfig &tank) {
+  const int f = enum_field(chk, obj, ptr, "fluid", false, tank::FLUID_NAMES, tank::FLUIDS);
+  if (f >= 0)
+    tank.fluid = static_cast<int8_t>(f);
+  if (has(obj, "volume")) {
+    if (!obj["volume"].is<JsonObjectConst>()) {
+      chk.add(ptr + "/volume", "INVALID_TYPE");
+    } else {
+      data_item_fields(chk, obj["volume"].as<JsonObjectConst>(), ptr + "/volume", tank.volume);
+      tank.has_volume = true;
+    }
+  }
+  string_field(chk, obj, ptr, "capacityPath", false, StrKind::PATH, tank.capacity_path);
+}
+
 /// A battery tile's other values (ADR-0046); its state of charge is parsed like a value tile's.
 void check_battery(Checker &chk, JsonObjectConst obj, const std::string &ptr, BatteryConfig &battery) {
   for (int i = 0; i < BatteryConfig::VALUES; i++) {
@@ -880,6 +897,8 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     tile.type = TileType::HVAC;
   } else if (t != nullptr && std::strcmp(t, "race_timer") == 0) {
     tile.type = TileType::RACE_TIMER;
+  } else if (t != nullptr && std::strcmp(t, "tank") == 0) {
+    tile.type = TileType::TANK;
   } else {
     chk.add(ptr + "/type", "UNKNOWN_TILE_TYPE");
     return;
@@ -1071,8 +1090,9 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     return;
   }
   data_item_fields(chk, obj, ptr, tile.data);
-  // Value, graph and battery zones may leave an end open (no min/max to fall back on).
-  const bool value = tile.type == TileType::VALUE || tile.type == TileType::GRAPH || tile.type == TileType::BATTERY;
+  // Value, graph, battery and tank zones may leave an end open (no min/max to fall back on).
+  const bool value = tile.type == TileType::VALUE || tile.type == TileType::GRAPH || tile.type == TileType::BATTERY ||
+                     tile.type == TileType::TANK;
   if (tile.type == TileType::GRAPH) {
     int w = enum_field(chk, obj, ptr, "window", false, GRAPH_WINDOWS, 3);
     if (w >= 0)
@@ -1087,6 +1107,14 @@ void check_tile(Checker &chk, JsonObjectConst obj, const std::string &ptr, Tile 
     auto battery = std::make_shared<BatteryConfig>();
     check_battery(chk, obj, ptr, *battery);
     tile.battery = std::move(battery);
+  } else if (tile.type == TileType::TANK) {
+    bool_field(chk, obj, ptr, "history", tile.history);
+    int c = enum_field(chk, obj, ptr, "color", false, VALUE_COLORS, 6);
+    if (c >= 0)
+      tile.color = static_cast<ValueColor>(c);
+    auto tank = std::make_shared<TankConfig>();
+    check_tank(chk, obj, ptr, *tank);
+    tile.tank = std::move(tank);
   } else if (tile.type == TileType::VALUE) {
     int c = enum_field(chk, obj, ptr, "color", false, VALUE_COLORS, 6);
     if (c >= 0)
@@ -1339,7 +1367,7 @@ void check_semantics(Checker &chk, const Layout &layout) {
       if (t.type == TileType::GRAPH && t.has_range && !(t.min < t.max))
         chk.add(tp + (std::isnan(t.min) ? "/min" : "/max"), "INVALID_RANGE");  // the missing end, else max
       if (t.type == TileType::VALUE || t.type == TileType::GRAPH || t.type == TileType::BATTERY ||
-          t.type == TileType::PERFORMANCE) {
+          t.type == TileType::TANK || t.type == TileType::PERFORMANCE) {
         for (size_t k = 0; k < t.zones.size(); k++) {
           const Zone &z = t.zones[k];
           // Missing ends are infinite: both infinite means neither was given.

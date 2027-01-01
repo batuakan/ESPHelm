@@ -1,0 +1,37 @@
+{
+  "description": "a tank's colour is a named colour",
+  "expect": [
+    {
+      "code": "INVALID_VALUE",
+      "pointer": "/pages/0/tiles/0/color"
+    }
+  ],
+  "layout": {
+    "version": 1,
+    "id": "minimal",
+    "theme": "day",
+    "pages": [
+      {
+        "kind": "grid",
+        "id": "tanks",
+        "title": "Tanks",
+        "grid": {
+          "cols": 1,
+          "rows": 1
+        },
+        "tiles": [
+          {
+            "type": "tank",
+            "id": "t",
+            "x": 0,
+            "y": 0,
+            "w": 1,
+            "h": 1,
+            "path": "tanks.freshWater.0.currentLevel",
+            "color": "#00ff00"
+          }
+        ]
+      }
+    ]
+  }
+}

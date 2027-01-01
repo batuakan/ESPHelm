@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "id": "template-tanks",
+  "name": "Tanks",
+  "theme": "day",
+  "pages": [
+    {
+      "kind": "grid",
+      "id": "tanks",
+      "title": "Tanks",
+      "grid": { "cols": 3, "rows": 1 },
+      "tiles": [
+        { "type": "tank", "id": "fresh-water", "x": 0, "y": 0, "w": 1, "h": 1, "path": "tanks.freshWater.0.currentLevel", "unit": "pct", "decimals": 0, "label": "Fresh water", "fluid": "freshWater", "zones": [{ "to": 10, "state": "alarm" }, { "from": 10, "to": 25, "state": "warn" }], "volume": { "path": "tanks.freshWater.0.currentVolume", "unit": "L", "decimals": 0 }, "capacityPath": "tanks.freshWater.0.capacity" },
+        { "type": "tank", "id": "fuel", "x": 1, "y": 0, "w": 1, "h": 1, "path": "tanks.fuel.0.currentLevel", "unit": "pct", "decimals": 0, "label": "Fuel", "fluid": "fuel", "zones": [{ "to": 10, "state": "alarm" }, { "from": 10, "to": 25, "state": "warn" }], "volume": { "path": "tanks.fuel.0.currentVolume", "unit": "L", "decimals": 0 }, "capacityPath": "tanks.fuel.0.capacity" },
+        { "type": "tank", "id": "black-water", "x": 2, "y": 0, "w": 1, "h": 1, "path": "tanks.blackWater.0.currentLevel", "unit": "pct", "decimals": 0, "label": "Black water", "fluid": "blackWater", "zones": [{ "from": 75, "to": 90, "state": "warn" }, { "from": 90, "state": "alarm" }], "volume": { "path": "tanks.blackWater.0.currentVolume", "unit": "L", "decimals": 0 }, "capacityPath": "tanks.blackWater.0.capacity" }
+      ]
+    }
+  ]
+}

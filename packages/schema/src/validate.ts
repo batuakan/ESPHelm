@@ -257,6 +257,7 @@ function validateSemantics(layout: Layout): ValidationError[] {
         tile.type === 'value' ||
         tile.type === 'graph' ||
         tile.type === 'battery' ||
+        tile.type === 'tank' ||
         tile.type === 'performance'
       ) {
         // Open-ended ranges: at least one end, and from below to when both are given.

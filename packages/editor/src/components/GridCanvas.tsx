@@ -233,6 +233,7 @@ export function GridCanvas(props: Props) {
                 tile.type === 'engine' ||
                 tile.type === 'alarms' ||
                 tile.type === 'battery' ||
+                tile.type === 'tank' ||
                 tile.type === 'weather' ||
                 tile.type === 'forecast' ||
                 tile.type === 'tide' ||
@@ -276,6 +277,7 @@ export function GridCanvas(props: Props) {
                 engineBox={tile.type === 'engine' ? (props.tileSize?.(tile) ?? { width: 480, height: 480 }) : undefined}
                 alarmsBox={tile.type === 'alarms' ? (props.tileSize?.(tile) ?? { width: 480, height: 240 }) : undefined}
                 batteryBox={tile.type === 'battery' ? (props.tileSize?.(tile) ?? { width: 440, height: 200 }) : undefined}
+                tankBox={tile.type === 'tank' ? (props.tileSize?.(tile) ?? { width: 200, height: 400 }) : undefined}
                 weatherBox={tile.type === 'weather' ? (props.tileSize?.(tile) ?? { width: 440, height: 440 }) : undefined}
                 forecastBox={tile.type === 'forecast' ? (props.tileSize?.(tile) ?? { width: 440, height: 160 }) : undefined}
                 tideBox={tile.type === 'tide' ? (props.tileSize?.(tile) ?? { width: 440, height: 200 }) : undefined}
@@ -286,6 +288,7 @@ export function GridCanvas(props: Props) {
                   tile.type === 'engine' ||
                   tile.type === 'alarms' ||
                   tile.type === 'battery' ||
+                  tile.type === 'tank' ||
                   tile.type === 'weather' ||
                   tile.type === 'forecast' ||
                   tile.type === 'tide'

@@ -135,6 +135,7 @@ describe('layoutPathRefs and replacePath', () => {
         'distancePath', // chart route (ADR-0037)
         'sogPath', // chart course up (ADR-0060)
         'chargingModePath', // battery (ADR-0046)
+        'capacityPath', // tank (ADR-0067)
         'conditionPath',
         'descriptionPath',
         'windDirectionPath', // weather (ADR-0054)

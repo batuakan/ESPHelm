@@ -2451,6 +2451,108 @@ button.link {
   stroke: var(--tile-bg);
 }
 
+/* Tank tile preview (ADR-0067): an SVG in the display's pixels, as widget_tank.cpp draws it. */
+.tile-type-tank {
+  grid-template-rows: 0 1fr; /* no caption line: the tile writes its own label */
+}
+.tile-graphic.tank-preview {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+}
+.tank-preview svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.tank-preview text {
+  dominant-baseline: central;
+  font-family: 'ESPHelm Display', Roboto, system-ui, sans-serif;
+}
+.tank-text {
+  fill: var(--tile-text);
+}
+.tank-muted {
+  fill: var(--tile-muted);
+}
+.tank-on-black {
+  fill: #000;
+}
+.tank-on-white {
+  fill: #fff;
+}
+.tank-column {
+  fill: var(--canvas-bg);
+  stroke: none;
+}
+/* The fill and rules: the fluid's colour at a normal level (the text colour at night), the zone's
+   when warn or worse, framing the column too; muted while stale. */
+.tank-fill.zone-normal,
+.tank-rule.zone-normal {
+  fill: var(--tank-fluid);
+}
+.tank-fill.zone-stale,
+.tank-rule.zone-stale {
+  fill: var(--tile-muted);
+}
+.tank-fill.zone-warn,
+.tank-rule.zone-warn {
+  fill: var(--zone-warn);
+}
+.tank-column.zone-warn {
+  stroke: var(--zone-warn);
+}
+.tank-fill.zone-alarm,
+.tank-rule.zone-alarm {
+  fill: var(--zone-alarm);
+}
+.tank-column.zone-alarm {
+  stroke: var(--zone-alarm);
+}
+.tank-fill.zone-emergency,
+.tank-rule.zone-emergency {
+  fill: var(--zone-emergency);
+}
+.tank-column.zone-emergency {
+  stroke: var(--zone-emergency);
+}
+.display-frame[data-theme-preview='night'] :is(.tank-fill, .tank-rule).zone-normal {
+  fill: var(--tile-text);
+}
+.display-frame[data-theme-preview='night'] .tank-on {
+  fill: #000; /* white would cost night vision */
+}
+/* Black and white (ADR-0035): the column outlined and filled in the ink, warn a heavy frame,
+   alarm an inverted tile. */
+.display-frame[data-display-kind='mono'] .tank-column {
+  fill: none;
+  stroke: var(--tile-text);
+  stroke-width: 2px;
+}
+.display-frame[data-display-kind='mono'] :is(.tank-fill, .tank-rule) {
+  fill: var(--tile-text);
+}
+.display-frame[data-display-kind='mono'] .tank-on {
+  fill: var(--tile-bg);
+}
+.display-frame[data-display-kind='mono'] .tile:has(.tank-zone-warn) {
+  box-shadow: inset 0 0 0 6px var(--tile-text);
+}
+.display-frame[data-display-kind='mono'] .tile:has(.tank-zone-alarm),
+.display-frame[data-display-kind='mono'] .tile:has(.tank-zone-emergency) {
+  background: var(--tile-text);
+}
+.display-frame[data-display-kind='mono'] :is(.tank-zone-alarm, .tank-zone-emergency) :is(.tank-text, .tank-muted, .tank-fill, .tank-rule) {
+  fill: var(--tile-bg);
+}
+.display-frame[data-display-kind='mono'] :is(.tank-zone-alarm, .tank-zone-emergency) .tank-on {
+  fill: var(--tile-text);
+}
+.display-frame[data-display-kind='mono'] :is(.tank-zone-alarm, .tank-zone-emergency) .tank-column {
+  stroke: var(--tile-bg);
+}
+
 /* The display's own drawing (ADR-0048): the canvas fills a box of the display's shape, and the
    editing grid lies over it with transparent tiles (selection, problems, dragging and the resize
    handle stay visible). Chart and graph tiles keep the HTML preview: the editor has the map tiles

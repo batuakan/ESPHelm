@@ -13,6 +13,8 @@ import type {
   SteerHint,
   TackAdvice,
   TackHeadings,
+  TankFluid,
+  TankRows,
   ValueZone,
 } from '../src/index.js';
 import { PACKAGE_ROOT } from '../scripts/render.js';
@@ -249,6 +251,32 @@ export interface BatteryCases {
 export const BATTERY_CASES = JSON.parse(
   readFileSync(join(FIXTURES, 'battery.cases.json'), 'utf8'),
 ) as BatteryCases;
+
+/** Tank tile cases (ADR-0067), shared by tank.test.ts and tank.cpp.test.ts. */
+export interface TankCases {
+  fluids: { path: string; fluid?: TankFluid; expected: TankFluid | null }[];
+  colors: { fluid: TankFluid | null; expected: number }[];
+  textOnFill: { rgb: number; expected: 'black' | 'white' }[];
+  fractions: { level: number | null; expected: number | null }[];
+  volumes: {
+    level: number | null;
+    volume: number | null;
+    capacity: number | null;
+    expected: number | null;
+  }[];
+  volumeText: { m3: number; unit: 'L' | 'gal' | 'm3'; decimals: number | null; expected: string }[];
+  rows: {
+    width: number;
+    height: number;
+    ladder: number[];
+    want: { label: boolean; volume: boolean };
+    expected: TankRows;
+  }[];
+}
+
+export const TANK_CASES = JSON.parse(
+  readFileSync(join(FIXTURES, 'tank.cases.json'), 'utf8'),
+) as TankCases;
 
 /** Weather tile cases (ADR-0054), shared by weather.test.ts and weather.cpp.test.ts. */
 export interface WeatherCases {

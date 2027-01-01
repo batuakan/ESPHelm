@@ -79,7 +79,8 @@ export function historySeries(layout: Pick<Layout, 'pages'>): HistorySeries[] {
   for (const page of layout.pages) {
     for (const tile of page.tiles) {
       if (
-        ((tile.type === 'value' || tile.type === 'battery') && historyEnabled(tile)) ||
+        ((tile.type === 'value' || tile.type === 'battery' || tile.type === 'tank') &&
+          historyEnabled(tile)) ||
         tile.type === 'graph'
       ) {
         out.push({
