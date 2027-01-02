@@ -362,6 +362,7 @@ export interface TideCases {
   height: { m: number | null; unit: 'm' | 'ft'; expected: string }[];
   time: { utc: number; offset: number; hour12: boolean; expected: string }[];
   extremeText: { high: boolean; time: string; height: string; long: boolean; expected: string }[];
+  caption: { label: string; station: string | null; noStation: boolean; expected: string }[];
   answers: { note: string; raw: string; ok: boolean; levels?: number; extremes?: number }[];
 }
 

@@ -399,6 +399,44 @@
       "expected": "L 08:05"
     }
   ],
+  "caption": [
+    {
+      "label": "Tide",
+      "station": "Euro Platform",
+      "noStation": false,
+      "expected": "Euro Platform"
+    },
+    {
+      "label": "Tide",
+      "station": null,
+      "noStation": false,
+      "expected": "Tide"
+    },
+    {
+      "label": "Tide",
+      "station": "",
+      "noStation": false,
+      "expected": "Tide"
+    },
+    {
+      "label": "",
+      "station": "Vlissingen",
+      "noStation": false,
+      "expected": "Vlissingen"
+    },
+    {
+      "label": "Tide",
+      "station": "Euro Platform",
+      "noStation": true,
+      "expected": "No station near"
+    },
+    {
+      "label": "Tide",
+      "station": null,
+      "noStation": true,
+      "expected": "No station near"
+    }
+  ],
   "answers": [
     {
       "note": "a full answer: 241 levels, ten extremes",

@@ -32,8 +32,9 @@ et::Plot &shared_plot() {
  * The colour tide tile in the ink, laid out the same (esphelm::tide::fit()): the caption with the
  * height now and a triangle for rising or falling, the curve (solid ahead of now, dashed behind,
  * no water under it: a 1-bit panel has no faint fill), now as a dashed line and a dot, the times
- * of the highs and lows, and the next high and low as text. An answer older than TIDE_STALE_HOURS
- * is drawn dashed throughout. Redraws when the answer or the minute changes. Memory: 7 LVGL
+ * of the highs and lows, and the next high and low as text. The caption is the station, else the
+ * label. An answer older than TIDE_STALE_HOURS, or kept after signalk-tides found no station near
+ * the vessel ("No station near"), is drawn dashed throughout. Redraws when the answer or the minute changes. Memory: 7 LVGL
  * objects; the curve's buffer is shared by all tide tiles (about 2.4 KB).
  */
 class TideWidget : public Widget {
@@ -42,6 +43,7 @@ class TideWidget : public Widget {
       : id_(tile.id), cfg_(tile.tide), colors_(env.colors), font_(env.fonts.small), cell_(cell),
         store_(env.tide), utc_now_(env.utc_now), tz_(env.time_zone),
         stale_ms_(env.default_stale_ms) {
+    label_ = tile.data.label;
     caption_ = label(cell, font_, tile.data.label);
     lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
     now_ = label(cell, font_, "");
@@ -163,7 +165,9 @@ class TideWidget : public Widget {
     if (known && d != nullptr) {
       const et::Series s = et::series(*d);
       covered_ = et::level_at(s, static_cast<double>(utc_), level);
-      stale_ = utc_ - d->updated > static_cast<int64_t>(esphelm::sizes::TIDE_STALE_HOURS) * 3600;
+      // Old, or for somewhere else: signalk-tides has no station near the vessel now.
+      stale_ = utc_ - d->updated > static_cast<int64_t>(esphelm::sizes::TIDE_STALE_HOURS) * 3600 ||
+               store_->no_station;
       if (covered_) {
         rising_ = et::rising(s, d->extremes, d->extreme_count, static_cast<double>(utc_));
         const et::Extreme *high, *low;
@@ -190,6 +194,8 @@ class TideWidget : public Widget {
         set_text_(rows_[i], rows[i]);
     }
     set_text_(empty_, known ? "No tide" : "No clock");
+    // The station in place of the label, or that there is none near.
+    set_text_(caption_, et::caption(label_, d != nullptr ? d->station : nullptr, store_ != nullptr && store_->no_station));
     if (covered_)
       lv_obj_set_hidden(empty_, true);
     else
@@ -352,6 +358,7 @@ class TideWidget : public Widget {
   }
 
   std::string id_;
+  std::string label_;  // the tile's own caption, without a station
   esphelm::TideConfig cfg_;
   Colors colors_;
   const lv_font_t *font_;

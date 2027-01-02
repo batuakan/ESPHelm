@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   parseIsoUtc,
   TIDE_FETCH,
+  tideCaption,
   tideExtremeText,
   tideFit,
   tideHeight,
@@ -76,6 +77,9 @@ describe('tide tile text and layout (tide.ts)', () => {
   });
   it.each(TIDE_CASES.extremeText)('$expected', ({ high, time, height, long, expected }) => {
     expect(tideExtremeText(high, time, height, long)).toBe(expected);
+  });
+  it.each(TIDE_CASES.caption)('caption $expected', ({ label, station, noStation, expected }) => {
+    expect(tideCaption(label, station ?? undefined, noStation)).toBe(expected);
   });
 });
 

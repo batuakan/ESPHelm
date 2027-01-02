@@ -282,6 +282,22 @@ export function tideTime(utc: number, offset: number, hour12: boolean): string {
   return suffix ? `${text} ${suffix}` : text;
 }
 
+/** The caption when signalk-tides has no station near the vessel; the tile is drawn stale. */
+export const TIDE_NO_STATION = 'No station near';
+
+/**
+ * The tile's caption: the station the tide is for ("Euro Platform") in place of the label,
+ * TIDE_NO_STATION when signalk-tides has none near the vessel, else the label.
+ */
+export function tideCaption(
+  label: string,
+  station: string | undefined,
+  noStation: boolean,
+): string {
+  if (noStation) return TIDE_NO_STATION;
+  return station ? station : label;
+}
+
 /** A high or low as text: "High 14:32 2.1 m" (long) or "H 14:32". */
 export function tideExtremeText(
   high: boolean,

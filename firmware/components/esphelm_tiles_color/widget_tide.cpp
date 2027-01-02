@@ -30,12 +30,13 @@ et::Plot &shared_plot() {
 }  // namespace
 
 /**
- * The tide from the plugin's answer (ADR-0057): the caption with the height now and a triangle
+ * The tide from the plugin's answer (ADR-0057): the caption (the station, else the label; "No
+ * station near" when signalk-tides has none) with the height now and a triangle
  * up while it rises, down while it falls; the curve from TIDE_BACK_HOURS ago to TIDE_AHEAD_HOURS
  * ahead, the water under it (fainter behind now), now as a line and a dot, the times of the highs
  * and lows on it when it is large enough; and the next high and low as text, the sooner first.
  * Small tiles show the text only (esphelm::tide::fit(), tideFit() in the editor). An answer older
- * than TIDE_STALE_HOURS is drawn muted; without one that reaches now the tile says "No tide", and
+ * than TIDE_STALE_HOURS, or kept after signalk-tides found no station near, is drawn muted; without one that reaches now the tile says "No tide", and
  * without the time "No clock". Follows no paths: it reads the runtime's tide and redraws when that
  * changes or the minute does. Memory: 7 LVGL objects; the curve is computed while drawing into
  * one buffer shared by all tide tiles (about 2.4 KB).
@@ -47,6 +48,7 @@ class TideWidget : public Widget {
         utc_now_(env.utc_now), tz_(env.time_zone), stale_ms_(env.default_stale_ms) {
     lv_obj_set_scrollable(cell, false);
     lv_obj_set_clickable(cell, false);
+    label_ = tile.data.label;
     caption_ = make_label(cell, fonts_.small, colors_.muted, tile.data.label);
     lv_label_set_long_mode(caption_, LV_LABEL_LONG_MODE_DOTS);
     now_ = make_label(cell, fonts_.small, colors_.text, "");
@@ -177,7 +179,9 @@ class TideWidget : public Widget {
     if (known && d != nullptr) {
       const et::Series s = et::series(*d);
       covered_ = et::level_at(s, static_cast<double>(utc_), level);
-      stale_ = utc_ - d->updated > static_cast<int64_t>(esphelm::sizes::TIDE_STALE_HOURS) * 3600;
+      // Old, or for somewhere else: signalk-tides has no station near the vessel now.
+      stale_ = utc_ - d->updated > static_cast<int64_t>(esphelm::sizes::TIDE_STALE_HOURS) * 3600 ||
+               store_->no_station;
       if (covered_) {
         rising_ = et::rising(s, d->extremes, d->extreme_count, static_cast<double>(utc_));
         const et::Extreme *high, *low;
@@ -205,6 +209,8 @@ class TideWidget : public Widget {
     for (lv_obj_t *l : {now_, rows_[0], rows_[1]})
       lv_obj_set_style_text_color(l, text, LV_PART_MAIN);
     set_text_(empty_, known ? "No tide" : "No clock");
+    // The station in place of the label, or that there is none near.
+    set_text_(caption_, et::caption(label_, d != nullptr ? d->station : nullptr, store_ != nullptr && store_->no_station));
     if (covered_)
       lv_obj_set_hidden(empty_, true);
     else
@@ -398,6 +404,7 @@ class TideWidget : public Widget {
   }
 
   std::string id_;
+  std::string label_;  // the tile's own caption, without a station
   esphelm::TideConfig cfg_;
   Colors colors_;
   Fonts fonts_;

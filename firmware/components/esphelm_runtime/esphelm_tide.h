@@ -36,13 +36,23 @@ struct Data {
 };
 
 /// The answer the display shows, and a count that changes with it (tiles redraw on a change).
+/// `no_station`: signalk-tides has no station near the vessel any more, so the last answer is for
+/// somewhere else; tiles draw it stale and say so until an answer comes again.
 struct Store {
   Data data;
   bool has{false};
+  bool no_station{false};
   uint32_t version{0};
   void set(const Data &d) {
     this->data = d;
     this->has = true;
+    this->no_station = false;
+    this->version++;
+  }
+  void set_no_station() {
+    if (this->no_station)
+      return;
+    this->no_station = true;
     this->version++;
   }
 };
@@ -289,6 +299,17 @@ inline std::string time(int64_t utc, int32_t offset, bool hour12) {
 }
 
 /// "High 14:32 2.1 m" (long) or "H 14:32" (tideExtremeText).
+/// The caption when signalk-tides has no station near the vessel; the tile is drawn stale.
+inline constexpr const char *NO_STATION = "No station near";
+
+/// The tile's caption: the station the tide is for in place of the label, NO_STATION when
+/// signalk-tides has none near the vessel, else the label (tideCaption).
+inline std::string caption(const std::string &label, const char *station, bool no_station) {
+  if (no_station)
+    return NO_STATION;
+  return station != nullptr && station[0] != '\0' ? std::string(station) : label;
+}
+
 inline std::string extreme_text(bool high, const std::string &time, const std::string &height, bool long_text) {
   if (!long_text)
     return std::string(high ? "H " : "L ") + time;

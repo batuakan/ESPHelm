@@ -156,6 +156,10 @@ ${body.join('\n')}
         (c) =>
           `check_str("extreme ${c.expected}", extreme_text(${c.high}, ${str(c.time)}, ${str(c.height)}, ${c.long}), ${str(c.expected)});`,
       ),
+      ...TIDE_CASES.caption.map(
+        (c) =>
+          `check_str("caption ${c.expected}", caption(${str(c.label)}, ${c.station === null ? 'nullptr' : str(c.station)}, ${c.noStation}), ${str(c.expected)});`,
+      ),
       ...TIDE_CASES.answers.map((c) => {
         const head = `{ auto d = std::make_unique<Data>(); const char *why = ""; const std::string body = b64(${bytes(c.raw)});
   const bool ok = parse(body.data(), body.size(), *d, why);
