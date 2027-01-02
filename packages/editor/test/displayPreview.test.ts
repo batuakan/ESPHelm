@@ -1,6 +1,6 @@
 // The editor picks the preview module whose fonts are the display's (ADR-0048).
 import { describe, expect, it } from 'vitest';
-import { DEMO_DISPLAYS } from '../../plugin/src/demo';
+import { DEMO_DISPLAYS, FONT_LADDERS } from '../../plugin/src/demo';
 import { PREVIEW_MODULES, expandPaths, pickModule } from '../src/preview/displayPreview';
 
 describe('pickModule', () => {
@@ -12,7 +12,15 @@ describe('pickModule', () => {
         digitFontLineHeights: d.hello.digitFontLineHeights,
       }),
     );
-    expect(picked).toEqual(['color-480', 'color-720', 'color-cyd', 'mono-400', 'color-cyd']);
+    expect(picked).toEqual(['color-720', 'mono-400', 'color-cyd']);
+  });
+
+  it('finds a module for each font set a custom demo display can take (ADR-0041)', () => {
+    const pick = (set: keyof typeof FONT_LADDERS) =>
+      pickModule({ kind: set === 'mono' ? 'mono' : 'color', ...FONT_LADDERS[set] });
+    expect(
+      ['small', 'medium', 'large', 'mono'].map((s) => pick(s as keyof typeof FONT_LADDERS)),
+    ).toEqual(['color-cyd', 'color-480', 'color-720', 'mono-400']);
   });
 
   it('has none for fonts no module has, or the right fonts on the other kind of panel', () => {

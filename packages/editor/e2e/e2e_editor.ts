@@ -1686,15 +1686,15 @@ async function main(): Promise<void> {
     await demoPage.goto(editorUrl);
     const demoList = demoPage.getByRole('region', { name: 'Displays' });
     // A real display is registered, so the demo group starts collapsed.
-    const demoToggle = demoList.getByRole('button', { name: /^Demo \(5\)/ });
+    const demoToggle = demoList.getByRole('button', { name: /^Demo \(3\)/ });
     check(
       'demo displays start collapsed next to a real display',
       (await demoToggle.getAttribute('aria-expanded')) === 'false' &&
-        (await demoList.getByRole('button', { name: /Demo 480x480/ }).count()) === 0,
+        (await demoList.getByRole('button', { name: /Demo 720x720/ }).count()) === 0,
     );
     await shot(demoPage, '19-demo-collapsed');
     await demoToggle.click();
-    await demoList.getByRole('button', { name: /Demo 480x480/ }).click();
+    await demoList.getByRole('button', { name: /Demo 720x720/ }).click();
     await demoPage.getByText(/Demo display: try the editor here/).waitFor();
     await demoPage
       .getByRole('region', { name: 'Tiles' })
@@ -1720,16 +1720,14 @@ async function main(): Promise<void> {
     );
     await demoPage.waitForTimeout(500);
     await shot(demoPage, '20-demo-display');
-    const demo480 = await canvasInfo(demoPage);
+    const demo720 = await canvasInfo(demoPage, (i) => i.width === 720);
     check(
-      'demo 480x480: drawn by the 480 module',
-      demo480.width === 480 && demo480.height === 480,
-      JSON.stringify(demo480),
+      'demo 720x720: drawn by the 720 module',
+      demo720.width === 720 && demo720.height === 720,
+      JSON.stringify(demo720),
     );
     // Each demo display gets the module of its fonts (ADR-0048): one value tile on each.
     for (const [name, size, mono] of [
-      [/Demo 720x720/, [720, 720], false],
-      [/Demo 480x320/, [480, 320], false],
       [/Demo 400x300 black and white/, [400, 300], true],
       [/Demo 320x240/, [320, 240], false],
     ] as const) {
@@ -1781,12 +1779,12 @@ async function main(): Promise<void> {
       (await form.getByRole('button', { name: 'Add' }).isDisabled()) &&
         (await form.getByText(/from 160 to 1280/).count()) === 1,
     );
-    await form.getByLabel('Width').fill('1024');
-    await form.getByLabel('Height').fill('600');
-    await form.locator('option', { hasText: /Automatic: Large/ }).waitFor({ state: 'attached' });
+    await form.getByLabel('Width').fill('800');
+    await form.getByLabel('Height').fill('480');
+    await form.locator('option', { hasText: /Automatic: Medium/ }).waitFor({ state: 'attached' });
     await shot(demoPage, '22-add-demo-form');
     await form.getByRole('button', { name: 'Add' }).click();
-    await demoList.getByRole('button', { name: /Demo 1024x600/ }).waitFor();
+    await demoList.getByRole('button', { name: /Demo 800x480/ }).waitFor();
     await demoPage.getByText('No problems').or(demoPage.getByTestId('grid')).first().waitFor();
     await demoPage
       .getByRole('region', { name: 'Tiles' })
@@ -1794,26 +1792,26 @@ async function main(): Promise<void> {
       .click();
     await demoPage.getByLabel('Search SignalK paths').fill('speedOverGround');
     await demoPage.getByRole('option', { name: /^navigation\.speedOverGround/ }).click();
-    const custom = await canvasInfo(demoPage, (i) => i.width === 1024 && i.height === 600);
+    const custom = await canvasInfo(demoPage, (i) => i.width === 800 && i.height === 480);
     check(
-      'a custom 1024x600 demo is drawn by the 720 module at its size',
-      custom.width === 1024 && custom.height === 600 && custom.colours > 1,
+      'a custom 800x480 demo is drawn by the 480 module at its size',
+      custom.width === 800 && custom.height === 480 && custom.colours > 1,
       JSON.stringify(custom),
     );
     // The form again beside the new demo's canvas: the README's picture.
     await demoList.getByRole('button', { name: 'Add demo display' }).click();
-    await form.getByLabel('Width').fill('800');
-    await form.getByLabel('Height').fill('480');
+    await form.getByLabel('Width').fill('1024');
+    await form.getByLabel('Height').fill('600');
     await form.getByLabel('Black and white').check();
     await form.scrollIntoViewIfNeeded();
     await shot(demoPage, '23-demo-custom');
     await form.getByRole('button', { name: 'Cancel' }).click();
     await demoList.getByRole('button', { name: 'Delete demo display' }).click();
     await demoList.getByRole('button', { name: 'Delete', exact: true }).click();
-    await demoPage.getByText(/Deleted Demo 1024x600/).waitFor();
+    await demoPage.getByText(/Deleted Demo 800x480/).waitFor();
     check(
       'a custom demo display is deleted; the built-in ones have no delete',
-      (await demoList.getByRole('button', { name: /Demo 1024x600/ }).count()) === 0 &&
+      (await demoList.getByRole('button', { name: /Demo 800x480/ }).count()) === 0 &&
         (await demoList.getByRole('button', { name: 'Delete demo display' }).count()) === 0,
     );
     await demoPage.close();

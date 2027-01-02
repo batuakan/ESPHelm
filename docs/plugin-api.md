@@ -212,14 +212,14 @@ value:   { "request": "<16 hex>", "version": "0.5.0", "size": 3549664, "md5": "<
 | layout uses a tile type the device doesn't list in `widgets` | `UNSUPPORTED_WIDGET`, refused (409) |
 | layout bytes above `capacity.maxLayoutBytes` | `LAYOUT_TOO_LARGE`, a **warning** only (no hard limits in v1) |
 
-**Demo displays** (ADR-0041). The plugin setting *Show demo displays in the editor* (`demoDisplays`, on by default) adds five adopted displays that only exist in the editor: 480x480, 720x720, 480x320, 400x300 black and white, and 320x240 without PSRAM. Their hellos are as firmware of those sizes sends them (`src/demo.ts`). Layouts are stored and assigned to them like any other, and checked the same way. Nothing receives them:
+**Demo displays** (ADR-0041). The plugin setting *Show demo displays in the editor* (`demoDisplays`, on by default) adds three adopted displays that only exist in the editor: 720x720, 400x300 black and white, and 320x240 without PSRAM (the 480x480 and 480x320 ones went on 2027-01-02: one that had a layout became a custom demo display of its size with that layout). Their hellos are as firmware of those sizes sends them (`src/demo.ts`). Layouts are stored and assigned to them like any other, and checked the same way. Nothing receives them:
 - no version or firmware delta is published for them;
 - `GET …/devices/:id/layout` answers 404;
 - a hello with a demo id answers 403 `DEMO_DEVICE`.
 
 Turned off, they leave the registry and their layouts stay.
 
-**Custom demo displays.** The editor adds demo displays of the user's size (160 to 1280 px a side) and kind with `POST …/demos`; they are kept in `demos.json` in the plugin's data folder, also while demo displays are off, and deleted with `DELETE …/devices/:id`. Their hellos use one of the firmware's font sets, so the editor's previews draw them: colour ones `small`, `medium` or `large` (by default from the shorter side: under 320 px small, under 600 medium, else large), with touch, PSRAM and rotation like the 480x480 demo; black and white ones the 400x300 demo's fonts and buttons. Ids end in `c` and eleven hex digits.
+**Custom demo displays.** The editor adds demo displays of the user's size (160 to 1280 px a side) and kind with `POST …/demos`; they are kept in `demos.json` in the plugin's data folder, also while demo displays are off, and deleted with `DELETE …/devices/:id`. Their hellos use one of the firmware's font sets, so the editor's previews draw them: colour ones `small`, `medium` or `large` (by default from the shorter side: under 320 px small, under 600 medium, else large), with touch, PSRAM and rotation like the 720x720 demo without its speaker; black and white ones the 400x300 demo's fonts and buttons. Ids end in `c` and eleven hex digits.
 
 ## Editor webapp
 The package is also a `signalk-webapp`: signalk-server serves `public/` (the editor, built by `npm run build`) at `/signalk-esphelm/`. It uses the editor API above with the browser's SignalK login (docs/editor.md).

@@ -97,14 +97,6 @@ function demo(
 }
 
 export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
-  // Guition 4848S040 / ESP32-S3 class: square, touch, PSRAM.
-  demo('000000000480', 'Demo 480x480', {
-    display: { width: 480, height: 480, rotation: 0 },
-    widgets: [...COLOR_TILES, 'chart'],
-    ...FONT_LADDERS.medium,
-    capacity: { psram: true, maxLayoutBytes: 262144 },
-    capabilities: { touch: true, put: true, backlight: true, rotation: true, darkTheme: true },
-  }),
   // Waveshare ESP32-P4-86 class: large, with a speaker.
   demo('000000000720', 'Demo 720x720', {
     display: { width: 720, height: 720, rotation: 0 },
@@ -120,14 +112,6 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
       mute: true,
       darkTheme: true,
     },
-  }),
-  // Wireless-Tag WT32-SC01 class: landscape, ESP32 with PSRAM, the CYD's fonts, no LVGL rotation.
-  demo('000000480320', 'Demo 480x320', {
-    display: { width: 480, height: 320, rotation: 0 },
-    widgets: [...COLOR_TILES, 'chart'],
-    ...FONT_LADDERS.small,
-    capacity: { psram: true, maxLayoutBytes: 262144 },
-    capabilities: { touch: true, put: true, backlight: true, darkTheme: true },
   }),
   // Waveshare ESP32-S3-RLCD-4.2: reflective black and white, buttons instead of touch.
   demo('000000000300', 'Demo 400x300 black and white', {
@@ -157,7 +141,7 @@ export interface StoredCustomDemo extends CustomDemo {
 
 /**
  * A custom demo display (ADR-0041), a hello as firmware of that size and kind would send it:
- * colour like the 480x480 demo (touch, PSRAM so charts, rotation), black and white like the
+ * colour like the 720x720 demo without its speaker (touch, PSRAM so charts, rotation), black and white like the
  * 400x300 one (buttons, no backlight).
  */
 export function customDemo(spec: StoredCustomDemo): DemoDisplay {
@@ -184,6 +168,22 @@ export function customDemo(spec: StoredCustomDemo): DemoDisplay {
         capabilities: { touch: true, put: true, backlight: true, rotation: true, darkTheme: true },
       });
 }
+
+/**
+ * Built-in demo displays since removed (2027-01-02): the 480x480 and the 480x320. One that had a
+ * layout becomes a custom demo display of the same size, fonts and name, keeping its layout.
+ */
+export const RETIRED_DEMOS: readonly { suffix: string; spec: Omit<StoredCustomDemo, 'suffix'> }[] =
+  [
+    {
+      suffix: '000000000480',
+      spec: { name: 'Demo 480x480', width: 480, height: 480, kind: 'color', fonts: 'medium' },
+    },
+    {
+      suffix: '000000480320',
+      spec: { name: 'Demo 480x320', width: 480, height: 320, kind: 'color', fonts: 'small' },
+    },
+  ];
 
 export function isCustomDemoId(id: string): boolean {
   return isDemoId(id) && CUSTOM_DEMO_SUFFIX_RE.test(id.slice(DEMO_ID_PREFIX.length));

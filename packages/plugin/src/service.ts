@@ -1,6 +1,6 @@
 import type { Path } from '@signalk/server-api';
 import { AlarmAcks } from './alarms.js';
-import { DEMO_DISPLAYS, customDemo } from './demo.js';
+import { DEMO_DISPLAYS, DEMO_ID_PREFIX, RETIRED_DEMOS, customDemo } from './demo.js';
 import { FirmwareStore, GITHUB_RELEASES } from './firmware.js';
 import { httpPort, securityMode, type PluginHost, type SecurityMode } from './host.js';
 import { Store, type DeviceRecord, type StoredLayout } from './store.js';
@@ -137,10 +137,20 @@ export class Service {
   syncDemos(): void {
     const store = this.store;
     if (!store) return;
+    // A retired built-in demo that had a layout becomes a custom one of its size, with its layout.
+    const moved: { id: string; layoutId: string }[] = [];
+    if (this.demosOn)
+      for (const { suffix, spec } of RETIRED_DEMOS) {
+        const old = store.getDevice(`${DEMO_ID_PREFIX}${suffix}`);
+        if (!old?.demo || old.layoutId === undefined) continue;
+        const added = store.addCustomDemo({ ...spec, name: old.name ?? spec.name });
+        moved.push({ id: `${DEMO_ID_PREFIX}${added.suffix}`, layoutId: old.layoutId });
+      }
     store.syncDemos(
       this.demosOn ? [...DEMO_DISPLAYS, ...store.listCustomDemos().map(customDemo)] : [],
       this.now(),
     );
+    for (const { id, layoutId } of moved) store.updateDevice(id, { layoutId });
   }
 
   start(config: PluginConfig = { demoDisplays: false }): void {
