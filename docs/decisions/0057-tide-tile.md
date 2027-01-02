@@ -36,12 +36,13 @@ Status: **Accepted** (2026-12-18)
 - **The display:**
   - Asks after a hello with `tide: true` while its layout has a tide tile, after a new layout, every 6 hours, and 10 minutes after a failure.
   - After a 404 `NO_STATION` it asks again in 6 hours; after any other 404 it stops asking until the next hello.
+  - After a 404 `NO_STATION` the last answer is for a station the boat has left: the tiles draw it stale at once (as an answer older than 36 hours) with "No station near" in the caption, until an answer comes again. The answer in flash is saved again tagged `tide-no-station`, so it is stale after a restart too.
   - Checks the answer (`tide_parse.h`) and refuses it whole on anything outside the shape. The last answer is kept.
   - Saves the last answer in flash (`Slot::TIDE`), only when it changed.
   - Draws an answer older than 36 hours muted.
   - Says "No clock" without a time, and "No tide" when no answer covers now.
 - **The tile** (`tideFit`, `TIDE_FIT`):
-  - A caption with the label, and on the right the height now and a triangle pointing up while it rises, down while it falls.
+  - A caption with the station the answer is for ("Euro Platform"), else the label, and on the right the height now and a triangle pointing up while it rises, down while it falls.
   - The curve from 6 hours back to 18 hours ahead (`TIDE_WINDOW`), scaled to what it shows with a tenth of the span (at least 5 cm) above and below.
   - **Colour:** the water under the curve in the accent colour, dimmer behind now; the curve muted behind now, accent ahead; a dashed line and a dot at now.
   - **Black and white:** no fill; the past dashed and the future solid; an answer older than 36 hours dashed throughout.
@@ -57,4 +58,5 @@ Status: **Accepted** (2026-12-18)
 - **Memory:** about 1.3 KB for the answer in RAM (`tide::Data`, fixed arrays), a 2.4 KB plot buffer shared by all tide tiles, 7 LVGL objects per tile, and the JSON in flash (under 6 KB, `TIDE_MAX_BODY`). Redraws happen once a minute or when the answer changes.
 - **The e2e** uses a stand-in for signalk-tides (`tideSim` in `sk-harness.ts`, a fixed cosine tide at "Test Harbour") and a fixed date in 2030, so its screenshots are the same every day. `ESPHELM_TEST_CLOCK=frozen@<ISO time>` sets and stops the SDL build's clock for the offline renders.
 - **Older firmware** refuses a layout with a tide tile (`UNKNOWN_TILE_TYPE`), and the editor warns about it on a display that doesn't list `tide` in `hello.widgets`.
+- **The station in the caption** (added after 0.9.0) replaces the tile's label whenever the answer names one, so a label set in the editor shows only while there's no answer. The editor's preview does the same with the server's tide; its example tide has no station, so it shows the label.
 - **Not covered:** tidal currents (signalk-tides has none), a station picked per tile (signalk-tides' setting picks it for the vessel), a tap that opens more days.

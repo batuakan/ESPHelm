@@ -1605,7 +1605,8 @@ async function main(): Promise<void> {
     //      the clock frozen there, so every run draws the same curve). A wide tile with the times
     //      of the highs and lows, a single cell, and one in feet and 12-hour time; night; then a
     //      restart where signalk-tides fails shows the answer kept in flash, and a station that
-    //      can't be found is asked for again later. Its answer seeds the offline 720 render (12h3).
+    //      can't be found is asked for again later, the last answer drawn stale meanwhile and
+    //      kept so over a restart. Its answer seeds the offline 720 render (12h3).
     //      The plugin keeps an answer for half an hour unless the vessel's time jumps: the later
     //      steps move it on a few minutes so signalk-tides is asked again.
     const TIDE_TIME = '2030-01-07T10:00:00.000Z';
@@ -1685,6 +1686,17 @@ async function main(): Promise<void> {
       await fw.waitLog(/Tide: no station near the vessel; trying again in 6 h/, 15000),
     );
     check('tide: and still shows the last answer', fw.count(/Tide not available/) === 0);
+    // The last answer is for somewhere else now: drawn stale, "No station near" in the caption.
+    await sleep(1500);
+    await fw.screenshot('tide-08-no-station', shots);
+    // Marked so in flash: a restart (signalk-tides failing) keeps it stale.
+    sk.tideSim.mode('fail');
+    await fw.stop();
+    fw.start({ ESPHELM_TEST_CLOCK: 'frozen' });
+    check(
+      'tide: still no station after a restart',
+      await fw.waitLog(/Tide: 241 levels from flash, no station near the vessel/),
+    );
     sk.tideSim.mode('ok');
     await fw.stop();
     fw.start();

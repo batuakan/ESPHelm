@@ -2,6 +2,14 @@
 
 What changed in each ESPHelm release: the display firmware, the SignalK plugin `signalk-esphelm` with its editor, and the layout contract `@esphelm/schema`. They are released together. Each GitHub release starts with its section from this file, and the SignalK App Store shows those notes on the plugin's *Changelog* tab.
 
+## Unreleased
+
+### Changed
+- **The tide station on the tide tile.** The tide tile's caption names the station its tide is for ("Euro Platform") in place of "Tide", on the display and in the editor's preview.
+
+### Fixed
+- **A tide for somewhere else.** When the boat has moved out of reach of every tide station, signalk-tides finds none, and the tide tile went on showing the last station's tide as if it were current (for up to a day and a half). It now greys out at once and says "No station near", also after a restart, until signalk-tides finds a station again.
+
 ## 0.9.0 (2027-01-01)
 Firmware and signalk-esphelm 0.9.0 · @esphelm/schema 1.6.0
 

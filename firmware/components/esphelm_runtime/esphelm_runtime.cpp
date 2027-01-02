@@ -50,6 +50,9 @@ static const uint32_t FORECAST_REFRESH_MS = esphelm::sizes::FORECAST_REFRESH_MIN
 static const uint32_t FORECAST_RETRY_MS = esphelm::sizes::FORECAST_RETRY_MINUTES * 60 * 1000UL;
 // The tide (ADR-0057): asked again every few hours (an answer covers two days), sooner when it failed.
 static const uint32_t TIDE_REFRESH_MS = esphelm::sizes::TIDE_REFRESH_HOURS * 3600 * 1000UL;
+// The flash tags of the last tide: as it came, and kept after signalk-tides lost the station.
+static const char *const TIDE_TAG = "tide";
+static const char *const TIDE_NO_STATION_TAG = "tide-no-station";
 static const uint32_t TIDE_RETRY_MS = esphelm::sizes::TIDE_RETRY_MINUTES * 60 * 1000UL;
 // ADR-0052: after the stream was down at least this long, values with gaps ask the server again,
 // this long after it is back (signalk-to-influxdb2 writes about a minute late).
@@ -257,8 +260,14 @@ void EsphelmRuntime::setup() {
     const char *why = "";
     if (esphelm::tide::parse(tide.body.data(), tide.body.size(), *data, why)) {
       this->tide_->set(*data);
-      this->tide_crc_ = LayoutStore::crc32(reinterpret_cast<const uint8_t *>(tide.body.data()), tide.body.size());
-      ESP_LOGI(TAG, "Tide: %u levels from flash", (unsigned) data->count);
+      if (tide.etag == TIDE_NO_STATION_TAG) {
+        // Kept from before signalk-tides lost the station: drawn stale until it has one again.
+        this->tide_->set_no_station();
+        ESP_LOGI(TAG, "Tide: %u levels from flash, no station near the vessel", (unsigned) data->count);
+      } else {
+        this->tide_crc_ = LayoutStore::crc32(reinterpret_cast<const uint8_t *>(tide.body.data()), tide.body.size());
+        ESP_LOGI(TAG, "Tide: %u levels from flash", (unsigned) data->count);
+      }
     } else {
       ESP_LOGW(TAG, "Saved tide is not valid (%s); ignoring it", why);
     }
@@ -2315,7 +2324,7 @@ void EsphelmRuntime::handle_tide_(const HttpResult &result) {
     const uint32_t crc = LayoutStore::crc32(reinterpret_cast<const uint8_t *>(result.body.data()), result.body.size());
     if (crc != this->tide_crc_) {
       this->tide_crc_ = crc;
-      if (!this->store_.save(Slot::TIDE, {"tide", result.body}))
+      if (!this->store_.save(Slot::TIDE, {TIDE_TAG, result.body}))
         ESP_LOGW(TAG, "Tide not saved to flash");
     }
   } else if (result.status == 404 && result.body.find("NO_STATION") == std::string::npos) {
@@ -2323,8 +2332,21 @@ void EsphelmRuntime::handle_tide_(const HttpResult &result) {
     this->server_tide_ = false;
     ESP_LOGI(TAG, "Tide not available (HTTP 404)");
   } else if (result.status == 404) {
-    // No station near the vessel: asked again later, the boat may have moved.
+    // No station near the vessel: the last tide is for somewhere else, so the tiles draw it stale,
+    // and it is saved so marked, for after a restart. Asked again later, the boat may move.
     this->tide_next_ms_ = now + TIDE_REFRESH_MS;
+    if (!this->tide_->no_station) {
+      this->tide_->set_no_station();
+      if (this->tide_->has) {
+        StoredLayout kept;
+        if (this->store_.load(Slot::TIDE, kept) && kept.etag != TIDE_NO_STATION_TAG) {
+          kept.etag = TIDE_NO_STATION_TAG;
+          if (!this->store_.save(Slot::TIDE, kept))
+            ESP_LOGW(TAG, "Tide not saved to flash");
+        }
+      }
+      this->tide_crc_ = 0;  // the next answer is saved again, unmarked, even when it is the same
+    }
     ESP_LOGI(TAG, "Tide: no station near the vessel; trying again in %u h", (unsigned) (TIDE_REFRESH_MS / 3600000));
   } else {
     // Too large, no position yet (409), signalk-tides failed (502), a transport error: later.

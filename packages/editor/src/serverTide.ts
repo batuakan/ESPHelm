@@ -51,7 +51,7 @@ export function exampleTide(now: Date = new Date()): Tide {
   }
   return {
     updated: now.toISOString(),
-    station: 'Example',
+    // No station: the caption stays the tile's label, as on a display without one.
     datum: 'LAT',
     start: new Date(start * 1000).toISOString(),
     step,

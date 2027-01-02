@@ -6,6 +6,7 @@ import {
   TIDE_DEFAULTS,
   TIDE_KEEL,
   TIDE_WINDOW,
+  tideCaption,
   tideExtremeText,
   tideFit,
   tideHeight,
@@ -64,7 +65,7 @@ export function TidePreview(props: {
 }) {
   useDisplayFont();
   const { tile } = props;
-  const { tide } = useServerTide();
+  const { tide, real } = useServerTide();
   const W = Math.max(1, props.box.width);
   const H = Math.max(1, props.box.height);
   const small = Math.min(...(props.fontLines ?? DEFAULT_FONT_LINE_HEIGHTS));
@@ -130,7 +131,11 @@ export function TidePreview(props: {
     <span className="tile-graphic weather-preview" data-testid={`tide-${tile.id}`}>
       <svg viewBox={`0 0 ${W} ${H}`}>
         <text x={0} y={small / 2} fontSize={size} className="weather-muted">
-          {elide(tile.label ?? '', Math.max(10, W - tri - 8 - nowW), small)}
+          {elide(
+            tideCaption(tile.label ?? '', real ? tide.station : undefined, false),
+            Math.max(10, W - tri - 8 - nowW),
+            small,
+          )}
         </text>
         <text x={W - tri - 4} y={small / 2} fontSize={size} textAnchor="end"
           className="weather-text"
