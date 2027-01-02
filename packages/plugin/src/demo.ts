@@ -1,4 +1,4 @@
-import type { Hello } from '@esphelm/schema';
+import type { CustomDemo, DemoFontSet, Hello } from '@esphelm/schema';
 
 /**
  * Demo displays (ADR-0041): displays that only exist in the editor, so a boat with SignalK but no
@@ -58,6 +58,21 @@ export const MONO_TILES = [
 
 const FONTS = ['value', 'label', 'small'];
 
+/**
+ * The font ladders of the firmware's font sets, one per editor preview module (ADR-0048): the
+ * CYD's (small), the 480x480 boards' (medium), the 720x720 boards' (large) and the black and white
+ * display's. Custom demo displays take one of these, so the previews draw them.
+ */
+export const FONT_LADDERS: Record<
+  DemoFontSet | 'mono',
+  Pick<Hello, 'fontLineHeights' | 'digitFontLineHeights'>
+> = {
+  small: { fontLineHeights: [14, 19, 28, 38, 56], digitFontLineHeights: [75, 113] },
+  medium: { fontLineHeights: [26, 38, 56, 75, 113], digitFontLineHeights: [150, 225] },
+  large: { fontLineHeights: [33, 49, 75, 113, 169], digitFontLineHeights: [225, 338] },
+  mono: { fontLineHeights: [19, 23, 33, 47, 66], digitFontLineHeights: [94, 131] },
+};
+
 export interface DemoDisplay {
   name: string;
   hello: Hello;
@@ -86,8 +101,7 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
   demo('000000000480', 'Demo 480x480', {
     display: { width: 480, height: 480, rotation: 0 },
     widgets: [...COLOR_TILES, 'chart'],
-    fontLineHeights: [26, 38, 56, 75, 113],
-    digitFontLineHeights: [150, 225],
+    ...FONT_LADDERS.medium,
     capacity: { psram: true, maxLayoutBytes: 262144 },
     capabilities: { touch: true, put: true, backlight: true, rotation: true, darkTheme: true },
   }),
@@ -95,8 +109,7 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
   demo('000000000720', 'Demo 720x720', {
     display: { width: 720, height: 720, rotation: 0 },
     widgets: [...COLOR_TILES, 'chart'],
-    fontLineHeights: [33, 49, 75, 113, 169],
-    digitFontLineHeights: [225, 338],
+    ...FONT_LADDERS.large,
     capacity: { psram: true, maxLayoutBytes: 262144 },
     capabilities: {
       touch: true,
@@ -112,8 +125,7 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
   demo('000000480320', 'Demo 480x320', {
     display: { width: 480, height: 320, rotation: 0 },
     widgets: [...COLOR_TILES, 'chart'],
-    fontLineHeights: [14, 19, 28, 38, 56],
-    digitFontLineHeights: [75, 113],
+    ...FONT_LADDERS.small,
     capacity: { psram: true, maxLayoutBytes: 262144 },
     capabilities: { touch: true, put: true, backlight: true, darkTheme: true },
   }),
@@ -121,8 +133,7 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
   demo('000000000300', 'Demo 400x300 black and white', {
     display: { width: 400, height: 300, rotation: 0, kind: 'mono' },
     widgets: [...MONO_TILES],
-    fontLineHeights: [19, 23, 33, 47, 66],
-    digitFontLineHeights: [94, 131],
+    ...FONT_LADDERS.mono,
     capacity: { psram: true, maxLayoutBytes: 262144 },
     capabilities: { touch: false, put: true, backlight: false, rotation: true, darkTheme: true },
   }),
@@ -130,12 +141,53 @@ export const DEMO_DISPLAYS: readonly DemoDisplay[] = [
   demo('000000000320', 'Demo 320x240, no PSRAM', {
     display: { width: 320, height: 240, rotation: 0 },
     widgets: [...COLOR_TILES],
-    fontLineHeights: [14, 19, 28, 38, 56],
-    digitFontLineHeights: [75, 113],
+    ...FONT_LADDERS.small,
     capacity: { psram: false, maxLayoutBytes: 16384 },
     capabilities: { touch: true, put: true, backlight: true, darkTheme: true },
   }),
 ];
+
+/** Custom demo displays' ids end in `c` and eleven hex digits; the built-in ones in digits only. */
+export const CUSTOM_DEMO_SUFFIX_RE = /^c[0-9a-f]{11}$/;
+
+export interface StoredCustomDemo extends CustomDemo {
+  /** The id's last twelve characters (CUSTOM_DEMO_SUFFIX_RE). */
+  suffix: string;
+}
+
+/**
+ * A custom demo display (ADR-0041), a hello as firmware of that size and kind would send it:
+ * colour like the 480x480 demo (touch, PSRAM so charts, rotation), black and white like the
+ * 400x300 one (buttons, no backlight).
+ */
+export function customDemo(spec: StoredCustomDemo): DemoDisplay {
+  const display = { width: spec.width, height: spec.height, rotation: 0 as const };
+  return spec.kind === 'mono'
+    ? demo(spec.suffix, spec.name, {
+        display: { ...display, kind: 'mono' },
+        widgets: [...MONO_TILES],
+        ...FONT_LADDERS.mono,
+        capacity: { psram: true, maxLayoutBytes: 262144 },
+        capabilities: {
+          touch: false,
+          put: true,
+          backlight: false,
+          rotation: true,
+          darkTheme: true,
+        },
+      })
+    : demo(spec.suffix, spec.name, {
+        display,
+        widgets: [...COLOR_TILES, 'chart'],
+        ...FONT_LADDERS[spec.fonts ?? 'medium'],
+        capacity: { psram: true, maxLayoutBytes: 262144 },
+        capabilities: { touch: true, put: true, backlight: true, rotation: true, darkTheme: true },
+      });
+}
+
+export function isCustomDemoId(id: string): boolean {
+  return isDemoId(id) && CUSTOM_DEMO_SUFFIX_RE.test(id.slice(DEMO_ID_PREFIX.length));
+}
 
 export function isDemoId(id: string): boolean {
   return id.startsWith(DEMO_ID_PREFIX);

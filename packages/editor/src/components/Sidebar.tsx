@@ -1,6 +1,16 @@
 // Left column: displays (pending ones can be adopted) and the tile library.
 import { useState, type JSX, type PointerEvent as ReactPointerEvent } from 'react';
-import type { TileType } from '@esphelm/schema';
+import {
+  DEMO_NAME_MAX,
+  DEMO_SIZE_MAX,
+  DEMO_SIZE_MIN,
+  checkCustomDemo,
+  demoFontSet,
+  demoName,
+  type CustomDemo,
+  type DemoFontSet,
+  type TileType,
+} from '@esphelm/schema';
 import type { Device } from '../api';
 import { accessLine, type SignalkDevice } from '../access';
 
@@ -8,6 +18,145 @@ import { accessLine, type SignalkDevice } from '../access';
 export function shortId(id: string): string {
   const hex = id.replace(/[^0-9a-zA-Z]/g, '');
   return hex.length > 4 ? `…${hex.slice(-4)}` : id;
+}
+
+/** Deletes a demo display added in the editor after asking (ADR-0041); its layout stays. */
+function DeleteDemoLine(props: { device: Device; onDelete(id: string): void }) {
+  const d = props.device;
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <div className="device-rename">
+        <button className="link" onClick={() => setAsking(true)}>
+          Delete demo display
+        </button>
+      </div>
+    );
+  }
+  return (
+    <div className="device-confirm" role="group" aria-label="Delete demo display">
+      <span>Delete {d.name ?? 'this demo display'}? Its layout is kept.</span>
+      <button className="danger small" onClick={() => (setAsking(false), props.onDelete(d.id))}>
+        Delete
+      </button>
+      <button className="small" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </div>
+  );
+}
+
+const FONT_SET_TITLES: Record<DemoFontSet, string> = {
+  small: 'Small (320×240 displays)',
+  medium: 'Medium (480×480 displays)',
+  large: 'Large (720×720 displays)',
+};
+
+/** A demo display of the user's size and kind (ADR-0041). */
+function AddDemoForm(props: {
+  onAdd(spec: Partial<CustomDemo>): Promise<boolean>;
+  onClose(): void;
+}) {
+  const [name, setName] = useState('');
+  const [width, setWidth] = useState('1024');
+  const [height, setHeight] = useState('600');
+  const [kind, setKind] = useState<'color' | 'mono'>('color');
+  const [fonts, setFonts] = useState<DemoFontSet | 'auto'>('auto');
+  const [busy, setBusy] = useState(false);
+  const w = Number(width);
+  const h = Number(height);
+  const sized = Number.isInteger(w) && Number.isInteger(h) && w > 0 && h > 0;
+  const spec: Partial<CustomDemo> = {
+    ...(name.trim() !== '' ? { name: name.trim() } : {}),
+    width: w,
+    height: h,
+    kind,
+    ...(kind === 'color' && fonts !== 'auto' ? { fonts } : {}),
+  };
+  const checked = checkCustomDemo(spec);
+  const auto = sized ? demoFontSet(w, h) : undefined;
+  const autoFonts = auto ? auto.charAt(0).toUpperCase() + auto.slice(1) : 'by size';
+  return (
+    <form
+      className="add-demo"
+      aria-label="Add demo display"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (!checked.ok || busy) return;
+        setBusy(true);
+        void props.onAdd(spec).then((ok) => {
+          setBusy(false);
+          if (ok) props.onClose();
+        });
+      }}
+    >
+      <label>
+        Name
+        <input
+          value={name}
+          maxLength={DEMO_NAME_MAX}
+          placeholder={sized ? demoName(w, h, kind) : 'Demo'}
+          onChange={(e) => setName(e.target.value)}
+        />
+      </label>
+      <div className="add-demo-size">
+        <label>
+          Width
+          <input
+            type="number"
+            min={DEMO_SIZE_MIN}
+            max={DEMO_SIZE_MAX}
+            value={width}
+            onChange={(e) => setWidth(e.target.value)}
+          />
+        </label>
+        <span aria-hidden>×</span>
+        <label>
+          Height
+          <input
+            type="number"
+            min={DEMO_SIZE_MIN}
+            max={DEMO_SIZE_MAX}
+            value={height}
+            onChange={(e) => setHeight(e.target.value)}
+          />
+        </label>
+      </div>
+      <fieldset>
+        <legend>Display</legend>
+        <label>
+          <input type="radio" checked={kind === 'color'} onChange={() => setKind('color')} />
+          Colour
+        </label>
+        <label>
+          <input type="radio" checked={kind === 'mono'} onChange={() => setKind('mono')} />
+          Black and white
+        </label>
+      </fieldset>
+      {kind === 'color' && (
+        <label>
+          Text size
+          <select value={fonts} onChange={(e) => setFonts(e.target.value as DemoFontSet | 'auto')}>
+            <option value="auto">Automatic: {autoFonts}</option>
+            {(Object.keys(FONT_SET_TITLES) as DemoFontSet[]).map((f) => (
+              <option key={f} value={f}>
+                {FONT_SET_TITLES[f]}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {!checked.ok && <p className="field-error">{checked.error.replace(/^./, (c) => c.toUpperCase())}.</p>}
+      <div className="add-demo-buttons">
+        <button type="submit" className="primary small" disabled={!checked.ok || busy}>
+          Add
+        </button>
+        <button type="button" className="small" onClick={props.onClose}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
 }
 
 /** Removes the selected display after asking; its SignalK access is revoked too (ADR-0044). */
@@ -331,6 +480,8 @@ export function DeviceList(props: {
   onUpdate(id: string, buildId: string): void;
   onClearUpdate(id: string): void;
   onRemove(id: string): void;
+  onAddDemo(spec: Partial<CustomDemo>): Promise<boolean>;
+  onDeleteDemo(id: string): void;
   /** SignalK's approved devices by client id; null when SignalK's list can't be read (ADR-0044). */
   access?: Map<string, SignalkDevice> | null;
 }) {
@@ -340,6 +491,7 @@ export function DeviceList(props: {
   const [demosToggled, setDemosToggled] = useState<boolean | null>(null);
   const demosOpen = demosToggled ?? real.length === 0;
   const setDemosOpen = (open: boolean) => setDemosToggled(open);
+  const [adding, setAdding] = useState(false);
   const row = (d: Device) => (
     <li key={d.id} className={d.id === props.selectedId ? 'selected' : ''}>
       <button className="device" onClick={() => props.onSelect(d.id)}>
@@ -379,6 +531,9 @@ export function DeviceList(props: {
       {d.id === props.selectedId && !d.demo && (
         <RemoveLine key={`remove-${d.id}`} device={d} onRemove={props.onRemove} />
       )}
+      {d.id === props.selectedId && d.customDemo && (
+        <DeleteDemoLine key={`delete-${d.id}`} device={d} onDelete={props.onDeleteDemo} />
+      )}
       {d.state === 'adopted' && (d.update || d.updateAvailable) && (
         <UpdateLine device={d} onUpdate={props.onUpdate} onClearUpdate={props.onClearUpdate} />
       )}
@@ -415,6 +570,16 @@ export function DeviceList(props: {
             </button>
           </h3>
           {demosOpen && <ul>{demos.map(row)}</ul>}
+          {demosOpen &&
+            (adding ? (
+              <AddDemoForm onAdd={props.onAddDemo} onClose={() => setAdding(false)} />
+            ) : (
+              <div className="device-rename">
+                <button className="link" onClick={() => setAdding(true)}>
+                  Add demo display
+                </button>
+              </div>
+            ))}
         </>
       )}
     </section>

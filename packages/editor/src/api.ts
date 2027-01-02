@@ -1,6 +1,7 @@
 // Client for the signalk-esphelm editor API (docs/plugin-api.md). Same-origin requests carry
 // the SignalK login cookie; the editor API needs an admin login.
 import type {
+  CustomDemo,
   Forecast,
   Hello,
   HistoryBackfill,
@@ -28,6 +29,8 @@ export interface Device {
   update?: DeviceUpdate;
   /** A demo display (ADR-0041): only in the editor; nothing receives its layout. */
   demo?: boolean;
+  /** A demo display added in the editor, which it can delete (ADR-0041). */
+  customDemo?: boolean;
   /** The newest uploaded image this display can take that is newer than what it runs. */
   updateAvailable?: { buildId: string; version: string } | null;
 }
@@ -209,6 +212,8 @@ export function createApi(fetchImpl: Fetch = (input, init) => fetch(input, init)
     requestUpdate: (id: string, buildId: string) =>
       call<{ device: Device }>('POST', `/devices/${encodeURIComponent(id)}/update`, { buildId }),
     clearUpdate: (id: string) => call<void>('DELETE', `/devices/${encodeURIComponent(id)}/update`),
+    /** Adds a demo display of this size and kind (ADR-0041). */
+    addDemo: (spec: Partial<CustomDemo>) => call<{ device: Device }>('POST', '/demos', spec),
     deleteDevice: (id: string) => call<void>('DELETE', `/devices/${encodeURIComponent(id)}`),
     /** SignalK's approved devices, with their tokens' expiry (ADR-0044). Fails with security off. */
     signalkDevices: () => call<SignalkDevice[]>('GET', '/devices', undefined, SIGNALK_SECURITY),

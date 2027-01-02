@@ -1,5 +1,7 @@
 import {
+  DEMO_CUSTOM_MAX,
   FORECAST_MAX_DAYS,
+  checkCustomDemo,
   LABEL_PATTERN,
   TILE_SLOTS,
   QUANTITIES,
@@ -19,6 +21,7 @@ import {
   type FirmwareImage,
   type FirmwareStore,
 } from './firmware.js';
+import { DEMO_ID_PREFIX, isCustomDemoId } from './demo.js';
 import { ForecastError } from './forecast.js';
 import { TideError } from './tide.js';
 import { HistoryError } from './history.js';
@@ -61,6 +64,8 @@ function updateAvailable(images: FirmwareStore | undefined, device: DeviceRecord
 function deviceView(service: Service, device: DeviceRecord) {
   return {
     ...device,
+    // A demo display added in the editor, which it can delete (ADR-0041).
+    ...(device.demo && isCustomDemoId(device.id) ? { customDemo: true } : {}),
     servedEtag: service.servedLayout(device)?.etag ?? null,
     updateAvailable: updateAvailable(service.firmware, device),
   };
@@ -355,10 +360,50 @@ export function registerEditorApi(router: IRouter, service: Service): void {
     res.json({ device: deviceView(service, updated), warnings: compat.warnings });
   });
 
+  // Custom demo displays (ADR-0041): a demo of the user's size and kind.
+  router.post(`${EDITOR_API_PREFIX}/demos`, (req: Request, res: Response) => {
+    const store = requireStore(service, res);
+    if (!store) return;
+    if (!service.demosOn) {
+      res.status(409).json({
+        error: 'DEMOS_OFF',
+        message: 'demo displays are turned off in the plugin settings',
+      });
+      return;
+    }
+    const checked = checkCustomDemo(req.body);
+    if (!checked.ok) {
+      res.status(400).json({ error: 'INVALID_DEMO', message: checked.error });
+      return;
+    }
+    if (store.listCustomDemos().length >= DEMO_CUSTOM_MAX) {
+      res.status(409).json({
+        error: 'TOO_MANY_DEMOS',
+        message: `at most ${DEMO_CUSTOM_MAX} demo displays of your own`,
+      });
+      return;
+    }
+    const added = store.addCustomDemo(checked.value);
+    service.syncDemos();
+    const device = store.getDevice(`${DEMO_ID_PREFIX}${added.suffix}`);
+    if (!device) {
+      res.status(500).json({ error: 'NOT_ADDED' });
+      return;
+    }
+    res.status(201).json({ device: deviceView(service, device) });
+  });
+
   router.delete(`${EDITOR_API_PREFIX}/devices/:id`, (req: Request, res: Response) => {
     const store = requireStore(service, res);
     if (!store) return;
     const device = store.getDevice(String(req.params.id));
+    if (device?.demo && isCustomDemoId(device.id)) {
+      // A custom demo display goes with its spec; its layout stays, as any demo's does.
+      store.deleteCustomDemo(device.id.slice(DEMO_ID_PREFIX.length));
+      service.syncDemos();
+      res.status(204).end();
+      return;
+    }
     if (device?.demo) {
       res.status(409).json({
         error: 'DEMO_DEVICE',

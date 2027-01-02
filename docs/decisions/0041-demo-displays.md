@@ -47,7 +47,17 @@ They are on by default. The plugin setting *Show demo displays in the editor* (`
   - The editor opens on a demo only when there is no real display.
 - **Names are ASCII** ("Demo 480x480"). A new layout is named after its display, and layout names are display text (ASCII and `°`).
 
+### Custom demo displays (added 2027-01-02)
+People asked to try a layout for a display of another size, or in black and white at another size. **The editor adds demo displays of the user's own size and kind:**
+- **Fields:** a name (ASCII and `°`, at most 40 characters; without one "Demo 1024x600"), width and height (160 to 1280 px), colour or black and white, and for colour a font set.
+- **Only the firmware's font sets.** The editor's WebAssembly previews (ADR-0048) exist per font set, so a demo takes one of them: colour *small*, *medium* or *large* (the CYD's, the 480x480 boards', the 720x720 boards'), by default from the shorter side as the boards go (under 320 px small, under 600 medium, else large); black and white the 400x300 display's. An arbitrary ladder would get only the HTML previews.
+- **Fixed capabilities:** colour like the 480x480 demo (touch, PSRAM so charts, rotation), black and white like the 400x300 one (buttons). PSRAM, touch and a speaker aren't chosen.
+- **Stored** in `demos.json` in the plugin's data folder (checked again at load by `checkCustomDemo`, in `@esphelm/schema`), so they survive restarts and the setting being turned off. At most 20. Ids use the demo prefix and end in `c` plus eleven hex digits, apart from the built-in ones'.
+- **Deleted** in the editor (*Delete demo display*); the layout stays. The built-in five still can't be deleted. Changing one means deleting it and adding another; renaming works like any display's.
+- **API:** `POST /api/demos` (refused while demo displays are off), `DELETE /api/devices/:id`; custom ones are marked `customDemo: true`.
+
 ## Consequences
 - **A new user can design pages with live values** before buying or flashing anything, and keep them.
 - **The demo hellos must follow the firmware.** The widget lists are checked by a test. The font ladders and capacity are copied by hand, so a change to the compiled fonts means updating `demo.ts`.
 - **Four extra entries in every editor** until the setting is turned off. Once a real display is registered they take one collapsed line, and the plugin status counts only real displays.
+- **Custom demo displays** get exactly the previews a board of their font set gets, at their own size; a size no board has (say 1024x600) shows how the layout scales, not how a real board of that size would render, since its fonts would be chosen for it.

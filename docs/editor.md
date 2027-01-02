@@ -13,6 +13,7 @@ Web editor for display layouts (`packages/editor`, React 19 + Vite). It is built
      - **Save** keeps the layout on the server, but nothing receives it.
      - When a display arrives, take the layout over with *Share → Use another display's layout* (Copy or Link).
      - The editor opens on a demo display only when there is no real one.
+     - **Add demo display**, under the demo displays, makes one of your own: a name, a width and height (160 to 1280 px), colour or black and white, and for colour a text size (*Small*, *Medium* or *Large*, the fonts of the 320×240, 480×480 and 720×720 displays; *Automatic* picks by the shorter side as the boards do). The previews draw it with the firmware's own code. *Delete demo display* under a selected one of your own removes it and keeps its layout; the five built-in ones can't be deleted.
      - Turn them off with *Show demo displays in the editor* in the plugin's settings (*Server → Plugin Config → ESPHelm*).
 3. **Pages.** Each display has one layout, created on the first save.
    - **The layout bar** at the top holds what applies to the whole layout: **Templates** and **Share** (below), **Display theme** and **Display settings**, and the display's size.

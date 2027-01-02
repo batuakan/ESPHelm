@@ -1,6 +1,6 @@
 import type { Path } from '@signalk/server-api';
 import { AlarmAcks } from './alarms.js';
-import { DEMO_DISPLAYS } from './demo.js';
+import { DEMO_DISPLAYS, customDemo } from './demo.js';
 import { FirmwareStore, GITHUB_RELEASES } from './firmware.js';
 import { httpPort, securityMode, type PluginHost, type SecurityMode } from './host.js';
 import { Store, type DeviceRecord, type StoredLayout } from './store.js';
@@ -130,6 +130,19 @@ export class Service {
     );
   }
 
+  /** Demo displays are shown (the plugin setting demoDisplays, ADR-0041). */
+  demosOn = false;
+
+  /** Put the built-in and custom demo displays in the registry, or none while they are off. */
+  syncDemos(): void {
+    const store = this.store;
+    if (!store) return;
+    store.syncDemos(
+      this.demosOn ? [...DEMO_DISPLAYS, ...store.listCustomDemos().map(customDemo)] : [],
+      this.now(),
+    );
+  }
+
   start(config: PluginConfig = { demoDisplays: false }): void {
     const store = new Store(
       this.host.getDataDirPath(),
@@ -140,8 +153,9 @@ export class Service {
       (msg) => this.host.debug(msg),
     );
     store.load();
-    store.syncDemos(config.demoDisplays === false ? [] : DEMO_DISPLAYS, this.now());
     this.store = store;
+    this.demosOn = config.demoDisplays !== false;
+    this.syncDemos();
     this.historyEnabled = config.historyBackfill !== false;
     this.forecastEnabled = config.weatherForecast !== false;
     this.tidesEnabled = config.tides !== false;

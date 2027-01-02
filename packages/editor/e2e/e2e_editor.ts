@@ -1771,6 +1771,51 @@ async function main(): Promise<void> {
       );
       await shot(demoPage, `21-demo-${size[0]}x${size[1]}`);
     }
+
+    // A demo display of your own size and kind (ADR-0041): added, drawn, deleted.
+    await demoList.getByRole('button', { name: 'Add demo display' }).click();
+    const form = demoPage.getByRole('form', { name: 'Add demo display' });
+    await form.getByLabel('Width').fill('100');
+    check(
+      'add demo display: a size no display has is refused in the form',
+      (await form.getByRole('button', { name: 'Add' }).isDisabled()) &&
+        (await form.getByText(/from 160 to 1280/).count()) === 1,
+    );
+    await form.getByLabel('Width').fill('1024');
+    await form.getByLabel('Height').fill('600');
+    await form.locator('option', { hasText: /Automatic: Large/ }).waitFor({ state: 'attached' });
+    await shot(demoPage, '22-add-demo-form');
+    await form.getByRole('button', { name: 'Add' }).click();
+    await demoList.getByRole('button', { name: /Demo 1024x600/ }).waitFor();
+    await demoPage.getByText('No problems').or(demoPage.getByTestId('grid')).first().waitFor();
+    await demoPage
+      .getByRole('region', { name: 'Tiles' })
+      .getByRole('button', { name: /Value/ })
+      .click();
+    await demoPage.getByLabel('Search SignalK paths').fill('speedOverGround');
+    await demoPage.getByRole('option', { name: /^navigation\.speedOverGround/ }).click();
+    const custom = await canvasInfo(demoPage, (i) => i.width === 1024 && i.height === 600);
+    check(
+      'a custom 1024x600 demo is drawn by the 720 module at its size',
+      custom.width === 1024 && custom.height === 600 && custom.colours > 1,
+      JSON.stringify(custom),
+    );
+    // The form again beside the new demo's canvas: the README's picture.
+    await demoList.getByRole('button', { name: 'Add demo display' }).click();
+    await form.getByLabel('Width').fill('800');
+    await form.getByLabel('Height').fill('480');
+    await form.getByLabel('Black and white').check();
+    await form.scrollIntoViewIfNeeded();
+    await shot(demoPage, '23-demo-custom');
+    await form.getByRole('button', { name: 'Cancel' }).click();
+    await demoList.getByRole('button', { name: 'Delete demo display' }).click();
+    await demoList.getByRole('button', { name: 'Delete', exact: true }).click();
+    await demoPage.getByText(/Deleted Demo 1024x600/).waitFor();
+    check(
+      'a custom demo display is deleted; the built-in ones have no delete',
+      (await demoList.getByRole('button', { name: /Demo 1024x600/ }).count()) === 0 &&
+        (await demoList.getByRole('button', { name: 'Delete demo display' }).count()) === 0,
+    );
     await demoPage.close();
   } finally {
     await browser.close();

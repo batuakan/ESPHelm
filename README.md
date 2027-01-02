@@ -120,10 +120,14 @@ A display mounted sideways or upside down is set up in the editor (*Display sett
  <img width="800px" src="/docs/images/editor-portrait.png">
 </p>
 
-No display yet? The editor lists demo displays of five sizes, black and white among them. Design pages on one with your boat's live values, and copy or link the layout to a real display when it arrives.
+No display yet? The editor lists demo displays of five sizes, black and white among them, and you can add your own of any size, in colour or black and white. Design pages on one with your boat's live values, and copy or link the layout to a real display when it arrives.
 
 <p align="center">
  <img width="800px" src="/docs/images/editor-demo.png">
+</p>
+
+<p align="center">
+ <img width="800px" src="/docs/images/editor-demo-custom.png">
 </p>
 
 New firmware installs from the editor too: upload an update image or fetch the latest release, and the display list offers *Update* on each display that can take it.
@@ -189,7 +193,7 @@ Drag these onto a page in the editor. Every tile takes its values from SignalK p
 - **A picture of every page:** *Share → Picture of all pages* downloads one PNG of the layout's pages in display bezels, with their live values, charts and graphs, to post or show off.
 - **What you see is what the display draws:** the editor draws each page with the firmware's own code compiled to WebAssembly, in the display's fonts and at its size.
 - **Resolution agnostic:** layouts are grids, so the same layout works on 480×480 and 720×720.
-- **Try it without a display:** demo displays (480×480, 720×720, 480×320, 400×300 black and white, and a small one without PSRAM) let you design with your boat's live values before you have one. Turn them off in the plugin's settings.
+- **Try it without a display:** demo displays (480×480, 720×720, 480×320, 400×300 black and white, and a small one without PSRAM, plus any size you add, colour or black and white) let you design with your boat's live values before you have one. Turn them off in the plugin's settings.
 
 ### Alarms and sound
 
