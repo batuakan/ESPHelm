@@ -26,6 +26,7 @@ import {
   routeId,
   validateLayout,
   type ChartTile,
+  type CustomDemo,
   type Layout,
   type EngineSlotName,
   type Page,
@@ -443,6 +444,32 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
     );
   };
 
+  const addDemo = async (spec: Partial<CustomDemo>): Promise<boolean> => {
+    try {
+      const { device: added } = await api.addDemo(spec);
+      await refreshDevices();
+      setDeviceId(added.id);
+      setStatus({ kind: 'ok', text: `Added ${added.name ?? 'the demo display'}.` });
+      return true;
+    } catch (e) {
+      fail(e);
+      return false;
+    }
+  };
+
+  const deleteDemo = async (id: string) => {
+    const name = devices.find((x) => x.id === id)?.name ?? 'the demo display';
+    try {
+      await api.deleteDevice(id);
+    } catch (e) {
+      fail(e);
+      return;
+    }
+    setDeviceId((cur) => (cur === id ? undefined : cur));
+    await refreshDevices();
+    setStatus({ kind: 'ok', text: `Deleted ${name}. Its layout is kept under Layouts.` });
+  };
+
   const rename = async (id: string, name: string | null) => {
     try {
       await api.updateDevice(id, { name });
@@ -798,6 +825,8 @@ export function App(props: { api?: Api; live?: () => LiveSource }) {
           }
           onClearUpdate={(id) => void api.clearUpdate(id).then(() => refreshDevices(), fail)}
           onRemove={(id) => void removeDisplay(id)}
+          onAddDemo={addDemo}
+          onDeleteDemo={(id) => void deleteDemo(id)}
           access={access}
         />
         <TileLibrary

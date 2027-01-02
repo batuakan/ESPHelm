@@ -3,7 +3,14 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LABEL_PATTERN, validateHello, type Hello, type Layout } from '@esphelm/schema';
 import { afterEach, describe, expect, it } from 'vitest';
-import { COLOR_TILES, DEMO_DISPLAYS, MONO_TILES, isDemoId } from '../src/demo.js';
+import {
+  COLOR_TILES,
+  DEMO_DISPLAYS,
+  FONT_LADDERS,
+  MONO_TILES,
+  isCustomDemoId,
+  isDemoId,
+} from '../src/demo.js';
 import { ADMIN, device, fixture, startHarness, type Harness } from './harness.js';
 
 const COMPONENTS = join(dirname(fileURLToPath(import.meta.url)), '../../../firmware/components');
@@ -34,6 +41,7 @@ describe('demo displays (ADR-0041)', () => {
       name?: string;
       state: string;
       demo?: boolean;
+      customDemo?: boolean;
       layoutId?: string;
     }[];
 
@@ -113,5 +121,89 @@ describe('demo displays (ADR-0041)', () => {
   it('are off unless the service is started with them', async () => {
     h = await startHarness();
     expect(await devices()).toEqual([]);
+  });
+
+  it('of your own size and kind are added, kept, renamed and deleted', async () => {
+    h = await startHarness({ demoDisplays: true });
+    const add = await api('POST', '/demos', { width: 1024, height: 600, kind: 'color' });
+    expect(add.status).toBe(201);
+    const { device: wide } = (await add.json()) as {
+      device: { id: string; name: string; customDemo?: boolean; hello: Hello };
+    };
+    expect(isCustomDemoId(wide.id)).toBe(true);
+    expect(wide).toMatchObject({ name: 'Demo 1024x600', customDemo: true, state: 'adopted' });
+    expect(validateHello(wide.hello).ok).toBe(true);
+    expect(wide.hello.display).toMatchObject({ width: 1024, height: 600 });
+    expect(wide.hello.fontLineHeights).toEqual(FONT_LADDERS.large.fontLineHeights);
+    expect(wide.hello.widgets).toContain('chart');
+
+    const mono = (await (
+      await api('POST', '/demos', { name: 'Chart table', width: 200, height: 200, kind: 'mono' })
+    ).json()) as { device: { id: string; hello: Hello } };
+    expect(mono.device.hello.display.kind).toBe('mono');
+    expect(mono.device.hello.fontLineHeights).toEqual(FONT_LADDERS.mono.fontLineHeights);
+    expect(mono.device.hello.capabilities.touch).toBe(false);
+
+    // Built-in demos first, then the custom ones in the order added.
+    expect((await devices()).map((d) => d.name)).toEqual([
+      ...DEMO_DISPLAYS.map((d) => d.name),
+      'Demo 1024x600',
+      'Chart table',
+    ]);
+    expect((await devices()).filter((d) => d.customDemo).length).toBe(2);
+
+    // A custom demo's layout is stored like any demo's, and its name can change.
+    await api('PUT', '/layouts/minimal', minimal);
+    expect(
+      (await api('PUT', `/devices/${wide.id}`, { layoutId: 'minimal', name: 'Wide' })).status,
+    ).toBe(200);
+    const hello = await h.call('POST', '/signalk/v1/api/esphelm/devices/hello', {
+      as: ADMIN,
+      body: wide.hello,
+    });
+    expect(hello.status).toBe(403);
+
+    // Kept over a restart and while demo displays are off.
+    h.restart();
+    expect((await devices()).find((d) => d.id === wide.id)).toMatchObject({
+      name: 'Wide',
+      layoutId: 'minimal',
+    });
+    h.restart({ demoDisplays: false });
+    expect(await devices()).toEqual([]);
+    expect((await api('POST', '/demos', { width: 480, height: 480, kind: 'color' })).status).toBe(
+      409,
+    );
+    h.restart({ demoDisplays: true });
+    expect((await devices()).map((d) => d.id)).toContain(mono.device.id);
+
+    // Deleted, its layout stays; built-in ones still refuse.
+    expect((await api('DELETE', `/devices/${wide.id}`)).status).toBe(204);
+    expect((await devices()).map((d) => d.id)).not.toContain(wide.id);
+    expect((await api('GET', '/layouts/minimal')).status).toBe(200);
+    h.restart();
+    expect((await devices()).map((d) => d.id)).not.toContain(wide.id);
+    expect((await api('DELETE', `/devices/${d480!.deviceId}`)).status).toBe(409);
+  });
+
+  it('of your own are checked', async () => {
+    h = await startHarness({ demoDisplays: true });
+    for (const body of [
+      { width: 100, height: 480, kind: 'color' },
+      { width: 480, height: 480, kind: 'grey' },
+      { width: 480, height: 480, kind: 'mono', fonts: 'large' },
+      { width: 480, height: 480, kind: 'color', name: 'Bü' },
+    ]) {
+      const res = await api('POST', '/demos', body);
+      expect(res.status, JSON.stringify(body)).toBe(400);
+      expect(await res.json()).toMatchObject({ error: 'INVALID_DEMO' });
+    }
+    for (let i = 0; i < 20; i++)
+      expect((await api('POST', '/demos', { width: 480, height: 480, kind: 'color' })).status).toBe(
+        201,
+      );
+    const over = await api('POST', '/demos', { width: 480, height: 480, kind: 'color' });
+    expect(over.status).toBe(409);
+    expect(await over.json()).toMatchObject({ error: 'TOO_MANY_DEMOS' });
   });
 });

@@ -1,13 +1,15 @@
 import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  checkCustomDemo,
   migrateLayout,
   validateHello,
   validateLayout,
   type Hello,
   type Layout,
 } from '@esphelm/schema';
-import type { DemoDisplay } from './demo.js';
+import { randomBytes } from 'node:crypto';
+import { CUSTOM_DEMO_SUFFIX_RE, type DemoDisplay, type StoredCustomDemo } from './demo.js';
 import { etagOf, serializeLayout } from './etag.js';
 
 export type DeviceState = 'pending' | 'adopted';
@@ -73,6 +75,7 @@ function writeAtomic(file: string, content: string | Buffer): void {
  * JSON file store under the plugin data dir:
  *   layouts/<layoutId>.json   one validated layout per file
  *   devices.json              device registry
+ *   demos.json                custom demo displays (ADR-0041), kept while demos are off
  * Everything read from disk is validated again; invalid entries are skipped and reported.
  * Layouts in an older shape (the wind-rose page kind before Phase 5b) are migrated and
  * rewritten once.
@@ -82,6 +85,8 @@ export class Store {
   private readonly devicesFile: string;
   private layouts = new Map<string, StoredLayout>();
   private devices = new Map<string, DeviceRecord>();
+  private readonly demosFile: string;
+  private customDemos: StoredCustomDemo[] = [];
 
   constructor(
     dataDir: string,
@@ -90,6 +95,7 @@ export class Store {
   ) {
     this.layoutsDir = join(dataDir, 'layouts');
     this.devicesFile = join(dataDir, 'devices.json');
+    this.demosFile = join(dataDir, 'demos.json');
   }
 
   load(): void {
@@ -138,6 +144,30 @@ export class Store {
         continue;
       }
       this.devices.set(id, rec);
+    }
+
+    this.customDemos = [];
+    let demos: unknown = [];
+    try {
+      demos = JSON.parse(readFileSync(this.demosFile, 'utf8'));
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
+        this.reportProblem(`demos.json could not be read: ${(e as Error).message}`);
+      }
+    }
+    for (const entry of Array.isArray(demos) ? demos : []) {
+      const { suffix, ...spec } = (entry ?? {}) as Record<string, unknown>;
+      const checked = checkCustomDemo(spec);
+      if (
+        typeof suffix !== 'string' ||
+        !CUSTOM_DEMO_SUFFIX_RE.test(suffix) ||
+        !checked.ok ||
+        this.customDemos.some((d) => d.suffix === suffix)
+      ) {
+        this.reportProblem(`a demo display in demos.json is invalid; ignored`);
+        continue;
+      }
+      this.customDemos.push({ suffix, ...checked.value });
     }
   }
 
@@ -256,6 +286,35 @@ export class Store {
       }
     }
     if (changed) this.saveDevices();
+  }
+
+  // Custom demo displays (ADR-0041)
+
+  listCustomDemos(): readonly StoredCustomDemo[] {
+    return this.customDemos;
+  }
+
+  /** Caller must have checked the spec (checkCustomDemo). */
+  addCustomDemo(spec: Omit<StoredCustomDemo, 'suffix'>): StoredCustomDemo {
+    let suffix: string;
+    do suffix = `c${randomBytes(6).toString('hex').slice(0, 11)}`;
+    while (this.customDemos.some((d) => d.suffix === suffix));
+    const demo = { suffix, ...spec };
+    this.customDemos = [...this.customDemos, demo];
+    this.saveCustomDemos();
+    return demo;
+  }
+
+  deleteCustomDemo(suffix: string): boolean {
+    const kept = this.customDemos.filter((d) => d.suffix !== suffix);
+    if (kept.length === this.customDemos.length) return false;
+    this.customDemos = kept;
+    this.saveCustomDemos();
+    return true;
+  }
+
+  private saveCustomDemos(): void {
+    writeAtomic(this.demosFile, `${JSON.stringify(this.customDemos, null, 2)}\n`);
   }
 
   deleteDevice(id: string): boolean {

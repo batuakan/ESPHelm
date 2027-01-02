@@ -180,4 +180,33 @@ describe('Store', () => {
     expect(d).not.toHaveProperty('layoutId');
     expect(d).not.toHaveProperty('name');
   });
+
+  it('keeps custom demo displays and skips broken entries in demos.json', () => {
+    const s = open();
+    const a = s.addCustomDemo({
+      name: 'Wide',
+      width: 1024,
+      height: 600,
+      kind: 'color',
+      fonts: 'large',
+    });
+    expect(a.suffix).toMatch(/^c[0-9a-f]{11}$/);
+    const saved = JSON.parse(readFileSync(join(dir, 'demos.json'), 'utf8')) as unknown[];
+    writeFileSync(
+      join(dir, 'demos.json'),
+      JSON.stringify([
+        ...saved,
+        { suffix: 'c00000000001', name: 'Tiny', width: 10, height: 10, kind: 'color' },
+        { suffix: 'nope', name: 'X', width: 480, height: 480, kind: 'color' },
+        { ...(saved[0] as object) },
+        null,
+      ]),
+    );
+    const again = open();
+    expect(again.listCustomDemos()).toEqual([a]);
+    expect(problems.length).toBe(4);
+    expect(again.deleteCustomDemo(a.suffix)).toBe(true);
+    expect(again.deleteCustomDemo(a.suffix)).toBe(false);
+    expect(open().listCustomDemos()).toEqual([]);
+  });
 });

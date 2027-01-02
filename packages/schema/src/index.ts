@@ -28,6 +28,7 @@ export * from './pages.js';
 export * from './layout.js';
 export * from './settings.js';
 export * from './hello.js';
+export * from './demo.js';
 export * from './units.js';
 export * from './validate.js';
 export * from './migrate.js';
