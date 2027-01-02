@@ -8,6 +8,7 @@ What changed in each ESPHelm release: the display firmware, the SignalK plugin `
 - **Demo displays of your own size.** Under *Demo* in the editor, *Add demo display* makes a demo display of any size from 160 to 1280 pixels a side, in colour or black and white, with small, medium or large text. Try a layout for a display you're thinking of buying; the preview draws it as the display would. Delete it when you're done; its layout is kept.
 
 ### Changed
+- **Fewer built-in demo displays.** The 480×480 and 480×320 demo displays are gone; add a demo of any size instead. If you had saved a layout on one of them, it is now a demo display of your own of the same size, with its layout.
 - **The tide station on the tide tile.** The tide tile's caption names the station its tide is for ("Euro Platform") in place of "Tide", on the display and in the editor's preview.
 
 ### Fixed

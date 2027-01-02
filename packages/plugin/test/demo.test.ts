@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { LABEL_PATTERN, validateHello, type Hello, type Layout } from '@esphelm/schema';
@@ -16,7 +16,7 @@ import { ADMIN, device, fixture, startHarness, type Harness } from './harness.js
 const COMPONENTS = join(dirname(fileURLToPath(import.meta.url)), '../../../firmware/components');
 const minimal = fixture<Layout>('valid/minimal.json');
 const p4 = fixture<Hello>('hello/valid/p4.json');
-const [d480, , dWide, dMono, dCyd] = DEMO_DISPLAYS.map((d) => d.hello);
+const [d720, dMono, dCyd] = DEMO_DISPLAYS.map((d) => d.hello);
 
 /**
  * The tile names a tile set's tile_types() lists first, in the C++ source, then those behind a
@@ -43,6 +43,7 @@ describe('demo displays (ADR-0041)', () => {
       demo?: boolean;
       customDemo?: boolean;
       layoutId?: string;
+      hello: Hello;
     }[];
 
   it('have valid hellos and list the tile sets the firmware has', () => {
@@ -56,8 +57,8 @@ describe('demo displays (ADR-0041)', () => {
     expect(tileTypes('esphelm_tiles_color/tiles_color.cpp')).toEqual([...COLOR_TILES]);
     expect(tileTypes('esphelm_tiles_mono/tiles_mono.cpp')).toEqual([...MONO_TILES]);
     expect(dCyd!.widgets).not.toContain('chart');
-    expect(dWide!.widgets).toContain('chart');
-    expect(dWide!.display).toMatchObject({ width: 480, height: 320 });
+    expect(d720!.widgets).toContain('chart');
+    expect(d720!.display).toMatchObject({ width: 720, height: 720 });
     expect(dMono!.display.kind).toBe('mono');
     expect(isDemoId(p4.deviceId)).toBe(false);
   });
@@ -69,16 +70,16 @@ describe('demo displays (ADR-0041)', () => {
       DEMO_DISPLAYS.map((d) => [d.name, 'adopted', true]),
     );
     expect((await api('PUT', '/layouts/minimal', minimal)).status).toBe(200);
-    const put = await api('PUT', `/devices/${d480!.deviceId}`, {
+    const put = await api('PUT', `/devices/${d720!.deviceId}`, {
       layoutId: 'minimal',
       name: 'Mine',
     });
     expect(put.status).toBe(200);
     // Saving a demo's layout publishes no version: nothing subscribes to it.
-    expect(h.deltas.some((x) => JSON.stringify(x).includes(d480!.deviceId))).toBe(false);
+    expect(h.deltas.some((x) => JSON.stringify(x).includes(d720!.deviceId))).toBe(false);
 
     h.restart();
-    const again = (await devices()).find((d) => d.id === d480!.deviceId);
+    const again = (await devices()).find((d) => d.id === d720!.deviceId);
     expect(again).toMatchObject({ name: 'Mine', layoutId: 'minimal', demo: true });
 
     h.restart({ demoDisplays: false });
@@ -88,10 +89,10 @@ describe('demo displays (ADR-0041)', () => {
 
   it('never reach the device side and cannot be deleted or updated', async () => {
     h = await startHarness({ demoDisplays: true });
-    const id = d480!.deviceId;
+    const id = d720!.deviceId;
     const hello = await h.call('POST', '/signalk/v1/api/esphelm/devices/hello', {
       as: ADMIN,
-      body: d480,
+      body: d720,
     });
     expect(hello.status).toBe(403);
     expect(await hello.json()).toMatchObject({ error: 'DEMO_DEVICE' });
@@ -183,7 +184,7 @@ describe('demo displays (ADR-0041)', () => {
     expect((await api('GET', '/layouts/minimal')).status).toBe(200);
     h.restart();
     expect((await devices()).map((d) => d.id)).not.toContain(wide.id);
-    expect((await api('DELETE', `/devices/${d480!.deviceId}`)).status).toBe(409);
+    expect((await api('DELETE', `/devices/${d720!.deviceId}`)).status).toBe(409);
   });
 
   it('of your own are checked', async () => {
@@ -205,5 +206,41 @@ describe('demo displays (ADR-0041)', () => {
     const over = await api('POST', '/demos', { width: 480, height: 480, kind: 'color' });
     expect(over.status).toBe(409);
     expect(await over.json()).toMatchObject({ error: 'TOO_MANY_DEMOS' });
+  });
+
+  it('retired built-in demos with a layout become custom ones of their size, keeping it', async () => {
+    h = await startHarness({ demoDisplays: true });
+    await api('PUT', '/layouts/minimal', minimal);
+    const file = join(h.dataDir, 'devices.json');
+    const devicesJson = JSON.parse(readFileSync(file, 'utf8')) as Record<string, unknown>;
+    const old = (suffix: string, width: number, height: number, extra: object) => {
+      const id = `de300000-0000-4000-8000-${suffix}`;
+      devicesJson[id] = {
+        id,
+        state: 'adopted',
+        name: `Demo ${width}x${height}`,
+        hello: { ...d720!, deviceId: id, display: { width, height, rotation: 0 } },
+        firstSeen: '2027-01-01T00:00:00.000Z',
+        lastSeen: '2027-01-01T00:00:00.000Z',
+        demo: true,
+        ...extra,
+      };
+    };
+    old('000000000480', 480, 480, { name: 'Mine', layoutId: 'minimal' });
+    old('000000480320', 480, 320, {});
+    writeFileSync(file, JSON.stringify(devicesJson));
+    h.restart();
+    const list = await devices();
+    expect(list.some((d) => d.id.endsWith('000000000480') || d.id.endsWith('000000480320'))).toBe(
+      false,
+    );
+    const mine = list.find((d) => d.name === 'Mine');
+    expect(mine).toMatchObject({ customDemo: true, layoutId: 'minimal' });
+    expect(mine!.hello.display).toMatchObject({ width: 480, height: 480 });
+    expect(mine!.hello.fontLineHeights).toEqual(FONT_LADDERS.medium.fontLineHeights);
+    // The one without a layout is simply gone, and nothing moves twice.
+    expect(list.filter((d) => d.customDemo).length).toBe(1);
+    h.restart();
+    expect((await devices()).filter((d) => d.customDemo).length).toBe(1);
   });
 });
